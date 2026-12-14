@@ -348,6 +348,9 @@ pub fn emit(screen: &Screen) -> TokenStream {
     // The view's Rust expressions, as methods of the state: rustc checks them in place.
     let exprs = &screen.exprs;
     let expr_impl = (!exprs.is_empty()).then(|| quote!(impl #name { #(#exprs)* }));
+    // A canvas redraws on any change (its uniforms may read state the view doesn't show), so a
+    // screen with one is told every change; any other only when something it shows changed.
+    let has_canvas = !screen.canvases.is_empty();
 
     let route = route(screen, &params, &model);
     let arrive_after = (!params.is_empty()).then(|| quote! {
@@ -384,7 +387,8 @@ pub fn emit(screen: &Screen) -> TokenStream {
         #[::uniffi::export(with_foreign)]
         pub trait #observer: Send + Sync {
             /// `names`: the values that changed (fields and methods the view shows, by their
-            /// Rust names). Empty when only unshown state changed; a canvas may still need it.
+            /// Rust names). Not called when none did, unless the screen has a canvas, which
+            /// redraws on any change: then it may be empty.
             fn changed(&self, names: ::std::vec::Vec<::std::string::String>);
         }
 
@@ -455,10 +459,13 @@ pub fn emit(screen: &Screen) -> TokenStream {
                     let mut lists = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner);
                     #snapshot::take(&state).changed_since(&before, &state, &mut lists)
                 };
-                // Outside the state lock: observers read the state back.
-                let observers = self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
-                for observer in observers {
-                    observer.changed(changed.clone());
+                // Outside the state lock: observers read the state back. A change the view doesn't
+                // show (a timer's tick, a lifecycle hook) crosses nothing back.
+                if #has_canvas || !changed.is_empty() {
+                    let observers = self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
+                    for observer in observers {
+                        observer.changed(changed.clone());
+                    }
                 }
                 #arrive_after
             }
@@ -495,6 +502,9 @@ pub fn emit(screen: &Screen) -> TokenStream {
                     let state = self.__twinui_lock();
                     let mut lists = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner);
                     #(#list_refreshes)*
+                }
+                if !#has_canvas && names.is_empty() {
+                    return;
                 }
                 let observers = self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
                 for observer in observers {
