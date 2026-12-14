@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The batched-crossings spike: an APK's size, its dex size, its app library's size, and how many
+# native methods its dex declares (JNA binds every one of a library's on its first call).
+#   scripts/spike/apk-natives a.apk b.apk …
+set -euo pipefail
+dexdump="${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/23.0}/build-tools/36.0.0/dexdump"
+for apk in "$@"; do
+  tmp=$(mktemp -d)
+  unzip -q -o "$apk" 'classes*.dex' 'lib/*' -d "$tmp"
+  dex=$(cat "$tmp"/classes*.dex | wc -c)
+  natives=$(for d in "$tmp"/classes*.dex; do "$dexdump" "$d" 2>/dev/null; done | grep -c "access *: 0x.*NATIVE" || true)
+  lib=$(ls -S "$tmp"/lib/*/*.so | head -1)
+  printf '%s apk=%s dex=%s natives=%s lib=%s(%s)\n' "$(basename "$apk")" "$(stat -c %s "$apk")" "$dex" "$natives" "$(basename "$lib")" "$(stat -c %s "$lib")"
+  rm -rf "$tmp"
+done

@@ -301,7 +301,7 @@ fn components_expand_where_used() {
         None,
     )
     .expect("components check");
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains(".testTag(\"tile\")"), "{kotlin}");
     assert!(kotlin.contains("text = store.title,"), "the parameter became the binding: {kotlin}");
@@ -364,7 +364,7 @@ fn shared_components_and_translations() {
         Ok(screen) => screen,
         Err(e) => panic!("{e}"),
     };
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains("text = translated(\"home:title\"),"), "{kotlin}");
     assert!(kotlin.contains("translated(\"common:ok\")"), "{kotlin}");
@@ -404,7 +404,7 @@ fn fields_take_the_themes_look_and_unstyled_ones_say_what_they_drop() {
         Some(&dir),
     )
     .unwrap_or_else(|e| panic!("{}", e.into_iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert_eq!(kotlin.matches("KeyboardType.Phone").count(), 1, "{kotlin}");
     assert!(kotlin.contains("44.dp") && kotlin.contains("50.dp"), "the theme's height, and the field's own: {kotlin}");
@@ -698,7 +698,7 @@ fn looks_and_defaults_fill_in_what_the_view_doesnt_say() {
     let kotlin = |view: proc_macro2::TokenStream| {
         let screen = twinui_dsl::parse_screen(quote! { struct S { shown: bool } impl S { fn shut(&mut self) {} } view { #view } }, Some(&dir))
             .unwrap_or_else(|e| panic!("{}", e.into_iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n")));
-        twinui_dsl::kotlin::emit(&screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() })
+        twinui_dsl::kotlin::emit(&screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false })
     };
     // A look is the same as writing its attributes; what the view writes wins; defaults come last.
     let written = kotlin(quote! {
@@ -879,7 +879,7 @@ fn translations_with_arguments_are_methods_of_the_state() {
     assert!(rust.contains("fn expr_rows_tasks (& self)") && rust.contains("t_home_greeting_2 : self . t_home_greeting_2 (item , index)"), "{rust}");
     // The catalog's files are watched.
     assert!(rust.contains("home.json"), "{rust}");
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains("translated(\"support:call\")") && kotlin.contains("store.tCommonNItems"), "{kotlin}");
     let swift = twinui_dsl::swift::emit(&screen);
@@ -935,7 +935,7 @@ fn themed(name: &str, theme: &str, tokens: proc_macro2::TokenStream) -> Result<(
     let screen = twinui_dsl::parse_screen(tokens, Some(&dir));
     std::fs::remove_dir_all(&dir).ok();
     let screen = screen.map_err(|e| e.into_iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n"))?;
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     Ok((twinui_dsl::kotlin::emit(&screen, &options), twinui_dsl::swift::emit(&screen)))
 }
 

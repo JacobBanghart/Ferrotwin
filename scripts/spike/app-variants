@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The batched-crossings spike: builds the app at APP (its Cargo.toml patched to this twinui, and
+# its scripts/twinui running this twinui's CLI) in release, x86_64, once per variant
+# (names|frames)-(jna|jni), each under its own id (ID.<variant>, the first variant under ID) so
+# they install side by side for twinui bench. APKs go to OUT as <variant>.apk. TRACE=1 builds the
+# crossing tracer in (TWINUI_TRACE_CROSSINGS) and keeps ID for every variant (for the app's flows).
+#
+#   APP=../myapp ID=com.example.app OUT=target/apks/app scripts/spike/app-variants names-jna frames-jna
+set -uo pipefail
+mkdir -p "$OUT"
+cp "$APP/twinui.toml" "$APP/twinui.toml.orig"
+trap 'mv "$APP/twinui.toml.orig" "$APP/twinui.toml"' EXIT
+first=""
+for v in "$@"; do
+  c=${v%-*}; b=${v#*-}
+  id="$ID"
+  [ -n "${TRACE:-}" ] || [ -z "$first" ] || id="$ID.${c}${b}"
+  first="${first:-$v}"
+  sed "s/^id = \"$ID\"/id = \"$id\"/" "$APP/twinui.toml.orig" > "$APP/twinui.toml"
+  # A new id leaves the old one's package behind in the generated project (its stale screens
+  # don't compile): start the generated project afresh.
+  rm -rf "$APP/target/twinui"
+  # No lingering Gradle daemons: the box's emulator watchdog stops emulators below 6 GB free.
+  env ${TRACE:+TWINUI_TRACE_CROSSINGS=1} $([ "$c" = frames ] && echo TWINUI_CROSSINGS=frames) TWINUI_ANDROID_BINDINGS=$b \
+    GRADLE_OPTS=-Dorg.gradle.daemon=false CARGO_BUILD_JOBS=16 \
+    "$APP/scripts/twinui" build android --abis x86_64 --release > "$OUT/$v.log" 2>&1
+  code=$?
+  apk=$(ls "$APP"/target/twinui/*/android/app/build/outputs/apk/release/app-release.apk 2>/dev/null | head -1)
+  if [ $code -eq 0 ] && [ -n "$apk" ]; then cp "$apk" "$OUT/$v.apk"; echo "$v ($id): $(stat -c %s "$OUT/$v.apk") bytes"; else echo "$v: build failed ($code), see $OUT/$v.log"; fi
+done

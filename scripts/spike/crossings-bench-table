@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""The crossings bench's results (scripts/spike/crossings-bench) as a Markdown table: per probe and
+variant, the median over rounds of each process's median, in µs, and the spread (min–max)."""
+import collections, re, statistics, sys
+d = collections.defaultdict(list)
+for l in open(sys.argv[1]):
+    m = re.match(r'(\S+) round=(\d+) (\S+) median_ns=(\d+)', l)
+    if m:
+        d[(m.group(3), m.group(1))].append(int(m.group(4)) / 1000)
+probes = ['store', 'nothing', 'one', 'eight', 'key', 'rows10', 'rows100', 'rows1k', 'toggle1k', 'model']
+vs = ['names-jna', 'frames-jna', 'names-jni', 'frames-jni']
+print('| probe | ' + ' | '.join(vs) + ' | frames vs names, JNA | frames vs names, JNI |')
+print('|---|' + '---:|' * (len(vs) + 2))
+for p in probes:
+    med = {v: statistics.median(d[(p, v)]) for v in vs if d[(p, v)]}
+    cells = [f"{med[v]:.1f} ({min(d[(p, v)]):.0f}–{max(d[(p, v)]):.0f})" for v in vs]
+    ratio = lambda a, b: f"{(med[b] - med[a]):+.1f} µs ({med[b] / med[a] - 1:+.0%})"
+    print(f"| {p} | " + ' | '.join(cells) + f" | {ratio('names-jna', 'frames-jna')} | {ratio('names-jni', 'frames-jni')} |")
+print(f"\nrounds: {min(len(x) for x in d.values())}")

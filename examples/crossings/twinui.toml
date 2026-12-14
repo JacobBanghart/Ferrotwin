@@ -1,0 +1,10 @@
+# A benchmark: what a store's crossings cost (docs/spikes/batched-crossings.md). Build it with
+# TWINUI_CROSSINGS=frames for the frame stores, without for the name stores.
+
+[app]
+id = "dev.twinui.crossings"
+name = "twinui Crossings"
+version = "0.1.0"
+build = 1
+root = "Crossings"
+icon-background = "#1F3A55"

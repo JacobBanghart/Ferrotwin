@@ -53,7 +53,7 @@ fn expressions_become_getters_the_stores_read() {
     // `if x` and `if !x` share one method; the outer `!` stays the view's.
     assert!(getters.contains(&"expr_notes_is_empty".to_string()), "{getters:?}");
     assert_eq!(getters.iter().filter(|g| g.starts_with("expr_notes_is_empty")).count(), 1, "{getters:?}");
-    let kotlin = twinui_dsl::kotlin::emit(&screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() });
+    let kotlin = twinui_dsl::kotlin::emit(&screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false });
     assert!(kotlin.contains("if (!store.exprNotesIsEmpty) {"), "{kotlin}");
     assert!(kotlin.contains("var exprNameLen: String by mutableStateOf(model.exprNameLen())"), "{kotlin}");
     // A row expression is a field of the list's row record (decision D10d): the rows arrive
@@ -166,7 +166,7 @@ fn a_choice_between_expressions_is_one_expression() {
 }
 
 fn kotlin(screen: &twinui_dsl::Screen) -> String {
-    twinui_dsl::kotlin::emit(screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() })
+    twinui_dsl::kotlin::emit(screen, &twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false })
 }
 
 /// A value chosen by the state (`background: if overdue { error } else { primary }`): colors,

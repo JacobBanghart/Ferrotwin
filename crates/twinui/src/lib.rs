@@ -22,8 +22,12 @@ pub mod appearance;
 #[cfg(feature = "canvas")]
 pub mod canvas;
 pub mod clipboard;
+#[doc(hidden)]
+pub mod crossings;
 mod date;
 pub mod dialog;
+#[doc(hidden)]
+pub mod frame;
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub mod jni;
@@ -47,6 +51,7 @@ pub mod __private {
     pub use crate::jni;
     use std::cell::RefCell;
 
+    pub use crate::crossings;
     pub use crate::panics::{Running, Site, first_panic, install as install_panic_hook, poisoned, running};
 
     thread_local! {

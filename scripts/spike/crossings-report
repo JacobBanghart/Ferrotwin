@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The batched-crossings spike: what the crossing tracer logged (twinui built with
+TWINUI_TRACE_CROSSINGS; lines "crossings ev=…" under logcat tag twinui), summed per flow and over
+all of them, as Markdown.
+
+    scripts/spike/crossings-report target/flows-trace-names/*.logcat.txt
+
+A crossing is a call from Kotlin into Rust (an action, a setter, a getter, a list patch, observe)
+or from Rust into Kotlin (an observer's callback). Counted per change told to the stores
+(`ev=notify`) and per store made (`ev=loose at=observe`); what the same work would cross if each
+change came as one frame (the spike's prototype) is beside it.
+"""
+import collections
+import os
+import re
+import statistics
+import sys
+
+LINE = re.compile(r"crossings (ev=\S+.*)$")
+
+
+def parse(path):
+    events = []
+    for line in open(path, errors="replace"):
+        m = LINE.search(line)
+        if not m:
+            continue
+        kv = dict(p.split("=", 1) for p in m.group(1).split() if "=" in p)
+        events.append(kv)
+    return events
+
+
+def pct(xs, q):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(q * len(xs)))] if xs else 0
+
+
+def main(paths):
+    total = collections.Counter()
+    reads_per_notify = []
+    by_cause = collections.Counter()
+    constructions = collections.defaultdict(list)
+    notify_us = []
+    store_us = collections.defaultdict(list)
+    rows = []
+    for path in paths:
+        flow = os.path.basename(path).split(".")[0]
+        c = collections.Counter()
+        for e in parse(path):
+            ev = e["ev"]
+            if ev == "notify":
+                reads, patches, callbacks = int(e["reads"]), int(e["patches"]), int(e["callbacks"])
+                from_native = e["cause"] not in ("update", "refresh")
+                c["notifies"] += 1
+                c["from_native"] += from_native
+                c["changed_zero"] += int(e["changed"]) == 0
+                c["names"] += from_native + callbacks + reads + patches
+                # A frame goes only when a shown value changed (or the screen has a Canvas,
+                # which the app's screens don't).
+                c["frames"] += from_native + (callbacks if int(e["changed"]) > 0 else 0)
+                c["callbacks"] += callbacks
+                c["reads"] += reads + patches
+                reads_per_notify.append(reads + patches)
+                notify_us.append(float(e["us"]))
+                by_cause[e["cause"]] += 1
+            elif ev == "loose" and e["at"] == "observe":
+                n = int(e["reads"]) + int(e["patches"])
+                c["stores"] += 1
+                c["names"] += n + 1  # the reads, observe
+                c["frames"] += 1  # observe_frames
+                c["store_reads"] += n
+                constructions[e["screen"]].append(n)
+            elif ev == "loose":
+                n = int(e["reads"]) + int(e["patches"]) + int(e.get("snapshots", 0))
+                c["names"] += n
+                c["frames"] += int(e.get("snapshots", 0))
+                c["posted_reads"] += n
+            elif ev == "store":
+                store_us[e["screen"]].append(float(e["us"]))
+        rows.append((flow, c))
+        total.update(c)
+
+    print("| flow | changes told | with nothing shown changed | stores made | re-reads making stores | re-reads after changes | crossings today | crossings with frames |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
+    for flow, c in rows + [("**all**", total)]:
+        print(f"| {flow} | {c['notifies']} | {c['changed_zero']} | {c['stores']} | {c['store_reads']} | {c['reads']} | {c['names']} | {c['frames']} |")
+    print()
+    print(f"Re-reads per change: median {statistics.median(reads_per_notify) if reads_per_notify else 0}, "
+          f"p90 {pct(reads_per_notify, .9)}, max {max(reads_per_notify, default=0)}; "
+          f"{sum(1 for r in reads_per_notify if r == 0)} of {len(reads_per_notify)} read nothing back.")
+    print(f"Reads while stores were made: {total['store_reads']}; posted from other threads: {total['posted_reads']}.")
+    print()
+    print("| screen | stores made | reads + patches each |")
+    print("|---|---:|---:|")
+    for screen, ns in sorted(constructions.items(), key=lambda kv: -max(kv[1])):
+        print(f"| {screen} | {len(ns)} | {max(ns)} |")
+    if notify_us:
+        print()
+        print(f"Time to tell the stores (callback + re-reads + state writes, µs): median {statistics.median(notify_us):.1f}, "
+              f"p90 {pct(notify_us, .9):.1f}, n={len(notify_us)}")
+    if store_us:
+        print()
+        print("| screen | store made, µs (median) | n |")
+        print("|---|---:|---:|")
+        for screen, us in sorted(store_us.items()):
+            print(f"| {screen} | {statistics.median(us):.1f} | {len(us)} |")
+    print()
+    print("Causes, most frequent: " + ", ".join(f"{k} {v}" for k, v in by_cause.most_common(12)))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

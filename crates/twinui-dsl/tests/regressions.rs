@@ -9,7 +9,7 @@ fn screen(tokens: proc_macro2::TokenStream) -> twinui_dsl::Screen {
 }
 
 fn kotlin(tokens: proc_macro2::TokenStream) -> String {
-    let options = twinui_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into() };
+    let options = twinui_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into(), frames: false };
     twinui_dsl::kotlin::emit(&screen(tokens), &options)
 }
 
@@ -124,7 +124,7 @@ fn a_modal_keeps_its_id_on_ios() {
 const FILLS: &str = "[colors]\ntext = \"#111111\"\non_primary = \"#EEEEEE\"\nprimary = { light = \"#222222\", on = \"on_primary\" }\n";
 
 fn themed_kotlin(name: &str, theme: &str, tokens: proc_macro2::TokenStream) -> String {
-    let options = twinui_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into() };
+    let options = twinui_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into(), frames: false };
     let screen = twinui_dsl::parse_screen(tokens, Some(&crate_with_theme(name, theme))).unwrap_or_else(|e| panic!("expected it to check: {e}"));
     twinui_dsl::kotlin::emit(&screen, &options)
 }

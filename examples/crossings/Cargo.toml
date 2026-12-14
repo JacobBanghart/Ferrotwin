@@ -1,0 +1,15 @@
+[package]
+name = "crossings"
+description = "A benchmark: what a store's crossings cost, re-read value by value or sent as one frame (docs/spikes/batched-crossings.md)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "crossings"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+twinui.workspace = true
+uniffi.workspace = true

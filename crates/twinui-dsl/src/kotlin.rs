@@ -13,6 +13,9 @@ pub struct KotlinOptions {
     pub bindings_package: String,
     /// The Rust library's name, for `System.loadLibrary` (`notes_core` for libnotes_core.so).
     pub library: String,
+    /// The batched-crossings spike: the store gets each change as one frame
+    /// ([`frame_store`]) instead of re-reading each value that changed.
+    pub frames: bool,
 }
 
 /// A screen's composable as it's written.
@@ -306,6 +309,7 @@ const IMPORTS: &[&str] = &[
     "androidx.compose.ui.unit.dp",
     "androidx.compose.ui.unit.sp",
     "dev.twinui.runtime.TwinCanvas",
+    "dev.twinui.runtime.TwinFrame",
     "dev.twinui.runtime.TwinFrameGate",
     "dev.twinui.runtime.TwinIcon",
     "dev.twinui.runtime.TwinMain",
@@ -351,6 +355,9 @@ pub fn print_weighed(lowered: &Lowered, options: &KotlinOptions) -> (String, Vec
     }
     code.line(format!("import {}.{model}", options.bindings_package));
     code.line(format!("import {}.{observer}", options.bindings_package));
+    if options.frames {
+        code.line(format!("import {}.{}", options.bindings_package, pascal(&format!("{name}FrameObserver"))));
+    }
     // A record the state holds (a form) stays in Rust.
     for record in screen.records.iter().filter(|r| !r.held) {
         code.line(format!("import {}.{}", options.bindings_package, pascal(&record.name.to_string())));
@@ -364,11 +371,17 @@ pub fn print_weighed(lowered: &Lowered, options: &KotlinOptions) -> (String, Vec
         .chain(screen.getters.iter().map(|g| (g.name.to_string(), g.ty)))
         .collect();
 
+    if options.frames {
+        frame_store(&mut code, screen, options, &name, &model, &store, &values);
+    } else {
     code.line(format!("/** The {name} screen's state for Compose. Rust owns it ([{model}]); this re-reads it on every change. */"));
     code.block(format!("class {store}(val model: {model}) : {observer}"), "", |code| {
         code.block("init", "", |code| {
             code.line(format!("TwinNative.load({})", kotlin_str(&options.library)));
         });
+        if trace() {
+            code.line("private val traceStart = System.nanoTime()");
+        }
         code.line("");
         for canvas in &screen.canvases {
             code.lambda(format!("internal val canvas{}: TwinSurfaceTarget = model.canvas{}().let {{ canvas ->", canvas.index, canvas.index), "", |code| {
@@ -405,6 +418,9 @@ pub fn print_weighed(lowered: &Lowered, options: &KotlinOptions) -> (String, Vec
                 code.line(format!("apply{}()", crate::text::pascal(value)));
             }
             code.line("model.observe(this)");
+            if trace() {
+                code.line(format!("dev.twinui.runtime.TwinTrace.store({}, traceStart)", kotlin_str(&name)));
+            }
         });
         for (value, _) in values.iter().filter(|(v, _)| lower::is_list_field(screen, v)) {
             let (field, pascal) = (camel(value), crate::text::pascal(value));
@@ -476,6 +492,7 @@ pub fn print_weighed(lowered: &Lowered, options: &KotlinOptions) -> (String, Vec
             code.line(format!("val shared: {store} by lazy {{ {store}({model}.shared()) }}"));
         });
     });
+    }
     code.line("");
     if screen.binds_icons() {
         // Icons named by data: every mapped symbol, looked up at runtime.
@@ -551,6 +568,130 @@ pub fn native_stubs(screen: &Screen) -> Vec<(String, String)> {
         stubs.push((name.clone(), format!("@Composable\nfun {name}({}) {{ … }}", params.join(", "))));
     }
     stubs
+}
+
+/// The store of the batched-crossings spike: Rust sends each change as one frame of the values
+/// that changed (twinui::frame), by id (their place in `values`, as rust.rs numbers them), and
+/// the store reads them in order. Made with one frame of everything (`observeFrames`).
+fn frame_store(code: &mut Code, screen: &Screen, options: &KotlinOptions, name: &str, model: &str, store: &str, values: &[(String, ValueType)]) {
+    let observer = pascal(&format!("{name}FrameObserver"));
+    code.line(format!("/** The {name} screen's state for Compose. Rust owns it ([{model}]) and sends each change as one frame. */"));
+    code.block(format!("class {store}(val model: {model}) : {observer}"), "", |code| {
+        code.block("init", "", |code| {
+            code.line(format!("TwinNative.load({})", kotlin_str(&options.library)));
+        });
+        if trace() {
+            code.line("private val traceStart = System.nanoTime()");
+        }
+        code.line("");
+        for canvas in &screen.canvases {
+            code.lambda(format!("internal val canvas{}: TwinSurfaceTarget = model.canvas{}().let {{ canvas ->", canvas.index, canvas.index), "", |code| {
+                code.block("object : TwinSurfaceTarget", "", |code| {
+                    code.line("override fun attachAndroid(window: ULong, width: UInt, height: UInt) = canvas.attachAndroid(window, width, height)");
+                    code.line("override fun resize(width: UInt, height: UInt) = canvas.resize(width, height)");
+                    code.line("override fun render(time: Double) = canvas.render(time)");
+                    code.line("override fun detach() = canvas.detach()");
+                });
+            });
+            code.line(format!("internal val canvas{}Gate = TwinFrameGate()", canvas.index));
+            code.line("");
+        }
+        for (value, ty) in values {
+            let kt = kotlin_type(*ty, screen);
+            let initial = match ty {
+                ValueType::String => "\"\"",
+                ValueType::OptString => "null",
+                ValueType::Bool => "false",
+                ValueType::Double => "0.0",
+                ValueType::UInt => "0u",
+                ValueType::Long => "0L",
+                ValueType::Int | ValueType::Date | ValueType::Time => "0",
+                ValueType::StringList | ValueType::RecordList(_) => "emptyList()",
+            };
+            code.line(format!("var {}: {kt} by mutableStateOf<{kt}>({initial})", camel(value)));
+            code.indent(|code| code.line("private set"));
+        }
+        code.line("");
+        code.line("/** The last frame applied. */");
+        code.line("private var seq = 0L");
+        code.line("/** Frames from other threads, waiting for the main thread. */");
+        code.line("private val pending = ArrayList<ByteArray>()");
+        code.line("");
+        code.block("init", "", |code| {
+            code.line("apply(model.observeFrames(this))");
+            if trace() {
+                code.line(format!("dev.twinui.runtime.TwinTrace.store({}, traceStart)", kotlin_str(name)));
+            }
+        });
+        code.line("");
+        // As the names store: a change made on the main thread (an action, typing) is applied at
+        // once, so a TextField keeps its composition; one from another thread waits its turn.
+        code.block("override fun changed(frame: ByteArray)", "", |code| {
+            code.line("if (TwinMain.isMain()) apply(frame) else TwinMain.postFrame(pending, frame) { frames -> frames.forEach(::apply) }");
+        });
+        code.line("");
+        code.block("private fun apply(bytes: ByteArray)", "", |code| {
+            code.line("val f = TwinFrame(bytes)");
+            // A frame from another thread can arrive after a later one (they're numbered under
+            // the state's lock, sent outside it): a gap means start again from a snapshot.
+            code.line("if (f.full) { if (f.seq < seq) return } else {");
+            code.indent(|code| {
+                code.line("if (f.seq <= seq) return");
+                code.line("if (f.seq != seq + 1) { apply(model.frameSnapshot()); return }");
+            });
+            code.line("}");
+            code.line("seq = f.seq");
+            if !values.is_empty() {
+                code.block("while (f.more())", "", |code| {
+                    code.block("when (val id = f.id())", "", |code| {
+                        for (id, (value, ty)) in values.iter().enumerate() {
+                            let read = frame_read(*ty, screen, &format!("this.{}", camel(value)));
+                            code.line(format!("{id} -> this.{} = {read}", camel(value)));
+                        }
+                        code.line(format!("else -> error(\"{name}: no value $id\")"));
+                    });
+                });
+            }
+            for canvas in &screen.canvases {
+                code.line(format!("canvas{}Gate.open()", canvas.index));
+            }
+        });
+        code.line("");
+        code.block("companion object", "", |code| {
+            code.line("/** One store for the process: the state lives in Rust, so it outlives activities. */");
+            code.line(format!("val shared: {store} by lazy {{ {store}({model}.shared()) }}"));
+        });
+    });
+}
+
+/// The batched-crossings spike's trace: stores log their construction time.
+fn trace() -> bool {
+    std::env::var_os("TWINUI_TRACE_CROSSINGS").is_some()
+}
+
+/// How a frame's value of `ty` is read (`current`: a list's value, which its patch changes).
+fn frame_read(ty: ValueType, screen: &Screen, current: &str) -> String {
+    let scalar = |ty: ValueType, f: &str| -> String {
+        match ty {
+            ValueType::String => format!("{f}.string()"),
+            ValueType::OptString => format!("{f}.optString()"),
+            ValueType::Bool => format!("{f}.bool()"),
+            ValueType::Double => format!("{f}.double()"),
+            ValueType::UInt => format!("{f}.uint()"),
+            ValueType::Long => format!("{f}.long()"),
+            _ => format!("{f}.int()"),
+        }
+    };
+    match ty {
+        ValueType::StringList => format!("f.patch({current}) {{ it.string() }}"),
+        ValueType::RecordList(record) => {
+            let record = &screen.records[record];
+            let fields: Vec<String> =
+                record.fields.iter().map(|(field, ty)| format!("{} = {}", camel(&field.to_string()), scalar(*ty, "it"))).collect();
+            format!("f.patch({current}) {{ {}({}) }}", pascal(&record.name.to_string()), fields.join(", "))
+        }
+        _ => scalar(ty, "f"),
+    }
 }
 
 fn kotlin_type(ty: ValueType, screen: &Screen) -> String {

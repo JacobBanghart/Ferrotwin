@@ -24,6 +24,24 @@ object TwinMain : MainLoop {
      * posted yet, posts [refresh] with everything pending by the time it runs (a burst of
      * updates is one refresh).
      */
+    /**
+     * A store's change frame from another thread (the batched-crossings spike): queued in
+     * [pending] and applied in order on the main thread, a burst in one post.
+     */
+    fun postFrame(pending: MutableList<ByteArray>, frame: ByteArray, apply: (List<ByteArray>) -> Unit) {
+        val first = synchronized(pending) {
+            val idle = pending.isEmpty()
+            pending += frame
+            idle
+        }
+        if (first) {
+            handler.post {
+                val all = synchronized(pending) { pending.toList().also { pending.clear() } }
+                apply(all)
+            }
+        }
+    }
+
     fun post(pending: MutableSet<String>, names: List<String>, refresh: (Collection<String>) -> Unit) {
         val first = synchronized(pending) {
             val idle = pending.isEmpty()

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The batched-crossings spike: installs the variants scripts/spike/app-variants built (the first
+# under ID, the others under ID.<variant>), runs ONBOARD (a Maestro flow whose `appId:` line is
+# ID; MAESTRO_ARGS are passed to it, e.g. `-e NAME=Alex`) under each one's id so a cold launch
+# lands on a filled first screen, then twinui bench: cold launches, interleaved, the OS's
+# TTID/TTFD and main-thread CPU.
+#
+#   ID=com.example.app ONBOARD=../app/maestro/onboard.yaml SERIAL=emulator-5582 ITER=30 \
+#     scripts/spike/app-startup target/apks/app out-dir names-jna frames-jna names-jni frames-jni
+set -uo pipefail
+twinui="$(cd "$(dirname "$0")/../.." && pwd)"
+apks="$1"; out="$2"; shift 2
+mkdir -p "$out"
+ADB="${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/23.0}/platform-tools/adb"
+serial="${SERIAL:-emulator-5582}"
+targets=()
+for v in "$@"; do
+  [ ${#targets[@]} -eq 0 ] && id="$ID" || id="$ID.${v%-*}${v#*-}"
+  timeout 120 "$ADB" -s "$serial" uninstall "$id" >/dev/null 2>&1
+  timeout 300 "$ADB" -s "$serial" install "$apks/$v.apk" >/dev/null || { echo "install $v failed"; exit 1; }
+  flow="$(dirname "$ONBOARD")/.onboard-$v.yaml"
+  sed "s/^appId: $ID$/appId: $id/" "$ONBOARD" > "$flow"
+  timeout 600 maestro --device "$serial" test --no-ansi ${MAESTRO_ARGS:-} "$flow" > "$out/onboard-$v.txt" 2>&1 \
+    || { echo "onboarding $v failed (see $out/onboard-$v.txt)"; rm -f "$flow"; exit 1; }
+  rm -f "$flow"
+  targets+=("$v=$id")
+done
+args=(--id "${targets[0]}")
+for t in "${targets[@]:1}"; do args+=(--compare "$t"); done
+cd "$twinui" && target/debug/twinui bench "${args[@]}" --device "$serial" --iterations "${ITER:-30}" --out "$out/bench" 2>&1 | tee "$out/bench.txt"

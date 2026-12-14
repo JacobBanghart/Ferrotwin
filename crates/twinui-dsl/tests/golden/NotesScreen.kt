@@ -112,6 +112,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.twinui.runtime.TwinCanvas
+import dev.twinui.runtime.TwinFrame
 import dev.twinui.runtime.TwinFrameGate
 import dev.twinui.runtime.TwinIcon
 import dev.twinui.runtime.TwinMain

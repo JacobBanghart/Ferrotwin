@@ -346,6 +346,8 @@ fn app_module(project: &Project, options: &Options, pins: &[crate::pins::Pins], 
         package: app.id.clone(),
         bindings_package: format!("uniffi.{}", project.lib),
         library: project.lib.clone(),
+        // The batched-crossings spike: TWINUI_CROSSINGS=frames builds the stores on frames.
+        frames: std::env::var("TWINUI_CROSSINGS").is_ok_and(|v| v == "frames"),
     };
     let mut generated = Vec::new();
     for screen in &project.screens {

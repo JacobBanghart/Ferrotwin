@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The batched-crossings spike's store benchmark (docs/spikes/batched-crossings.md): installs each
+# examples/crossings APK in turn (names/frames × JNA/JNI, built with --release), launches it (the
+# bench starts itself), and keeps its "bench crossings" lines. ROUNDS rounds, the variants
+# interleaved, a fresh process each time.
+#
+#   SERIAL=emulator-5582 ROUNDS=3 scripts/spike/crossings-bench target/apks out-dir
+set -uo pipefail
+apks="$1"; out="$2"; mkdir -p "$out"
+ADB="${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/23.0}/platform-tools/adb"
+serial="${SERIAL:-emulator-5582}"
+for round in $(seq 1 "${ROUNDS:-3}"); do
+  for v in ${VARIANTS:-names-jna frames-jna names-jni frames-jni}; do
+    timeout 120 "$ADB" -s "$serial" uninstall dev.twinui.crossings >/dev/null 2>&1
+    timeout 300 "$ADB" -s "$serial" install "$apks/crossings-$v.apk" >/dev/null || { echo "install $v failed"; continue; }
+    timeout 30 "$ADB" -s "$serial" logcat -c
+    timeout 30 "$ADB" -s "$serial" shell am start -W -n dev.twinui.crossings/.MainActivity >/dev/null
+    for i in $(seq 1 120); do
+      timeout 30 "$ADB" -s "$serial" logcat -d -s twinui | grep -q "bench crossings done" && break
+      sleep 1
+    done
+    timeout 30 "$ADB" -s "$serial" logcat -d -s twinui | grep "bench crossings" | sed "s/.*bench crossings /$v round=$round /" | tee -a "$out/results.txt"
+    timeout 30 "$ADB" -s "$serial" shell am force-stop dev.twinui.crossings
+  done
+done

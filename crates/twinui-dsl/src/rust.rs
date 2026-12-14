@@ -77,15 +77,15 @@ pub fn emit(screen: &Screen) -> TokenStream {
         }));
     // What a change of language re-sends: every shown value, and each list whose rows it changed
     // (a row expression's value is in its row, so the shadow finds it).
-    let all_names: Vec<String> = snapshot_fields.clone().map(|(field, _)| field.to_string()).collect();
     // In the order they're declared, fields then getters, as the stores are told.
     let snapshot_diffs = screen
         .fields
         .iter()
         .map(|f| (f.name.clone(), Some(&f.path), f.ty))
         .chain(screen.getters.iter().map(|g| (g.name.clone(), None, g.ty)))
-        .map(|(field, path, ty)| {
-            let label = field.to_string();
+        .enumerate()
+        .map(|(id, (field, path, ty))| {
+            let id = id as u16;
             let differs = match path {
                 Some(path) if ty.is_list() => {
                     let rows = rows_of(screen, &field, path);
@@ -95,16 +95,69 @@ pub fn emit(screen: &Screen) -> TokenStream {
             };
             quote! {
                 if #differs {
-                    changed.push(::std::string::String::from(#label));
+                    changed.push(#id);
                 }
             }
         });
+    // Every value the view shows, by its id (its place here): the frame's name table.
+    let value_names: Vec<String> =
+        screen.fields.iter().map(|f| f.name.to_string()).chain(screen.getters.iter().map(|g| g.name.to_string())).collect();
+    let list_ids: Vec<u16> = screen.fields.iter().enumerate().filter(|(_, f)| f.ty.is_list()).map(|(i, _)| i as u16).collect();
+    let shown_ids: Vec<u16> = (0..value_names.len() as u16).filter(|id| !list_ids.contains(id)).collect();
+    // How each value goes into a frame (twinui::frame), from the snapshot after the change; a
+    // list's change from its shadow, from the version the frame's stores have.
+    let mut list_index = 0usize;
+    let frame_encodes: Vec<TokenStream> = screen
+        .fields
+        .iter()
+        .map(|f| (f.name.clone(), f.ty, true))
+        .chain(screen.getters.iter().map(|g| (g.name.clone(), g.ty, false)))
+        .enumerate()
+        .map(|(id, (field, ty, is_field))| {
+            let id = id as u16;
+            let put = if ty.is_list() && !is_field {
+                // A method's list isn't shadowed: it goes whole.
+                quote!(w.whole(&self.#field))
+            } else if ty.is_list() {
+                let k = list_index;
+                list_index += 1;
+                quote!(w.patch(&lists.#field.patch(if full { 0 } else { versions[#k] })))
+            } else if matches!(ty, ValueType::Date | ValueType::Time) {
+                let value = lower(ty, quote!(::std::clone::Clone::clone(&self.#field)));
+                quote!(w.put(&(#value)))
+            } else {
+                quote!(w.put(&self.#field))
+            };
+            quote!(#id => #put,)
+        })
+        .collect();
+    let list_count = list_fields.len();
+    let list_versions = list_fields.iter().map(|f| {
+        let field = &f.name;
+        quote!(self.#field.version())
+    });
+    let record_encodes = screen.records.iter().filter(|r| !r.held).map(|record| {
+        let rname = &record.name;
+        let puts = record.fields.iter().map(|(field, _)| quote!(w.put(&self.#field);));
+        quote! {
+            impl ::twinui::frame::Encode for #rname {
+                fn encode(&self, w: &mut ::twinui::frame::Writer) {
+                    #(#puts)*
+                }
+            }
+        }
+    });
+    let frame_observer = format_ident!("{}FrameObserver", name);
+    let has_canvas = !screen.canvases.is_empty();
+    let value_count = value_names.len();
+    let all_ids: Vec<u16> = (0..value_count as u16).collect();
     let list_refreshes = list_fields.iter().map(|f| {
-        let (field, label) = (&f.name, f.name.to_string());
+        let field = &f.name;
+        let id = screen.fields.iter().position(|x| x.name == *field).unwrap() as u16;
         let rows = rows_of(screen, field, &f.path);
         quote! {
             if lists.#field.sync(&#rows) {
-                names.push(::std::string::String::from(#label));
+                ids.push(#id);
             }
         }
     });
@@ -148,10 +201,12 @@ pub fn emit(screen: &Screen) -> TokenStream {
     let patch_methods = list_fields.iter().map(|f| {
         let field = &f.name;
         let method = format_ident!("{}_patch", field);
+        let label = method.to_string();
         let patch = patch_type(name, field);
         quote! {
             /// The rows that changed since the store's `have` (0: everything).
             pub fn #method(&self, have: u64) -> #patch {
+                ::twinui::__private::crossings::call(#route_name, ::twinui::__private::crossings::Kind::Patch, #label);
                 let patch = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner).#field.patch(have);
                 #patch {
                     version: patch.version,
@@ -167,10 +222,13 @@ pub fn emit(screen: &Screen) -> TokenStream {
         let (field_name, path) = (&field.name, &field.path);
         let ty = rust_type(field.ty, screen);
         let setter = format_ident!("set_{}", field_name);
+        let label = field_name.to_string();
+        let set_label = setter.to_string();
         let set = field.writable.then(|| {
             let value = lift(field.ty, quote!(value));
             quote! {
                 pub fn #setter(&self, value: #ty) {
+                    ::twinui::__private::crossings::call(#route_name, ::twinui::__private::crossings::Kind::Set, #set_label);
                     self.__twinui_write(|state| state.#(#path).* = #value);
                 }
             }
@@ -181,6 +239,7 @@ pub fn emit(screen: &Screen) -> TokenStream {
         };
         quote! {
             pub fn #field_name(&self) -> #ty {
+                ::twinui::__private::crossings::call(#route_name, ::twinui::__private::crossings::Kind::Read, #label);
                 self.__twinui_read(|state| #value)
             }
             #set
@@ -191,8 +250,10 @@ pub fn emit(screen: &Screen) -> TokenStream {
         let ty = rust_type(getter.ty, screen);
         let value = lower(getter.ty, read_getter(getter));
         let site = site(name, "getter", getter_name);
+        let label = getter_name.to_string();
         quote! {
             pub fn #getter_name(&self) -> #ty {
+                ::twinui::__private::crossings::call(#route_name, ::twinui::__private::crossings::Kind::Read, #label);
                 #site
                 self.__twinui_read(|state| #value)
             }
@@ -201,6 +262,11 @@ pub fn emit(screen: &Screen) -> TokenStream {
     let action_methods = screen.actions.iter().map(|action| {
         let action_name = &action.name;
         let site = site(name, "action", action_name);
+        let label = action_name.to_string();
+        let site = quote! {
+            ::twinui::__private::crossings::call(#route_name, ::twinui::__private::crossings::Kind::Action, #label);
+            #site
+        };
         let method = action_method(action);
         quote! {
             #method
@@ -388,6 +454,15 @@ pub fn emit(screen: &Screen) -> TokenStream {
             fn changed(&self, names: ::std::vec::Vec<::std::string::String>);
         }
 
+        /// The batched-crossings spike's observer: told each change as one frame
+        /// (twinui::frame) holding the values that changed, so the store reads nothing back.
+        #[::uniffi::export(with_foreign)]
+        pub trait #frame_observer: Send + Sync {
+            fn changed(&self, frame: ::std::vec::Vec<u8>);
+        }
+
+        #(#record_encodes)*
+
         #[allow(dead_code)]
         struct #snapshot {
             #(#snapshot_decls)*
@@ -399,8 +474,29 @@ pub fn emit(screen: &Screen) -> TokenStream {
                 Self { #(#snapshot_takes)* }
             }
 
+            /// The frame's name table: each value's name, at its id.
+            const NAMES: &'static [&'static str] = &[#(#value_names),*];
+
+            fn names(ids: &[u16]) -> ::std::vec::Vec<::std::string::String> {
+                ids.iter().map(|&id| ::std::string::String::from(Self::NAMES[id as usize])).collect()
+            }
+
+            /// The values `ids` names, as a frame; `full`: every list whole.
+            #[allow(unused_variables)]
+            fn encode(&self, ids: &[u16], lists: &#lists, versions: &[u64; #list_count], seq: u64, full: bool) -> ::std::vec::Vec<u8> {
+                let mut w = ::twinui::frame::Writer::new(seq, full);
+                for &id in ids {
+                    w.id(id);
+                    match id {
+                        #(#frame_encodes)*
+                        _ => {}
+                    }
+                }
+                w.finish()
+            }
+
             #[allow(unused_mut, unused_variables)]
-            fn changed_since(&self, before: &Self, state: &#name, lists: &mut #lists) -> ::std::vec::Vec<::std::string::String> {
+            fn changed_since(&self, before: &Self, state: &#name, lists: &mut #lists) -> ::std::vec::Vec<u16> {
                 let mut changed = ::std::vec::Vec::new();
                 #(#snapshot_diffs)*
                 changed
@@ -410,12 +506,18 @@ pub fn emit(screen: &Screen) -> TokenStream {
         /// Each list the view shows, as the native stores last saw it.
         struct #lists {
             #(#list_decls)*
+            /// The last frame's number.
+            __twinui_seq: u64,
         }
 
         impl #lists {
             #[allow(unused_variables)]
             fn new(state: &#name) -> Self {
-                Self { #(#list_inits)* }
+                Self { #(#list_inits)* __twinui_seq: 0 }
+            }
+
+            fn versions(&self) -> [u64; #list_count] {
+                [#(#list_versions),*]
             }
         }
 
@@ -425,6 +527,7 @@ pub fn emit(screen: &Screen) -> TokenStream {
             state: #private::Arc<#private::Mutex<#name>>,
             lists: #private::Mutex<#lists>,
             observers: #private::Mutex<::std::vec::Vec<#private::Arc<dyn #observer>>>,
+            frame_observers: #private::Mutex<::std::vec::Vec<#private::Arc<dyn #frame_observer>>>,
             #(#canvas_fields)*
         }
 
@@ -447,20 +550,58 @@ pub fn emit(screen: &Screen) -> TokenStream {
             }
 
             fn __twinui_write(&self, f: impl FnOnce(&mut #name)) {
-                let changed = {
+                let (changed, frame) = {
                     let _writing = #private::writing(self as *const Self as usize);
                     let mut state = self.__twinui_lock();
                     let before = #snapshot::take(&state);
                     f(&mut state);
                     let mut lists = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner);
-                    #snapshot::take(&state).changed_since(&before, &state, &mut lists)
+                    let versions = lists.versions();
+                    let after = #snapshot::take(&state);
+                    let changed = after.changed_since(&before, &state, &mut lists);
+                    // Under the lock, so frames are numbered in the order of the changes. A change
+                    // the view doesn't show sends no frame (unless a canvas draws from the state).
+                    let framed = (#has_canvas || !changed.is_empty())
+                        && !self.frame_observers.lock().unwrap_or_else(#private::PoisonError::into_inner).is_empty();
+                    let frame = framed.then(|| {
+                        lists.__twinui_seq += 1;
+                        after.encode(&changed, &lists, &versions, lists.__twinui_seq, false)
+                    });
+                    (changed, frame)
                 };
                 // Outside the state lock: observers read the state back.
                 let observers = self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
-                for observer in observers {
-                    observer.changed(changed.clone());
-                }
+                let frame_observers = self.frame_observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
+                let told = observers.len() + if frame.is_some() { frame_observers.len() } else { 0 };
+                #private::crossings::notify(#route_name, changed.len(), told, || {
+                    if !observers.is_empty() {
+                        let names = #snapshot::names(&changed);
+                        for observer in observers {
+                            observer.changed(names.clone());
+                        }
+                    }
+                    if let Some(frame) = frame {
+                        for observer in frame_observers {
+                            observer.changed(frame.clone());
+                        }
+                    }
+                });
                 #arrive_after
+            }
+
+            /// Every value as a frame, numbered as the last change; `then` runs under the same locks
+            /// (an observer added there misses no change and gets none twice).
+            fn __twinui_full_frame(&self, then: impl FnOnce()) -> ::std::vec::Vec<u8> {
+                if #private::is_writing(self as *const Self as usize) {
+                    panic!(#read_reentry);
+                }
+                let _reading = #private::writing(self as *const Self as usize);
+                let state = self.__twinui_lock();
+                let lists = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner);
+                let ids: [u16; #value_count] = [#(#all_ids),*];
+                let frame = #snapshot::take(&state).encode(&ids, &lists, &lists.versions(), lists.__twinui_seq, true);
+                then();
+                frame
             }
 
             /// The state, for Rust callers (tests, other Rust code).
@@ -489,17 +630,33 @@ pub fn emit(screen: &Screen) -> TokenStream {
                 if #private::is_writing(self as *const Self as usize) {
                     return;
                 }
-                let mut names: ::std::vec::Vec<::std::string::String> = ::std::vec![#(::std::string::String::from(#all_names)),*];
-                {
+                let mut ids: ::std::vec::Vec<u16> = ::std::vec![#(#shown_ids),*];
+                let frame = {
                     let _writing = #private::writing(self as *const Self as usize);
                     let state = self.__twinui_lock();
                     let mut lists = self.lists.lock().unwrap_or_else(#private::PoisonError::into_inner);
+                    let versions = lists.versions();
                     #(#list_refreshes)*
-                }
+                    let framed = !self.frame_observers.lock().unwrap_or_else(#private::PoisonError::into_inner).is_empty();
+                    framed.then(|| {
+                        lists.__twinui_seq += 1;
+                        #snapshot::take(&state).encode(&ids, &lists, &versions, lists.__twinui_seq, false)
+                    })
+                };
                 let observers = self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
-                for observer in observers {
-                    observer.changed(names.clone());
-                }
+                let frame_observers = self.frame_observers.lock().unwrap_or_else(#private::PoisonError::into_inner).clone();
+                #private::crossings::cause("refresh");
+                #private::crossings::notify(#route_name, ids.len(), observers.len() + frame_observers.len(), || {
+                    let names = #snapshot::names(&ids);
+                    for observer in observers {
+                        observer.changed(names.clone());
+                    }
+                    if let Some(frame) = frame {
+                        for observer in frame_observers {
+                            observer.changed(frame.clone());
+                        }
+                    }
+                });
             }
         }
 
@@ -546,10 +703,30 @@ pub fn emit(screen: &Screen) -> TokenStream {
                     #(#canvas_inits)*
                     state,
                     observers: #private::Mutex::new(::std::vec::Vec::new()),
+                    frame_observers: #private::Mutex::new(::std::vec::Vec::new()),
                 })
             }
 
+            /// Every value the view shows as one frame, and from now on each change as one
+            /// (the batched-crossings spike): what a store calls once instead of a read per value.
+            pub fn observe_frames(&self, observer: #private::Arc<dyn #frame_observer>) -> ::std::vec::Vec<u8> {
+                #private::crossings::call(#route_name, #private::crossings::Kind::Snapshot, "observe_frames");
+                #private::crossings::call(#route_name, #private::crossings::Kind::Observe, "observe_frames");
+                let frame = self.__twinui_full_frame(|| {
+                    self.frame_observers.lock().unwrap_or_else(#private::PoisonError::into_inner).push(observer);
+                });
+                frame
+            }
+
+            /// Every value the view shows as one frame: a store that missed a frame (one from
+            /// another thread overtook it) starts again from it.
+            pub fn frame_snapshot(&self) -> ::std::vec::Vec<u8> {
+                #private::crossings::call(#route_name, #private::crossings::Kind::Snapshot, "frame_snapshot");
+                self.__twinui_full_frame(|| {})
+            }
+
             pub fn observe(&self, observer: #private::Arc<dyn #observer>) {
+                #private::crossings::call(#route_name, #private::crossings::Kind::Observe, "observe");
                 self.observers.lock().unwrap_or_else(#private::PoisonError::into_inner).push(observer);
             }
 

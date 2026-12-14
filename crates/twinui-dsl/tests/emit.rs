@@ -47,6 +47,7 @@ fn notes_compose() {
         package: "dev.twinui.notes".into(),
         bindings_package: "dev.twinui.notes.core".into(),
         library: "notes_core".into(),
+        frames: false,
     };
     golden("NotesScreen.kt", &twinui_dsl::kotlin::emit(&notes_screen(), &options));
 }
@@ -80,7 +81,7 @@ fn options_and_numbers_show_as_text() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     // Rust writes the numbers (decision D10c), as it does an expression's: a String getter, or
     // for a row, a field of the list's row record.
@@ -120,7 +121,7 @@ fn an_optional_component_parameter_left_out_drops_its_attribute() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert_eq!(kotlin.matches("maxLines = 3").count(), 1, "{kotlin}");
     assert_eq!(kotlin.matches("maxLines").count(), 1, "{kotlin}");
@@ -144,7 +145,7 @@ fn a_card_draws_a_dashed_border_and_a_progress_sweep() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     for expected in [
         ".then(dev.twinui.runtime.TwinDraw.dashedBorder(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(60.dp)))",
@@ -194,7 +195,7 @@ fn a_scroll_sets_a_field_while_scrolled() {
     )
     .unwrap();
     assert_eq!(screen.fields.iter().map(|f| (f.name.to_string(), f.writable)).collect::<Vec<_>>(), [("scrolled".to_string(), true)]);
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     for expected in [
         "val scrolledScroll = rememberScrollState()",
@@ -254,7 +255,7 @@ fn comparisons_and_assignments_become_model_methods() {
     ] {
         assert!(rust.contains(expected), "Rust lacks {expected}:\n{rust}");
     }
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     for expected in ["var roleIsEditor: Boolean by mutableStateOf(model.roleIsEditor())", "if (store.roleIsEditor)", "store.model.setRoleToEditor()", "store.model.setRoleToEmpty()"] {
         assert!(kotlin.contains(expected), "Kotlin lacks {expected}:\n{kotlin}");
@@ -297,14 +298,14 @@ fn a_held_record_is_bound_field_by_field() {
         // The form stays in Rust, comparable with `==`; a listed record is still a UniFFI one.
         "# [derive (Clone , PartialEq , Debug , Default)] struct Form",
         "# [derive (:: uniffi :: Record , Clone , PartialEq , Debug)] struct Row",
-        "pub fn form_title (& self) -> :: std :: string :: String { self . __twinui_read (| state | :: std :: clone :: Clone :: clone (& state . form . title)) }",
-        "pub fn set_form_title (& self , value : :: std :: string :: String) { self . __twinui_write (| state | state . form . title = value) ; }",
+        "\"form_title\") ; self . __twinui_read (| state | :: std :: clone :: Clone :: clone (& state . form . title)) }",
+        "\"set_form_title\") ; self . __twinui_write (| state | state . form . title = value) ; }",
         "state . form . tag == \"editor\" } ,",
         "state . form . tag = :: std :: string :: String :: from (\"editor\")",
     ] {
         assert!(rust.contains(expected), "Rust lacks {expected}:\n{rust}");
     }
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains("import b.Row") && !kotlin.contains("import b.Form"), "{kotlin}");
     for expected in ["store.model.setFormTitle(", "store.formPinned", "store.model.setFormTagToEditor()"] {
@@ -329,7 +330,7 @@ fn a_modal_can_keep_taps_outside() {
         Some(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/notes")),
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains("background(Tokens.surface).pointerInput(Unit) { detectTapGestures { } }"), "{kotlin}");
     assert!(!kotlin.contains("indication = null) { store.model.hide() }"), "{kotlin}");
@@ -374,7 +375,7 @@ fn lifecycle_hooks_go_to_the_runtime_in_one_call() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     let call = "TwinScreenLifecycle(\n        route = \"S\",\n        onEnter = { store.model.load() },\n        onStart = { store.model.shown() },\n        onStop = { store.model.hidden() },\n        onTick = { store.model.tick() },\n    )";
     assert!(kotlin.contains(call), "{kotlin}");
@@ -451,7 +452,7 @@ fn inline_pieces(source: &str, call: impl Fn(&str) -> Option<String>, piece: imp
 
 /// A screen in Compose and SwiftUI, a piece of it moved out from `lines` lines, and no runs cut.
 fn split_from(screen: &twinui_dsl::Screen, lines: usize) -> (String, String) {
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let mut lowered = twinui_dsl::lower::lower(screen);
     lowered.split_at = lines;
     lowered.budget = usize::MAX;
@@ -467,7 +468,7 @@ fn split_from(screen: &twinui_dsl::Screen, lines: usize) -> (String, String) {
 #[test]
 fn split_screens_are_the_whole_screens_cut_up() {
     use twinui_dsl::lower::{ART_LIMIT, PART_BUDGET, SPLIT_LINES};
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     // Where it's cut (lines, weight); then, for each, the pieces and (Compose's, SwiftUI's) pieces
     // out of rows.
     let cut_at = [(SPLIT_LINES, PART_BUDGET), (20, PART_BUDGET), (10, PART_BUDGET), (5, PART_BUDGET), (1, PART_BUDGET), (usize::MAX, 500), (usize::MAX, 1)];
@@ -670,7 +671,7 @@ fn screen_uses_extended_icons() -> bool {
 }
 
 fn emit_both(screen: &twinui_dsl::Screen) -> (String, String) {
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     (twinui_dsl::kotlin::emit(screen, &options), twinui_dsl::swift::emit(screen))
 }
 
@@ -1031,7 +1032,7 @@ fn component_functions_are_the_components_written_in_place() {
 
 fn compose(tokens: proc_macro2::TokenStream) -> (String, String) {
     let screen = twinui_dsl::parse_screen(tokens, None).unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     (twinui_dsl::kotlin::emit(&screen, &options), twinui_dsl::swift::emit(&screen))
 }
 
@@ -1116,7 +1117,7 @@ fn a_leaf_on_its_own_fill_gets_the_fills_content_color() {
         Some(&dir),
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(kotlin.matches("color = Tokens.onBrand,").count() + kotlin.matches("tint = Tokens.onBrand,").count(), 2, "{kotlin}");
@@ -1130,7 +1131,7 @@ fn looked(theme: &str, view: proc_macro2::TokenStream) -> (String, String) {
     let screen = twinui_dsl::parse_screen(quote::quote! { struct S { on: bool } impl S { fn go(&mut self) {} } view { #view } }, Some(&dir));
     std::fs::remove_dir_all(&dir).ok();
     let screen = screen.unwrap_or_else(|e| panic!("{e}"));
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     (twinui_dsl::kotlin::emit(&screen, &options), twinui_dsl::swift::emit(&screen))
 }
 
@@ -1515,7 +1516,7 @@ fn a_long_run_is_cut_into_composables_under_the_budget() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let lowered = twinui_dsl::lower::lower(&screen);
     let (kotlin, weights) = twinui_dsl::kotlin::print_weighed(&lowered, &options);
     // The screen's Column and the component's are each cut, and every composable is small.
@@ -1611,7 +1612,7 @@ fn a_checked_row_is_a_checkbox_and_a_heading_is_one() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     for expected in [
         "Modifier.semantics(mergeDescendants = true) { heading() }",
@@ -1649,7 +1650,7 @@ fn a_text_in_runs_is_one_paragraph_of_styled_spans() {
     );
     std::fs::remove_dir_all(&dir).ok();
     let screen = screen.unwrap_or_else(|e| panic!("{e}"));
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     for expected in [
         "text = androidx.compose.ui.text.buildAnnotatedString {",
@@ -1693,7 +1694,7 @@ fn custom_actions_are_offered_by_name() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     let expected = "semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction(\"Move up\") { store.model.up(index.toUInt()); true }, CustomAccessibilityAction(\"Move down\") { store.model.down(index.toUInt()); true }) }";
     assert!(kotlin.contains(expected), "Kotlin lacks {expected}:\n{kotlin}");
@@ -1715,7 +1716,7 @@ fn a_sheet_is_the_platforms_bottom_sheet() {
         None,
     )
     .unwrap();
-    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() };
+    let options = twinui_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), frames: false };
     let kotlin = twinui_dsl::kotlin::emit(&screen, &options);
     assert!(kotlin.contains("dev.twinui.runtime.TwinSheet(onDismiss = { store.model.hide() }, dismissOutside = true) {"), "{kotlin}");
     assert!(!kotlin.contains("Dialog("), "a sheet isn't a dialog:\n{kotlin}");

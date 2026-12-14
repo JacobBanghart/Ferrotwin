@@ -72,6 +72,11 @@ impl<T: Clone + PartialEq> Shadow<T> {
         }
     }
 
+    /// The copy's version (what [`Self::patch`] takes a store to).
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
     /// The list as the stores see it.
     pub fn items(&self) -> &[T] {
         &self.copy
