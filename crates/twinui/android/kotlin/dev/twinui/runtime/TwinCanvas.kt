@@ -25,7 +25,7 @@ interface TwinSurfaceTarget {
     fun detach()
 }
 
-/** The JNI entry points the Rust runtime exports (UniFFI's own calls go through JNA). */
+/** The JNI entry points the Rust runtime exports (UniFFI's own calls go through its bindings). */
 object TwinNative {
     private var loaded = false
 

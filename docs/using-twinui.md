@@ -82,7 +82,7 @@ root = "Counter"             # the screen! the app opens on
 # orientation = "portrait"   # lock to portrait on both platforms (default "any": as the phone is held)
 
 # [android]
-# bindings = "jni"           # UniFFI's JNI bindings instead of JNA's (experimental; docs/reference/android-bindings.md)
+# bindings = "jna"           # UniFFI's JNA bindings instead of its JNI ones (docs/reference/android-bindings.md)
 ```
 
 `src/lib.rs`:
@@ -429,12 +429,12 @@ to do.
 
 ## Android bindings: JNA or JNI
 
-Kotlin calls the app's Rust through UniFFI's bindings: JNA's by default, or with `[android]
-bindings = "jni"` UniFFI's newer JNI ones, which drop JNA from the APK and make each call and
-callback far cheaper. They're experimental upstream, and their generator reads the crates' sources:
-a UniFFI type a build script writes goes into `src/`, and the app crate depends on each UniFFI
-crate directly. docs/reference/android-bindings.md has the details, docs/spikes/uniffi-jni.md the
-numbers.
+Kotlin calls the app's Rust through UniFFI's bindings: its JNI ones by default, which make each
+call and callback far cheaper than JNA's and leave JNA out of the APK, or with `[android] bindings
+= "jna"` its JNA ones. The JNI generator is experimental upstream, and it reads the crates'
+sources: a UniFFI type a build script writes goes into `src/`, and the app crate depends on each
+UniFFI crate directly. An app that can't do that yet stays on JNA.
+docs/reference/android-bindings.md has the details, docs/spikes/uniffi-jni.md the numbers.
 
 ## Measuring startup and scrolling
 

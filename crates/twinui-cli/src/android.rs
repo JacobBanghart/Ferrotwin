@@ -1,8 +1,8 @@
 //! The Android app: a Gradle project generated under target/twinui/<app>/android, never
 //! edited by hand. Modules:
 //!
-//! - `:bindings`: UniFFI's Kotlin for every crate in the library (JNA, or JNI with `[android]
-//!   bindings = "jni"`: crate::jni).
+//! - `:bindings`: UniFFI's Kotlin for every crate in the library (JNI: crate::jni; or JNA with
+//!   `[android] bindings = "jna"`).
 //! - one per capability (`:twinui`, `:twinui-notifications`, …): its adapter sources and
 //!   manifest, copied from the crate's android/ directory. Android's manifest merger adds their
 //!   permissions, services and receivers to the app.

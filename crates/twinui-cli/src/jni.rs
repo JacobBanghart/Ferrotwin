@@ -1,5 +1,5 @@
-//! The JNI Kotlin bindings (`[android] bindings = "jni"` in twinui.toml): UniFFI's
-//! `uniffi-bindgen-kotlin-jni` instead of its JNA bindings. Kotlin calls Rust through `external`
+//! The JNI Kotlin bindings (the default; `[android] bindings = "jna"` in twinui.toml for the
+//! others): UniFFI's `uniffi-bindgen-kotlin-jni` instead of its JNA bindings. Kotlin calls Rust through `external`
 //! functions and Rust calls back through JNI, without JNA's per-call structures or its
 //! `Native.register` of every function at a component's first call.
 //!
@@ -36,9 +36,9 @@ const TARGET: &str = "aarch64-linux-android";
 /// Which Kotlin bindings an app's Android build uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bindings {
-    /// UniFFI's Kotlin bindings over JNA: the default.
+    /// UniFFI's Kotlin bindings over JNA.
     Jna,
-    /// `uniffi-bindgen-kotlin-jni` (experimental upstream).
+    /// `uniffi-bindgen-kotlin-jni` (experimental upstream): the default.
     Jni,
 }
 
@@ -53,19 +53,19 @@ impl Bindings {
         let parse = |value: &str, from: &str| match value {
             "jna" => Ok(Bindings::Jna),
             "jni" => Ok(Bindings::Jni),
-            other => Err(format!("{from}: bindings = \"{other}\" isn't one: \"jna\" (the default) or \"jni\"")),
+            other => Err(format!("{from}: bindings = \"{other}\" isn't one: \"jni\" (the default) or \"jna\"")),
         };
         if let Some(value) = env.filter(|v| !v.is_empty()) {
             return parse(value, "TWINUI_ANDROID_BINDINGS");
         }
-        let Some(android) = sections.get("android") else { return Ok(Bindings::Jna) };
+        let Some(android) = sections.get("android") else { return Ok(Bindings::Jni) };
         if let Some(key) = android.keys().find(|key| *key != "bindings") {
             return Err(format!("twinui.toml [android]: there's no `{key}` (only `bindings`)"));
         }
         match android.get("bindings") {
-            None => Ok(Bindings::Jna),
+            None => Ok(Bindings::Jni),
             Some(toml::Value::String(value)) => parse(value, "twinui.toml [android]"),
-            Some(other) => Err(format!("twinui.toml [android]: bindings = {other} isn't one: \"jna\" (the default) or \"jni\"")),
+            Some(other) => Err(format!("twinui.toml [android]: bindings = {other} isn't one: \"jni\" (the default) or \"jna\"")),
         }
     }
 }
@@ -279,17 +279,18 @@ mod tests {
         toml.parse::<toml::Table>().unwrap().into_iter().map(|(k, v)| (k, v.as_table().unwrap().clone())).collect()
     }
 
-    /// JNA unless twinui.toml or the environment (which wins) says JNI; anything else is an error
+    /// JNI unless twinui.toml or the environment (which wins) says JNA; anything else is an error
     /// that says what can be.
     #[test]
     fn which_bindings() {
-        assert_eq!(Bindings::from(&sections(""), None), Ok(Bindings::Jna));
+        assert_eq!(Bindings::from(&sections(""), None), Ok(Bindings::Jni));
+        assert_eq!(Bindings::from(&sections("[android]\n"), None), Ok(Bindings::Jni));
         assert_eq!(Bindings::from(&sections("[android]\nbindings = \"jni\"\n"), None), Ok(Bindings::Jni));
         assert_eq!(Bindings::from(&sections("[android]\nbindings = \"jna\"\n"), None), Ok(Bindings::Jna));
-        assert_eq!(Bindings::from(&sections("[android]\nbindings = \"jni\"\n"), Some("jna")), Ok(Bindings::Jna));
-        assert_eq!(Bindings::from(&sections(""), Some("jni")), Ok(Bindings::Jni));
-        assert_eq!(Bindings::from(&sections(""), Some("")), Ok(Bindings::Jna));
-        assert!(Bindings::from(&sections("[android]\nbindings = \"ffi\"\n"), None).unwrap_err().contains("\"jna\" (the default) or \"jni\""));
+        assert_eq!(Bindings::from(&sections("[android]\nbindings = \"jna\"\n"), Some("jni")), Ok(Bindings::Jni));
+        assert_eq!(Bindings::from(&sections(""), Some("jna")), Ok(Bindings::Jna));
+        assert_eq!(Bindings::from(&sections(""), Some("")), Ok(Bindings::Jni));
+        assert!(Bindings::from(&sections("[android]\nbindings = \"ffi\"\n"), None).unwrap_err().contains("\"jni\" (the default) or \"jna\""));
         assert!(Bindings::from(&sections("[android]\nbindings = 1\n"), None).unwrap_err().contains("isn't one"));
         assert!(Bindings::from(&sections("[android]\nbinding = \"jni\"\n"), None).unwrap_err().contains("no `binding`"));
         assert!(Bindings::from(&sections(""), Some("JNI")).unwrap_err().contains("TWINUI_ANDROID_BINDINGS"));

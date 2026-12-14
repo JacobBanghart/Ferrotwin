@@ -11,6 +11,11 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 ### Breaking
 
 - A change that leaves everything a screen shows as it was (a timer's tick, a lifecycle hook, the action a TextField runs after each keystroke) no longer calls the stores back. In an app's flows that was half of all callbacks: a third of the main thread's time spent telling stores on JNA, a quarter on JNI (measured in the batched-crossings spike, #8). A screen with a canvas is still told every change, since its shader may read state the view doesn't show. The generated stores need nothing; an app's own Rust test that observes a screen without a canvas and counts its calls, or expects an empty `changed(names)`, now sees none for such a change.
+- Android builds use UniFFI's JNI bindings unless twinui.toml says `[android] bindings = "jna"`. JNI calls and callbacks are 30–100× cheaper, the app reaches its first screen sooner, and the stores spend about a third of JNA's time on the main thread; the APK is ~350 KB bigger, and a list of 100 or more records lifts 20–30% slower. JNI's generator reads the crates' sources, so every UniFFI crate is a direct dependency of the app crate and every export is written out: docs/upgrading.md ("JNI bindings by default") has what to check, and `bindings = "jna"` keeps an app as it was.
+
+### Maintainers
+
+- examples/driver and examples/voice drop their `bindings = "jni"` (the default now); examples/biglist is on JNA, for its FFI probes and so CI keeps building JNA.
 
 ## [0.4.0] - 2026-12-07
 
