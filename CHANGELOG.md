@@ -8,6 +8,10 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+### Breaking
+
+- A change that leaves everything a screen shows as it was (a timer's tick, a lifecycle hook, the action a TextField runs after each keystroke) no longer calls the stores back. In an app's flows that was half of all callbacks: a third of the main thread's time spent telling stores on JNA, a quarter on JNI (measured in the batched-crossings spike, #8). A screen with a canvas is still told every change, since its shader may read state the view doesn't show. The generated stores need nothing; an app's own Rust test that observes a screen without a canvas and counts its calls, or expects an empty `changed(names)`, now sees none for such a change.
+
 ## [0.4.0] - 2026-12-07
 
 ### Breaking
