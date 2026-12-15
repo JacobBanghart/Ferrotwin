@@ -91,8 +91,12 @@ on the same version, `uniffi = "=0.33.0"`. `twinui doctor` names both when they 
 ### JNI bindings by default
 
 An app without `[android] bindings` in twinui.toml now builds with UniFFI's JNI bindings
-(docs/reference/android-bindings.md). Nothing the app writes in Rust, Kotlin or Swift changes:
-the generated Kotlin keeps its packages and names. What JNI asks of the crates:
+(docs/reference/android-bindings.md). The app's Rust and Swift don't change, and the generated
+Kotlin keeps its packages and the names of its types and functions, with two exceptions that
+matter only to Kotlin of the app's own (android/kotlin/, its tests): `Disposable`, `use` and
+`NoHandle` are in the package `uniffi` rather than each crate's, and a record or enum that holds
+an object no longer implements `Disposable` (its objects free themselves). What JNI asks of the
+crates:
 
 - every UniFFI crate the app uses is a direct dependency of the app crate (the build names any
   that isn't);

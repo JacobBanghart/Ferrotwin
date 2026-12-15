@@ -58,6 +58,12 @@ for stage in "${stages[@]}"; do
         echo "-- $app"
         cli build android --app "examples/$app" --abis x86_64
       done
+      # JNI is the default; the capabilities' Kotlin against JNA's bindings too (voice's and
+      # driver's crates were only ever built on JNI).
+      for app in capabilities notes feed; do
+        echo "-- $app (JNA)"
+        (export TWINUI_ANDROID_BINDINGS=jna; cli build android --app "examples/$app" --abis x86_64)
+      done
       echo "-- twinui new"
       new=$(new_app)
       cli build android --app "$new" --abis x86_64

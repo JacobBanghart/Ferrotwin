@@ -11,7 +11,7 @@ start = "start"
 icon-background = "#1F3A55"
 
 # On JNA, the bindings JNI replaced as the default: its FFI probes measure UniFFI's JNA calls
-# against hand-written JNI (docs/spikes/ffi-cost.md), and it keeps JNA built in CI.
-# TWINUI_ANDROID_BINDINGS=jni measures the other.
+# against hand-written JNI (docs/spikes/ffi-cost.md). TWINUI_ANDROID_BINDINGS=jni measures the
+# other.
 [android]
 bindings = "jna"

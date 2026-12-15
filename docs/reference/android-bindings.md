@@ -21,9 +21,9 @@ or every example, on the other kind without editing it). iOS is the same either 
 | The app's library | the app crate's cdylib, with the JNI scaffolding (`Java_…` functions) compiled into it | the app crate's cdylib |
 
 docs/spikes/uniffi-jni.md has what each costs (per call, startup, size, memory) and how they
-compare with a hand-written Kotlin app. JNI is the default: calls carrying a String or a record
-and callbacks are 30–100× cheaper, the app starts sooner with less memory, and stores spend about
-a third of JNA's time on the main thread. What it costs: the APK is ~350 KB bigger (UniFFI's C
+compare with a hand-written Kotlin app. JNI is the default: a call is 5–9× cheaper, one carrying a
+String 30–100×, a callback 50–150×; the app starts sooner with less memory, and in one app's flows
+its stores spent a third of JNA's time on the main thread (the batched-crossings spike, #8). What it costs: the APK is ~350 KB bigger (UniFFI's C
 scaffolding stays in beside the JNI one), and a list of 100 or more records lifts 20–30% slower.
 JNA is there for an app JNI can't build yet (below).
 
