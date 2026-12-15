@@ -382,8 +382,9 @@ pub fn emit(screen: &Screen) -> TokenStream {
         #item_impl
         #expr_impl
 
-        /// Told after every change to the screen's state; the generated SwiftUI and Compose
-        /// stores implement it and re-read what they show.
+        /// Told when a change to the screen's state changes what the view shows (every change,
+        /// on a screen with a canvas); the generated SwiftUI and Compose stores implement it and
+        /// re-read what they show.
         #[::uniffi::export(with_foreign)]
         pub trait #observer: Send + Sync {
             /// `names`: the values that changed (fields and methods the view shows, by their

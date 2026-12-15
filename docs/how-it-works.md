@@ -79,8 +79,8 @@ examples/notes/src/lib.rs ── screen! { struct, impl, view }
         │      checks names, types, actions and the WGSL shader (naga), then expands to:
         │      • the struct + impl as written
         │      • NotesModel: a UniFFI object that owns the state behind a mutex, with getters,
-        │        setters for bound inputs, the actions, and an observer it notifies after
-        │        every change
+        │        setters for bound inputs, the actions, and an observer it notifies of
+        │        each change (every one: Notes has a canvas)
         │      • NotesCanvas0: a UniFFI object wrapping twinui::canvas::ShaderCanvas (wgpu)
         │
         └─ twinui (the CLI) ── UniFFI's Kotlin (JNA) and Swift bindings for every crate, then
@@ -94,10 +94,10 @@ examples/notes/src/lib.rs ── screen! { struct, impl, view }
 
 Rust owns the state. The native store mirrors it: an input calls the setter, Rust mutates and
 names the shown values that changed, and the store re-reads just those, all synchronously on
-the UI thread, so a TextField keeps its
-IME composition. A change that shows nothing (a timer's tick, a lifecycle hook) isn't sent at
-all, unless the screen has a canvas, which redraws on any change. Because the state lives in Rust and not in an Activity or a View, it
-survives Android's Activity recreation (rotation) unchanged.
+the UI thread, so a TextField keeps its IME composition. A change that shows nothing (a timer's
+tick, a lifecycle hook) isn't sent at all, unless the screen has a canvas, which redraws on any
+change. Because the state lives in Rust and not in an Activity or a View, it survives Android's
+Activity recreation (rotation) unchanged.
 
 The parser and checker live in one crate (`twinui-dsl`), used by both the proc macro and
 the CLI, so the Rust, Swift and Kotlin always come from the same checked tree.

@@ -52,3 +52,43 @@ fn only_a_shown_change_is_told() {
     // The count as the view shows it, formatted in Rust.
     assert_eq!(*store.0.lock().unwrap(), [["expr_count"]]);
 }
+
+// A list's rows that a language doesn't change: a new language re-sends nothing.
+twinui::screen! {
+    pub struct Rows { items: Vec<String> }
+
+    impl Rows {
+        fn fill(&mut self) { self.items = vec!["one".into(), "two".into()]; }
+    }
+
+    view {
+        Column {
+            for item in items { Text(item) }
+            Button("Fill", action: fill)
+        }
+    }
+}
+
+#[derive(Default)]
+struct RowsStore(Mutex<Vec<Vec<String>>>);
+
+impl RowsObserver for RowsStore {
+    fn changed(&self, names: Vec<String>) {
+        self.0.lock().unwrap().push(names);
+    }
+}
+
+#[test]
+fn a_language_that_changes_no_row_is_not_told() {
+    use twinui::i18n::{Catalog, install, set_language};
+    install(Catalog::build("en", &["en", "es"], &[("en", &[("t:a", "a")]), ("es", &[("t:a", "a")])]));
+    set_language(Some("en"));
+    let model = RowsModel::shared();
+    model.fill();
+    let store = Arc::new(RowsStore::default());
+    model.observe(store.clone());
+
+    set_language(Some("es"));
+
+    assert!(store.0.lock().unwrap().is_empty(), "no row changed: {:?}", store.0.lock().unwrap());
+}
