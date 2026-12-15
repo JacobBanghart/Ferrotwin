@@ -29,8 +29,8 @@ PORT="${PORT:-8443}"
 # -- the CA and the server's certificate (10.0.2.2 is the emulator's way to the host) ----------
 if [ ! -f "$work/leaf.pem" ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/ca.key" -out "$work/ca.pem" -days 365 \
-    -subj "/CN=twinui flows test CA" -extensions v3_ca -config <(printf '[req]\ndistinguished_name=dn\n[dn]\n[v3_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n') 2>/dev/null
-  openssl req -newkey rsa:2048 -nodes -keyout "$work/leaf.key" -out "$work/leaf.csr" -subj "/CN=twinui flows server" 2>/dev/null
+    -subj "/CN=ferrotwin flows test CA" -extensions v3_ca -config <(printf '[req]\ndistinguished_name=dn\n[dn]\n[v3_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n') 2>/dev/null
+  openssl req -newkey rsa:2048 -nodes -keyout "$work/leaf.key" -out "$work/leaf.csr" -subj "/CN=ferrotwin flows server" 2>/dev/null
   openssl x509 -req -in "$work/leaf.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -CAcreateserial -out "$work/leaf.pem" -days 365 \
     -extfile <(printf 'subjectAltName=IP:10.0.2.2,IP:127.0.0.1,DNS:localhost\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n') 2>/dev/null
 fi
@@ -47,10 +47,10 @@ case "$platform" in
     # The system store is conscrypt's APEX from Android 14: a copy with the CA, in memory, over
     # it in zygote's mount namespace (apps fork from it). Gone when the emulator stops.
     adb -s "$serial" shell "
-      if ! grep -q twinui /proc/mounts && [ ! -f /system/etc/security/cacerts/$hash.0 ]; then
+      if ! grep -q ferrotwin /proc/mounts && [ ! -f /system/etc/security/cacerts/$hash.0 ]; then
         mkdir -p /data/local/tmp/cacerts && cp /apex/com.android.conscrypt/cacerts/* /data/local/tmp/cacerts/
         cp /data/local/tmp/$hash.0 /data/local/tmp/cacerts/
-        mount -t tmpfs twinui /system/etc/security/cacerts
+        mount -t tmpfs ferrotwin /system/etc/security/cacerts
         cp /data/local/tmp/cacerts/* /system/etc/security/cacerts/
         chown root:root /system/etc/security/cacerts/*; chmod 644 /system/etc/security/cacerts/*
         chcon u:object_r:system_file:s0 /system/etc/security/cacerts /system/etc/security/cacerts/*
@@ -58,7 +58,7 @@ case "$platform" in
           nsenter --mount=/proc/\$pid/ns/mnt -- mount --bind /system/etc/security/cacerts /apex/com.android.conscrypt/cacerts
         done
       fi"
-    adb -s "$serial" shell am force-stop dev.twinui.feed
+    adb -s "$serial" shell am force-stop dev.ferrotwin.feed
     device=(--device "$serial")
     ;;
   ios)

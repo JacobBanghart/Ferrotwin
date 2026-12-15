@@ -1,7 +1,7 @@
-# twinui-sms on the emulator: SEND_SMS through the system's prompt, then a text to the emulator's
+# ferrotwin-sms on the emulator: SEND_SMS through the system's prompt, then a text to the emulator's
 # own number (+1 555 123 4567, the emulator SIM's), reported Sent and then Delivered. the run reads the messages provider: the text is in Sent (Android wrote it there for an app that isn't
 # the default SMS app) and was received into the inbox.
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - tapOn:

@@ -1,6 +1,6 @@
 # Back, by each platform's convention. Android's (Material's): a tab's stack, then the first tab,
 # then out of the app. iOS's: a tab's stack pops, and there's no back across tabs.
-appId: dev.twinui.navigation
+appId: dev.ferrotwin.navigation
 ---
 - launchApp:
     clearState: true

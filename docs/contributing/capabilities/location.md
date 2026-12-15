@@ -1,4 +1,4 @@
-# Location: `twinui-location`
+# Location: `ferrotwin-location`
 
 **Size:** M for the foreground (phase 1); L with background location (phase 2). **Depends on:**
 nothing for phase 1; G1 for phase 2. **Used by:** maps (the user's dot), and any "near me" feature.
@@ -115,8 +115,8 @@ A screen keeps its `LocationUpdates` in a field, starts it in `on_start` and dro
 `on_stop`, so updates follow what's seen, as the lifecycle table in docs/how-it-works.md
 intends. Rust ends the stream at a `Denied` or `ServicesOff` and tells the handler.
 
-`open_settings` is general (any permission's page), and twinui-location doesn't own it. Either it
-moves to the runtime (`twinui::platform::open_app_settings()`) when a second capability needs it,
+`open_settings` is general (any permission's page), and ferrotwin-location doesn't own it. Either it
+moves to the runtime (`ferrotwin::platform::open_app_settings()`) when a second capability needs it,
 or the first capability to build it puts it in the runtime from the start. Decide in the PR.
 
 ## Platform implementations
@@ -170,7 +170,7 @@ or the first capability to build it puts it in the runtime from the start. Decid
 
 - Android manifest: `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`.
 - iOS: `ios-info = { NSLocationWhenInUseUsageDescription = "when-in-use-reason" }`, the app's
-  `[location] when-in-use-reason` in twinui.toml.
+  `[location] when-in-use-reason` in ferrotwin.toml.
 - Store review: both stores reject vague reasons. Play's Data safety form and Apple's privacy labels
   must list location if the app sends it anywhere; the reference page says so.
 
@@ -179,7 +179,7 @@ Phase 2 adds:
   that's a trip to the settings page, not a dialog. Play requires a declaration form and a video
   for background location. Updates in the background run in a foreground service of type
   `location` (`FOREGROUND_SERVICE_LOCATION` from Android 14), with a notification the user sees.
-  twinui-notifications' `OngoingService` is the model.
+  ferrotwin-notifications' `OngoingService` is the model.
 - iOS: `NSLocationAlwaysAndWhenInUseUsageDescription` (`ios-info`), `UIBackgroundModes` =
   `location` (G1), `allowsBackgroundLocationUpdates = true`, and on iOS 17+ a
   `CLBackgroundActivitySession` to keep updates going. A temporary precise-location request
@@ -236,7 +236,7 @@ Phase 2 adds:
 - [ ] `watch` delivers updates in the foreground, pauses in the background, resumes, and stops when
       the handle is dropped (no more callbacks, the platform's updates removed).
 - [ ] `ServicesOff` when location is off; `Denied` without a prompt after a refusal.
-- [ ] The Info.plist reason comes from twinui.toml; a missing one is a build error naming the key.
+- [ ] The Info.plist reason comes from ferrotwin.toml; a missing one is a build error naming the key.
 - [ ] Unit tests, example, flow, reference page, CHANGELOG per the definition of done.
 
 ## Open questions

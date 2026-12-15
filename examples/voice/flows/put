@@ -5,11 +5,11 @@
 #   examples/voice/flows/put emulator-5556 <local file> [name in files/]
 set -euo pipefail
 device="${1:?the emulator serial}" file="${2:?a local file}" name="${3:-$(basename "$2")}"
-adb -s "$device" shell run-as dev.twinui.voice mkdir -p files
-adb -s "$device" exec-in run-as dev.twinui.voice sh -c "cat > files/$name" <"$file"
+adb -s "$device" shell run-as dev.ferrotwin.voice mkdir -p files
+adb -s "$device" exec-in run-as dev.ferrotwin.voice sh -c "cat > files/$name" <"$file"
 # exec-in can return before the app's side has flushed: wait for the whole file.
 for _ in $(seq 50); do
-  size="$(adb -s "$device" shell run-as dev.twinui.voice stat -c %s "files/$name" | tr -d '\r')"
+  size="$(adb -s "$device" shell run-as dev.ferrotwin.voice stat -c %s "files/$name" | tr -d '\r')"
   [ "$size" = "$(stat -c %s "$file")" ] && break
   sleep 0.2
 done

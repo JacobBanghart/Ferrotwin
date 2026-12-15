@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""XCTest's performance tests (`twinui build ios --perf`) for one or more builds, interleaved, on a
+"""XCTest's performance tests (`ferrotwin build ios --perf`) for one or more builds, interleaved, on a
 simulator: each iteration's numbers from the result bundles, as JSON lines.
 
   scripts/bench-ios --run <name> --device <udid> [--iterations 10] [--rounds 1]
@@ -9,7 +9,7 @@ simulator: each iteration's numbers from the result bundles, as JSON lines.
 Each round runs each test once per app, with the apps in turn (ABBA order across rounds), so a
 slow minute on the Mac falls on both. A run is `xcodebuild test-without-building
 -configuration Release` of the scheme's PerfTests, the builds made beforehand with
-`build-for-testing` (twinui build ios --release --perf does). Into target/bench/<run>/:
+`build-for-testing` (ferrotwin build ios --release --perf does). Into target/bench/<run>/:
 
   results.jsonl   one line per iteration and metric (the shape scripts/bench-stats reads):
                   {"platform":"ios","app":…,"variant":"release","metric":…,"iteration":N,
@@ -111,7 +111,7 @@ def main():
                     "-configuration", "Release", "-destination", f"platform=iOS Simulator,id={args.device}",
                     "-only-testing", f"{scheme}PerfTests/PerfTests/{TESTS[test]}", "-resultBundlePath", bundle,
                 ]
-                env = dict(os.environ, TEST_RUNNER_TWINUI_PERF_ITERATIONS=str(args.iterations))
+                env = dict(os.environ, TEST_RUNNER_FERROTWIN_PERF_ITERATIONS=str(args.iterations))
                 load = os.getloadavg()[0]
                 booted, emulators = neighbours()
                 start = time.time()

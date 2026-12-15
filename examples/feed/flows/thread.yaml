@@ -1,5 +1,5 @@
 # The load on a thread: the clock keeps ticking and the field takes typing while it runs.
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true

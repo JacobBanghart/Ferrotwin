@@ -1,9 +1,9 @@
-# twinui-microphone and twinui-whisper on the emulator. The microphone: allowed through the
+# ferrotwin-microphone and ferrotwin-whisper on the emulator. The microphone: allowed through the
 # system's prompt, then two seconds recorded (an emulator started with -no-audio records silence,
 # so this proves the recorder, frames reaching Rust and the end, not what was heard). Speech to
 # text: fixtures/phrase.wav (put into the app's files by flows/put, with the model) through
 # whisper.cpp, compared with what it says.
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - tapOn:

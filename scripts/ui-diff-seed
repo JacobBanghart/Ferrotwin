@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts a dataset (<example>/datasets/<name>.json, whatever the example reads) into the app on
-# the emulator, as files/dataset.json in its data directory (twinui::platform::data_dir()), where
+# the emulator, as files/dataset.json in its data directory (ferrotwin::platform::data_dir()), where
 # the app reads it at launch, so both sides of a diff show the same data. Needs a rootable image
 # (google_apis) for `adb root`.
 #

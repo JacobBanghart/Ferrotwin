@@ -1,6 +1,6 @@
-# twinui's opinions
+# ferrotwin's opinions
 
-Rules twinui enforces on purpose. Each one is an error, when the crate compiles or when the CLI
+Rules ferrotwin enforces on purpose. Each one is an error, when the crate compiles or when the CLI
 generates the app, rather than a warning or a silent fallback, because an app that builds should
 mean what it says. When an opinion changes, change
 it here first.
@@ -27,7 +27,7 @@ it here first.
   what's drawn, and what fills is the box around it, the symbol or picture at its start as a
   Text's words are (centered only in a `frame:`). `fill: true` beside a fixed `width:`
   and `fill:` on a Flow's child are errors, in an `if` or a `for` in the Flow too, whether the view
-  says it or a look or default does; twinui's own `card` look is the one exception, since asking
+  says it or a look or default does; ferrotwin's own `card` look is the one exception, since asking
   for a Card doesn't say `fill:`. The old `rigid` is an error that says all this. (D9d)
 - **An attribute means the same on both platforms, or it's an error.** What one platform would
   drop or do differently doesn't compile: `color:`, `placeholder_color:` and `padding:` on the
@@ -36,7 +36,7 @@ it here first.
   `for` goes on each row, on both.)
 - **A moment says where it is.** A DatePicker of an `i64` (a moment, ms since the Unix epoch) is
   an error without `zone: local` or `zone: utc`: the same moment is another day and time in each,
-  and the phone's zone changes as it travels. A `twinui::Date` or `twinui::Time` is in no zone,
+  and the phone's zone changes as it travels. A `ferrotwin::Date` or `ferrotwin::Time` is in no zone,
   so `zone:` on one is an error too. A Slider whose `step:` doesn't go evenly into its range is an
   error, since Material spreads its ticks from end to end and iOS steps from `min:`.
 - **A literal Android would throw on is an error.** A negative `margin:`, `padding:` or size,
@@ -62,7 +62,7 @@ it here first.
   color, or says to add one, so re-theming an app is editing theme.toml, not its views. Looks and
   defaults, which live in theme.toml, may name the palette. (D11g)
 - **Say nothing, get the app's theme, not the platform's.** What a view leaves out comes from
-  the app's roles: a Card (a Column in twinui's `card` look, D9f) is `surface` edged in `border`, a Text is `text` (or the `on` role of
+  the app's roles: a Card (a Column in ferrotwin's `card` look, D9f) is `surface` edged in `border`, a Text is `text` (or the `on` role of
   the fill it sits on), a Text with no style is `body`. The roles also become Material's color
   scheme and iOS's tint, so native controls wear the app's colors. A Card that names its own
   fill has no edge unless it names one. The wallpaper's colors (Material You) stay out once a
@@ -102,8 +102,8 @@ it here first.
   JVM's; `new`, `observe`, `update`, `with_state` and `shared` to the model; `model` and `pending`
   to its stores. A field, method or theme token that's a Kotlin or Swift keyword is an error too,
   when the view uses it; a raw identifier is its plain name (`r#type` is `type`). A row's item and
-  index are written around what's taken (`for store in stores` is `store_`), and `__twinui_` names
-  are twinui's own. A `with_foreign` method named with a Swift keyword (`open`) is an error when
+  index are written around what's taken (`for store in stores` is `store_`), and `__ferrotwin_` names
+  are ferrotwin's own. A `with_foreign` method named with a Swift keyword (`open`) is an error when
   the CLI generates either platform, since UniFFI's C header can't hold it and only Xcode would
   say so. (M4)
 - **A component's parameter is replaced wherever it's read,** or it's an error: after `..`, in a
@@ -123,15 +123,15 @@ it here first.
   else, on both platforms, whatever the platform's cleartext rules: an http: address is its
   failure, and a redirect off https: isn't followed. A picture fixed in the code is an `asset:`,
   so a literal `url:` is an error. It goes through the platform's client, so the app's pins hold
-  for it as for twinui-http's requests.
+  for it as for ferrotwin-http's requests.
 - **A screen says what opens it.** A screen that needs to know what to show takes route
   parameters (`#[param]` fields), and opening it without them doesn't compile: it has no `ROUTE`,
   and its route struct is checked like any struct literal. The parameters are what the platform
   saves of the navigation, so a screen that loads from them comes back by itself after the OS ends
-  the app. Tabs are a screen's whole view (`Tabs { Tab(…) }`), not twinui.toml: their titles are
+  the app. Tabs are a screen's whole view (`Tabs { Tab(…) }`), not ferrotwin.toml: their titles are
   words a view checks (`t()`), their badges the state's values, and their screens names rustc
   resolves, so a misspelled tab is a compile error in the editor, not a CLI error later.
-- **twinui.toml says what it means.** A key `[http]` doesn't have is an error, as is an `id` that
+- **ferrotwin.toml says what it means.** A key `[http]` doesn't have is an error, as is an `id` that
   isn't an app id: a misspelled `[[http.pin]]` is an app that thinks it's pinned and isn't.
 - **A type name is exported once.** Two crates exporting the same type name is an error,
   because iOS compiles every crate's bindings into one module.

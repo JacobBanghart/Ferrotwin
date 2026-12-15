@@ -1,7 +1,7 @@
-# Maps: `twinui-maps`
+# Maps: `ferrotwin-maps`
 
 **Size:** L (after G4). **Depends on:** G4 (views a capability ships); the owner's choice of map
-SDK (below); twinui-location for the user's own dot (its permission). **Route parameters
+SDK (below); ferrotwin-location for the user's own dot (its permission). **Route parameters
 (`#[param]`, built):** tapping a place usually opens its screen, which needs a route with a parameter.
 **URL images (`Image(url:)`, built):** not needed: markers use the platform's own pins.
 
@@ -16,14 +16,14 @@ the camera, sets the pins, and hears which one was selected.
 | | **MapKit on iOS + Google Maps on Android** (recommended) | **MapLibre on both** |
 |---|---|---|
 | What the user sees | each platform's own map, the one they know | the same map on both |
-| SDK | iOS: SwiftUI `Map` (iOS 17 API, matching twinui's target), in the OS. Android: `com.google.maps.android:maps-compose` over `play-services-maps` | MapLibre Native (Android, iOS); Compose and SwiftUI wrappers are community projects |
+| SDK | iOS: SwiftUI `Map` (iOS 17 API, matching ferrotwin's target), in the OS. Android: `com.google.maps.android:maps-compose` over `play-services-maps` | MapLibre Native (Android, iOS); Compose and SwiftUI wrappers are community projects |
 | Key and account | iOS none. Android: a Google Maps Platform API key, restricted to the app's package and signing certificates (Cloud project with billing enabled; the mobile SDKs' map loads have been free, so check current pricing) | a tile provider: a hosted style (MapTiler, Stadia, OpenFreeMap…) or your own tiles |
 | Without Google Play services | no map on Android | works |
-| Fits twinui | yes: the platform's own, as its widgets are (docs/how-it-works.md, "How it differs") | a look of its own, as Flutter takes |
+| Fits ferrotwin | yes: the platform's own, as its widgets are (docs/how-it-works.md, "How it differs") | a look of its own, as Flutter takes |
 | Size | iOS nothing; Android Play services' maps module | MapLibre Native on both, several MB each |
 
 **Recommendation: MapKit and Google Maps (maps-compose).** It's what a hand-written app would use
-on each platform, and it's twinui's principle that the platform draws. MapLibre is the choice for
+on each platform, and it's ferrotwin's principle that the platform draws. MapLibre is the choice for
 an app that needs identical maps, offline tiles or no Google dependency; the API below doesn't
 change with it. Record the choice in docs/decisions.md.
 
@@ -64,7 +64,7 @@ pub fn show(map: &str, camera: MapCamera);
 pub fn fit_markers(map: &str);
 /// Selects a marker (its callout shows), or none.
 pub fn select(map: &str, id: Option<&str>);
-/// The user's location dot: shown only where twinui-location's permission allows (nothing asks
+/// The user's location dot: shown only where ferrotwin-location's permission allows (nothing asks
 /// here).
 pub fn show_user_location(map: &str, show: bool);
 /// A marker tapped (Some(id)) or the selection cleared (None), on the UI thread.
@@ -97,7 +97,7 @@ live in Rust too, keyed by name, replaced on the next `on_select` for that name.
 - An `@Observable` store per map name, held by the adapter, which the view reads. The view's
   `accessibilityLabel` is the Native's `label`.
 - No key and no entitlement. The user's dot needs location permission. The dot shows only if
-  twinui-location has it, and MapKit's own permission prompt mustn't trigger, so don't use
+  ferrotwin-location has it, and MapKit's own permission prompt mustn't trigger, so don't use
   `MapUserLocationButton` without the permission.
 
 **Android: Google Maps for Compose** (`TwinMap`, a `@Composable`, `android-views` with G4;
@@ -111,10 +111,10 @@ live in Rust too, keyed by name, replaced on the next `on_select` for that name.
   span on the same place: the acceptance criteria compare them.
 - `cameraPositionState.isMoving` turning false after a gesture → `maps_camera_moved`.
 - The API key: `<meta-data android:name="com.google.android.geo.API_KEY"
-  android:value="${twinuiMapsKey}" />` in this crate's manifest, from twinui.toml
+  android:value="${ferrotwinMapsKey}" />` in this crate's manifest, from ferrotwin.toml
   `[maps] android-api-key` (`android-placeholders`, required). The CLI should warn when it's empty,
   as `pins.rs` warns about expiry.
-- No Play services → the view shows the map's own error UI. `twinui_maps::available()` could
+- No Play services → the view shows the map's own error UI. `ferrotwin_maps::available()` could
   report it; add it if an app needs it.
 - `isMyLocationEnabled` needs the location permission granted (it throws `SecurityException`
   otherwise). The adapter checks first and treats the dot as off without it.
@@ -122,7 +122,7 @@ live in Rust too, keyed by name, replaced on the next `on_select` for that name.
 ## Permissions, manifest, entitlements, store review
 
 - Android: the API key meta-data; `INTERNET` (Play services' manifest). No location permission
-  from this crate. twinui-location brings it, and the dot is only shown with it.
+  from this crate. ferrotwin-location brings it, and the dot is only shown with it.
 - iOS: none.
 - The Google key is in the APK. That's normal: restrict it in the Cloud console to the package
   and SHA-1s (including Play App Signing's), and to the Maps SDK for Android.

@@ -1,0 +1,15 @@
+# The voice example: the capabilities a voice assistant needs (microphone, speech to text, text to
+# speech, installing an update, texts, contact lookup), one button each, and what each answered.
+# flows/ drive them on an emulator; flows/prepare puts the files the app reads (the speech model,
+# WAVs, APKs) into its files directory with `adb shell run-as` (debug builds).
+
+[app]
+id = "dev.ferrotwin.voice"
+name = "ferrotwin Voice"
+version = "0.1.0"
+build = 1
+root = "Voice"
+
+[contacts]
+# iOS shows this when it asks to read the address book.
+contacts-reason = "The voice example finds the person you name in your contacts, to text them."

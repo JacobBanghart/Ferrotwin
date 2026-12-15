@@ -7,16 +7,16 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use twinui_installer::InstallStatus;
-use twinui_microphone::{ForegroundEvent, ForegroundNotice, MicEvent, MicOptions, MicPermission, MicStop};
-use twinui_sms::SmsUpdate;
-use twinui_speech::{SpeakOptions, SpeechEnd, SpeechTone};
+use ferrotwin_installer::InstallStatus;
+use ferrotwin_microphone::{ForegroundEvent, ForegroundNotice, MicEvent, MicOptions, MicPermission, MicStop};
+use ferrotwin_sms::SmsUpdate;
+use ferrotwin_speech::{SpeakOptions, SpeechEnd, SpeechTone};
 
 uniffi::setup_scaffolding!();
 
 /// The app's files directory, where the scripts put what it reads.
 pub fn files() -> String {
-    twinui::platform::data_dir().display().to_string()
+    ferrotwin::platform::data_dir().display().to_string()
 }
 
 /// The emulator's own number (current images' SIM; older ones were +1 555 521 <port>). Its modem
@@ -72,7 +72,7 @@ static LISTENING: Mutex<Option<MicStop>> = Mutex::new(None);
 /// in and whether they're silenced, so a script can see the recording carries on in the
 /// background.
 fn listen_in_background() {
-    let mut stream = twinui_microphone::record(MicOptions::open_mic());
+    let mut stream = ferrotwin_microphone::record(MicOptions::open_mic());
     *LISTENING.lock().unwrap() = Some(stream.stopper());
     std::thread::spawn(move || {
         let (mut frames, mut silenced, mut last) = (0u64, None, Instant::now());
@@ -94,7 +94,7 @@ fn listen_in_background() {
     });
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// One row per capability: a button, and what it last answered.
     pub struct Voice {
         mic: String,
@@ -107,7 +107,7 @@ twinui::screen! {
 
     impl Voice {
         fn allow_mic(&mut self) {
-            twinui_microphone::request_permission(|p| {
+            ferrotwin_microphone::request_permission(|p| {
                 report("mic permission", format!("{p:?}"));
                 VoiceModel::shared().update(|s| s.mic = format!("Permission: {p:?}"));
             });
@@ -115,7 +115,7 @@ twinui::screen! {
 
         /// Records two seconds (the emulator records silence) and says what came in.
         fn record(&mut self) {
-            if twinui_microphone::permission() != MicPermission::Granted {
+            if ferrotwin_microphone::permission() != MicPermission::Granted {
                 self.mic = "Allow the microphone first".into();
                 return;
             }
@@ -125,7 +125,7 @@ twinui::screen! {
                     let options = MicOptions::default();
                     let wanted = options.sample_rate as usize * 2;
                     let mut got = 0;
-                    let text = match twinui_microphone::record_until(options, &AtomicBool::new(false), |frame| {
+                    let text = match ferrotwin_microphone::record_until(options, &AtomicBool::new(false), |frame| {
                         got += frame.len();
                         got >= wanted
                     }) {
@@ -148,11 +148,11 @@ twinui::screen! {
         /// The open microphone: the foreground service (type microphone, a Stop action), then a
         /// recording with the call source and echo cancellation that runs until Stop.
         fn listen(&mut self) {
-            if twinui_microphone::permission() != MicPermission::Granted {
+            if ferrotwin_microphone::permission() != MicPermission::Granted {
                 self.mic = "Allow the microphone first".into();
                 return;
             }
-            twinui_microphone::on_foreground(|event| {
+            ferrotwin_microphone::on_foreground(|event| {
                 report("foreground", format!("{event:?}"));
                 if matches!(event, ForegroundEvent::Stopped { .. } | ForegroundEvent::Refused { .. })
                     && let Some(stop) = LISTENING.lock().unwrap().take()
@@ -161,15 +161,15 @@ twinui::screen! {
                 }
                 VoiceModel::shared().update(|s| s.mic = format!("Listening: {event:?}"));
             });
-            twinui_microphone::request_notices(|allowed| {
+            ferrotwin_microphone::request_notices(|allowed| {
                 report("notices", format!("{allowed}"));
                 let notice = ForegroundNotice {
                     title: "Listening".into(),
-                    text: "twinui Voice keeps the microphone on".into(),
+                    text: "ferrotwin Voice keeps the microphone on".into(),
                     stop_label: "Stop".into(),
                     channel_name: "Listening".into(),
                 };
-                if twinui_microphone::start_foreground(notice) {
+                if ferrotwin_microphone::start_foreground(notice) {
                     listen_in_background();
                 }
             });
@@ -180,11 +180,11 @@ twinui::screen! {
             self.transcript = "Transcribing…".into();
             in_background(
                 || {
-                    let run = || -> Result<String, twinui_whisper::SttError> {
+                    let run = || -> Result<String, ferrotwin_whisper::SttError> {
                         let loading = Instant::now();
-                        let stt = twinui_whisper::SpeechToText::load(format!("{}/whisper.bin", files()))?;
+                        let stt = ferrotwin_whisper::SpeechToText::load(format!("{}/whisper.bin", files()))?;
                         let loaded = loading.elapsed().as_millis();
-                        let samples = twinui_whisper::read_wav(format!("{}/phrase.wav", files()))?;
+                        let samples = ferrotwin_whisper::read_wav(format!("{}/phrase.wav", files()))?;
                         let started = Instant::now();
                         let text = stt.transcribe(&samples, &Default::default())?;
                         Ok(format!("{text} ({} ms audio, load {loaded} ms, transcribe {} ms)", samples.len() / 16, started.elapsed().as_millis()))
@@ -199,7 +199,7 @@ twinui::screen! {
 
         fn speak(&mut self) {
             self.speech = "Speaking…".into();
-            twinui_speech::speak("Hello from twinui. This is the second sentence.", SpeakOptions::default(), |end| {
+            ferrotwin_speech::speak("Hello from ferrotwin. This is the second sentence.", SpeakOptions::default(), |end| {
                 report("speech", spoken(&end));
                 VoiceModel::shared().update(|s| s.speech = spoken(&end));
             });
@@ -208,13 +208,13 @@ twinui::screen! {
         /// Speaks, then stops half a second in.
         fn speak_and_stop(&mut self) {
             self.speech = "Speaking…".into();
-            twinui_speech::speak("This is a long sentence that will be stopped before it ends. And this one never starts.", SpeakOptions::default(), |end| {
+            ferrotwin_speech::speak("This is a long sentence that will be stopped before it ends. And this one never starts.", SpeakOptions::default(), |end| {
                 report("speech", spoken(&end));
                 VoiceModel::shared().update(|s| s.speech = spoken(&end));
             });
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
-                twinui_speech::stop();
+                ferrotwin_speech::stop();
             });
         }
 
@@ -222,16 +222,16 @@ twinui::screen! {
         fn synthesize(&mut self) {
             self.speech = "Writing…".into();
             let path = format!("{}/tts-phrase.wav", files());
-            twinui_speech::synthesize_to_file(PHRASE, &path, Some("en-US"), |end| {
+            ferrotwin_speech::synthesize_to_file(PHRASE, &path, Some("en-US"), |end| {
                 report("synthesized", spoken(&end));
                 VoiceModel::shared().update(|s| s.speech = format!("File: {}", spoken(&end)));
             });
         }
 
         fn tones(&mut self) {
-            twinui_speech::tone(SpeechTone::Start);
-            twinui_speech::tone(SpeechTone::End);
-            self.speech = format!("Tones played; headset connected: {}", twinui_speech::headset_connected());
+            ferrotwin_speech::tone(SpeechTone::Start);
+            ferrotwin_speech::tone(SpeechTone::End);
+            self.speech = format!("Tones played; headset connected: {}", ferrotwin_speech::headset_connected());
             report("tones", self.speech.clone());
         }
 
@@ -249,9 +249,9 @@ twinui::screen! {
         }
 
         fn install_apk(name: &str) {
-            report("install", format!("{name}: can install {}", twinui_installer::can_install()));
+            report("install", format!("{name}: can install {}", ferrotwin_installer::can_install()));
             let name = name.to_owned();
-            twinui_installer::install(&format!("{}/{name}", files()), move |status| {
+            ferrotwin_installer::install(&format!("{}/{name}", files()), move |status| {
                 report("install", format!("{name}: {}", installing(&status)));
                 let text = format!("{name}: {}", installing(&status));
                 VoiceModel::shared().update(|s| s.install = text);
@@ -259,7 +259,7 @@ twinui::screen! {
         }
 
         fn allow_sms(&mut self) {
-            twinui_sms::request_permission(|p| {
+            ferrotwin_sms::request_permission(|p| {
                 report("sms permission", format!("{p:?}"));
                 VoiceModel::shared().update(|s| s.sms = format!("Permission: {p:?}"));
             });
@@ -267,23 +267,23 @@ twinui::screen! {
 
         fn send_sms(&mut self) {
             self.sms = "Sending…".into();
-            let body = format!("test: twinui-sms {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
+            let body = format!("test: ferrotwin-sms {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
             report("sms body", body.clone());
-            twinui_sms::send(OWN_NUMBER, &body, |update| {
+            ferrotwin_sms::send(OWN_NUMBER, &body, |update| {
                 report("sms", texting(&update));
                 VoiceModel::shared().update(|s| s.sms = texting(&update));
             });
         }
 
         fn allow_contacts(&mut self) {
-            twinui_contacts::request_permission(|p| {
+            ferrotwin_contacts::request_permission(|p| {
                 report("contacts permission", format!("{p:?}"));
                 VoiceModel::shared().update(|s| s.contacts = format!("Permission: {p:?}"));
             });
         }
 
         fn find_ada(&mut self) {
-            twinui_contacts::find("ada", |found| {
+            ferrotwin_contacts::find("ada", |found| {
                 let text = match found {
                     Ok(people) if people.is_empty() => "Nobody".into(),
                     Ok(people) => people

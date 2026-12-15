@@ -4,17 +4,17 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use capabilities::CapabilitiesModel;
-use twinui_contacts::{ContactsPlatform, Pick};
-use twinui_haptics::{Haptic, HapticsPlatform};
-use twinui_photos::{Photo, PhotosPlatform, Source};
-use twinui_posthog::{Config, PostHogPlatform};
+use ferrotwin_contacts::{ContactsPlatform, Pick};
+use ferrotwin_haptics::{Haptic, HapticsPlatform};
+use ferrotwin_photos::{Photo, PhotosPlatform, Source};
+use ferrotwin_posthog::{Config, PostHogPlatform};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
 #[derive(Default)]
 struct Phone {
     contact_pickers: Mutex<u32>,
     photo_pickers: Mutex<Vec<Source>>,
-    photo_options: Mutex<Vec<twinui_photos::PickOptions>>,
+    photo_options: Mutex<Vec<ferrotwin_photos::PickOptions>>,
     haptics: Mutex<Vec<Haptic>>,
     analytics: Mutex<Vec<String>>,
 }
@@ -26,17 +26,17 @@ impl ContactsPlatform for Phone {
     fn pick_phone(&self) {
         unreachable!("this example picks contacts")
     }
-    fn permission(&self) -> twinui_contacts::ContactsPermission {
-        twinui_contacts::ContactsPermission::Granted
+    fn permission(&self) -> ferrotwin_contacts::ContactsPermission {
+        ferrotwin_contacts::ContactsPermission::Granted
     }
     fn request_permission(&self) {}
     fn find(&self, id: u64, _name: String) {
-        twinui_contacts::contacts_found(id, Vec::new(), None);
+        ferrotwin_contacts::contacts_found(id, Vec::new(), None);
     }
 }
 
 impl PhotosPlatform for Phone {
-    fn pick(&self, source: Source, options: twinui_photos::PickOptions) {
+    fn pick(&self, source: Source, options: ferrotwin_photos::PickOptions) {
         self.photo_pickers.lock().unwrap().push(source);
         self.photo_options.lock().unwrap().push(options);
     }
@@ -74,10 +74,10 @@ static SERIAL: Mutex<()> = Mutex::new(());
 
 fn phone() -> Arc<Phone> {
     let phone = Arc::new(Phone::default());
-    twinui_contacts::install_contacts_platform(phone.clone());
-    twinui_photos::install_photos_platform(phone.clone());
-    twinui_haptics::install_haptics_platform(phone.clone());
-    twinui_posthog::install_posthog_platform(phone.clone());
+    ferrotwin_contacts::install_contacts_platform(phone.clone());
+    ferrotwin_photos::install_photos_platform(phone.clone());
+    ferrotwin_haptics::install_haptics_platform(phone.clone());
+    ferrotwin_posthog::install_posthog_platform(phone.clone());
     phone
 }
 
@@ -91,10 +91,10 @@ fn a_picked_contact_shows() {
     // A pick starts from nothing, whatever an earlier test left: the model is the process's.
     assert_eq!(model.contact_answers(), "No contact yet");
     // The adapter answers from wherever the picker told it.
-    std::thread::spawn(|| twinui_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+15550100100".into() }))
+    std::thread::spawn(|| ferrotwin_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+15550100100".into() }))
         .join()
         .unwrap();
-    twinui::task::settle();
+    ferrotwin::task::settle();
     assert_eq!(model.contact_answers(), "Ada Lovelace, +15550100100");
 }
 
@@ -107,10 +107,10 @@ fn two_picks_show_one_picker() {
     let model = CapabilitiesModel::shared();
     model.pick_contact_twice();
     assert_eq!(*phone.contact_pickers.lock().unwrap(), 1);
-    twinui::task::settle();
+    ferrotwin::task::settle();
     assert_eq!(model.contact_answers(), "Cancelled");
-    twinui_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+15550100100".into() });
-    twinui::task::settle();
+    ferrotwin_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+15550100100".into() });
+    ferrotwin::task::settle();
     assert_eq!(model.contact_answers(), "Cancelled · Ada Lovelace, +15550100100");
 }
 
@@ -125,17 +125,17 @@ fn a_picked_photo_shows() {
     let kb = std::fs::metadata(&file).unwrap().len() / 1024;
 
     model.take_photo();
-    twinui_photos::photos_picked(Photo::Cancelled);
-    twinui::task::settle();
+    ferrotwin_photos::photos_picked(Photo::Cancelled);
+    ferrotwin::task::settle();
     assert_eq!(model.photo_status(), "Cancelled");
     assert!(!model.has_photo());
 
     model.choose_photo();
-    twinui_photos::photos_picked(Photo::Picked { path: file.to_string_lossy().into_owned() });
-    twinui::task::settle();
+    ferrotwin_photos::photos_picked(Photo::Picked { path: file.to_string_lossy().into_owned() });
+    ferrotwin::task::settle();
     assert_eq!(*phone.photo_pickers.lock().unwrap(), [Source::Camera, Source::Library]);
     assert_eq!(model.photo_status(), format!("Picked a square photo, 640 x 480 px, {kb} KB"));
-    let capped = twinui_photos::PickOptions { max_side: Some(capabilities::PHOTO_MAX_SIDE) };
+    let capped = ferrotwin_photos::PickOptions { max_side: Some(capabilities::PHOTO_MAX_SIDE) };
     assert_eq!(*phone.photo_options.lock().unwrap(), [capped, capped], "both sources capped");
     assert!(model.has_photo());
     assert_eq!(model.photo(), file.to_string_lossy());

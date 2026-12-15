@@ -1,5 +1,5 @@
 # Two threads update the model 2000 times each; the screen should end at 4000.
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true

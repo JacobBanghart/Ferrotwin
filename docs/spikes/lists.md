@@ -248,7 +248,7 @@ Commits on `spike-lists`:
 
 - `ee8fe1d` **examples/biglist**: the benchmark (screen, `bench::suite`, the probes,
   `bench-android`, `examples/host.rs`).
-- `edb04ac` **`twinui::list`**: `Shadow<T>` (the copy, `sync` after a change, `patch(have)`),
+- `edb04ac` **`ferrotwin::list`**: `Shadow<T>` (the copy, `sync` after a change, `patch(have)`),
   `Splice`, `Patch`; unit tests.
 - `1725111` **codegen**: a listed `Vec` field leaves the snapshot for a shadow in a
   `<Screen>Lists` struct the model locks after the state; the model exports
@@ -264,7 +264,7 @@ Commits on `spike-lists`:
   assigns it once (still one state write, unchanged rows keep their objects). A change that
   replaced every row is sent as a reset.
 
-Verified: `cargo test --workspace`; `twinui build android --abis x86_64` for biglist (debug and
+Verified: `cargo test --workspace`; `ferrotwin build android --abis x86_64` for biglist (debug and
 release), notes and a production app port (6 of its screens now patch their lists); biglist measured on the
 emulator. **Swift was generated and read, not compiled** (no Mac): the store's
 `private(set) var rows: [Row] = []` and `rowsVersion`, `applyRows()` called in `init` once every
@@ -320,7 +320,7 @@ About 2–3 days:
   feed) be the common case to optimize? With matching ids, a refresh is runs of changed rows,
   which the splices already handle.
 - **The compare pass on the UI thread** (~2 ms cold at 10,000 rows on the emulator): is it worth
-  a dirty flag? A `twinui::Rows<T>` wrapper (`DerefMut` marks it changed) would make untouched
+  a dirty flag? A `ferrotwin::Rows<T>` wrapper (`DerefMut` marks it changed) would make untouched
   lists free, at the cost of a different field type in app code. Measure on a phone first.
 - **Real-device numbers.** Everything here is an x86_64 emulator with software rendering on a
   fast shared host; the Rust and JVM work will be slower on a mid-range phone, and the frame

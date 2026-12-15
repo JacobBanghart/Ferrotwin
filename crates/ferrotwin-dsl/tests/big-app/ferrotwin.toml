@@ -1,0 +1,8 @@
+# The test-only app (README.md): read by ferrotwin's tests, never built.
+
+[app]
+id = "dev.ferrotwin.bigapp"
+name = "Big app"
+version = "0.1.0"
+build = 1
+root = "Event"

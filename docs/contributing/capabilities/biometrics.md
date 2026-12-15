@@ -1,4 +1,4 @@
-# Biometrics: `twinui-biometrics`
+# Biometrics: `ferrotwin-biometrics`
 
 **Size:** S–M (M with G7). **Depends on:** a decision on Android's prompt (below; G7 if
 androidx.biometric). **Pairs with:** secure storage, for secrets that need the user present (a
@@ -100,7 +100,7 @@ says "biometrics", as Android's own prompt does.
 | | androidx.biometric `BiometricPrompt` | the framework's `android.hardware.biometrics.BiometricPrompt` |
 |---|---|---|
 | Needs | a `FragmentActivity` (G7): the generated `MainActivity` is a `ComponentActivity` | any `Activity` |
-| API levels | 23+ (twinui's min is 26) | 28+; `setAllowedAuthenticators` 30+; device credential on 29 through the deprecated `setDeviceCredentialAllowed` |
+| API levels | 23+ (ferrotwin's min is 26) | 28+; `setAllowedAuthenticators` 30+; device credential on 29 through the deprecated `setDeviceCredentialAllowed` |
 | Vendor quirks | handled by the library (Google's recommendation) | ours |
 | Cost | `androidx.biometric:biometric` + androidx.fragment | none |
 
@@ -132,7 +132,7 @@ With androidx.biometric:
 
 - iOS: `NSFaceIDUsageDescription` is required (iOS ends an app that uses Face ID without one):
   `ios-info = { NSFaceIDUsageDescription = "face-id-reason" }`, the app's `[biometrics]
-  face-id-reason` in twinui.toml. Xcode accepts it as an `INFOPLIST_KEY_` build setting, which is
+  face-id-reason` in ferrotwin.toml. Xcode accepts it as an `INFOPLIST_KEY_` build setting, which is
   all `ios-info` writes. Confirm that on the first iOS build.
 - Android: `USE_BIOMETRIC`, a normal permission. androidx.biometric's own manifest declares it;
   declare it here too for the framework option.

@@ -15,10 +15,10 @@ async write-ups are in `docs/spikes/`; the others were research on the ported ap
 | D5 | Row `align: center` later becomes a no-op | decided | No: it stays an error that names `justify: center`. One spelling per meaning. |
 | D6 | `components.rs` becomes a real module | decided | Yes, required: a loose file is an error. |
 | D7 | README's element table becomes a link to the generated reference | decided | Yes. |
-| D8 | Write down twinui's opinions | decided | `docs/opinions.md`: each rule twinui enforces on purpose, and why. |
-| D9 | Card vs shared modifiers + `Box` | decided | Card is twinui's own (a Column plus modifiers); only Button keeps the native look. Recommended: every element takes the same attributes in one fixed box model, Card becomes a look. Sub-questions D9a–j. (spike-dsl). |
+| D8 | Write down ferrotwin's opinions | decided | `docs/opinions.md`: each rule ferrotwin enforces on purpose, and why. |
+| D9 | Card vs shared modifiers + `Box` | decided | Card is ferrotwin's own (a Column plus modifiers); only Button keeps the native look. Recommended: every element takes the same attributes in one fixed box model, Card becomes a look. Sub-questions D9a–j. (spike-dsl). |
 | D10 | Rust expressions in views (`Text(name.len())`) | decided | Wanted. Prototyped on spike-expr: each expression becomes a hidden method, so rustc checks it. Sub-questions D10a–f. (spike-expr). |
-| D11 | Attribute creep: Android's doing or ours? What theming should mean | decided | Ours: hand-written Compose and SwiftUI carry the same styling per element; twinui's extra comes from copied branches and components without children. Sub-questions D11a–i. (spike-dsl). |
+| D11 | Attribute creep: Android's doing or ours? What theming should mean | decided | Ours: hand-written Compose and SwiftUI carry the same styling per element; ferrotwin's extra comes from copied branches and components without children. Sub-questions D11a–i. (spike-dsl). |
 | D12 | Fewer brackets and Spacers | decided | Chaining vs shared attributes makes no difference; flattening wrappers does. Folded into D9. |
 | D13 | Translations | decided | Needs a fix. Recommended: keep i18next JSON, Rust formats with arguments, checked at compile time, CLI writes the OS locale files. Sub-questions D13a–h. (spike-i18n). |
 
@@ -84,14 +84,14 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 | N2 | Uploads that must finish while iOS suspends the app | decided | Not needed. |
 | N3 | App cores that run off the phone (server, desktop) | decided | Not needed: phone builds only. |
 | N4 | OkHttp on Android, or HttpURLConnection | decided | HttpURLConnection until HTTP/2 or a cache is needed. |
-| N5 | `[http] cleartext-hosts` in twinui.toml for dev servers | decided | Not now. |
+| N5 | `[http] cleartext-hosts` in ferrotwin.toml for dev servers | decided | Not now. |
 
 ## Big lists (spike-lists)
 
 | # | Decision | Status | Answer |
 |---|---|---|---|
 | L1 | `List(key:)` stays opt-in | decided | Opt-in. |
-| L2 | A dirty flag (`twinui::Rows<T>`) so untouched lists cost nothing | decided | Wait for real-phone numbers. |
+| L2 | A dirty flag (`ferrotwin::Rows<T>`) so untouched lists cost nothing | decided | Wait for real-phone numbers. |
 | L3 | Paging (`List(source:)`) as a later, separate feature | decided | Later, separate feature. |
 | L4 | Real-phone measurements before tuning | decided | No phone available; emulator numbers only. |
 
@@ -109,12 +109,12 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 
 | # | Decision | Status | Answer |
 |---|---|---|---|
-| M1 | Is twinui meant for teams that don't maintain it? | decided | Yes: twinui serves separate consumers. Releases, semver, changelog, CI. |
+| M1 | Is ferrotwin meant for teams that don't maintain it? | decided | Yes: ferrotwin serves separate consumers. Releases, semver, changelog, CI. |
 | M2 | Mac for CI: hosted runners (~$50–60/month) or a Mac mini (~$500 once) | decided | The owner's Mac, when available. Android first until it's at 100%, then iOS. |
-| M3 | Move the ported app out of the workspace | decided | Yes: it leaves the workspace. Then out of the repository (2026-11-07): it is in its own, on twinui from git, and twinui is the framework only (M1). |
+| M3 | Move the ported app out of the workspace | decided | Yes: it leaves the workspace. Then out of the repository (2026-11-07): it is in its own, on ferrotwin from git, and ferrotwin is the framework only (M1). |
 | M4 | Report UniFFI's keyword-in-C-header bug | decided | Skip; keep the workaround and the generate-time check. |
 | M5 | A declarative attribute table in the checker | decided | Yes, with the shared modifiers (D9). |
-| M6 | twinui.toml overrides for targetSdk, extra Gradle deps | decided | Not now. |
+| M6 | ferrotwin.toml overrides for targetSdk, extra Gradle deps | decided | Not now. |
 | M7 | Renovate/Dependabot on the CLI's pinned versions | decided | Not now. |
 
 ## Landing
@@ -149,16 +149,16 @@ built, except:
   elements: the gallery's Scroll, past ART's real limit of 10,000 code units) is cut into runs
   by an estimate of its dex size made from the tree, in Compose only (`lower::PART_BUDGET`).
 - **Inputs (2026-11-08):** Picker, Segmented, Slider and DatePicker. A day and a time of day are
-  twinui's own `twinui::Date` and `twinui::Time` (days since 1970-01-01, minutes since midnight
+  ferrotwin's own `ferrotwin::Date` and `ferrotwin::Time` (days since 1970-01-01, minutes since midnight
   underneath), not a date crate's: they cross to Kotlin and Swift as one number each, the
   platforms' own java.time and Foundation apply time zones from the OS's tz data (nothing bundled
   in the app), and the `time` crate can't find the local offset in a threaded process. A moment
-  is an `i64` of ms since the epoch, as `twinui_notifications` already takes it, picked in
+  is an `i64` of ms since the epoch, as `ferrotwin_notifications` already takes it, picked in
   `zone: local` or `zone: utc`. A Picker binds the chosen option's index (`u32`), so options can
   be translated words.
 - **Not asked for:** the Rust client holds pins too (N1 said the platform client), and
   `[platform] dynamic_color` is an opt-in beyond D11e.
 - **Exact alarms:** from Android 14 exact alarms are off until the user allows them, so an app
   that must alert on time with the phone locked keeps an ongoing foreground service up
-  (twinui-notifications' ongoing notification) while it waits. twinui can send the user to allow
+  (ferrotwin-notifications' ongoing notification) while it waits. ferrotwin can send the user to allow
   exact alarms (`open_exact_alarm_settings`), and an alert already set turns exact when they do.

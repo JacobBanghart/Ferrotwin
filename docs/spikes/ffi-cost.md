@@ -1,7 +1,7 @@
 # Spike: what a crossing between Kotlin and Rust costs
 
 How much of an Android call into Rust is the crossing itself (JNA, which UniFFI's Kotlin uses)
-and how much is what it carries, how often twinui pays it, and what UniFFI's next release and a
+and how much is what it carries, how often ferrotwin pays it, and what UniFFI's next release and a
 JNI binding would change. The benchmark is `FfiBench` in `examples/biglist` (src/ffi.rs,
 android/kotlin/FfiBench.kt, ios/FfiBench.swift); the list costs are [lists.md](lists.md).
 
@@ -19,7 +19,7 @@ android/kotlin/FfiBench.kt, ios/FfiBench.swift); the list costs are [lists.md](l
 - **Big lists are data, not crossings**: 1,000 rows cost 1.66 ms and 10,000 rows ~20 ms on every
   binding tried; ~1.3 µs per row is the Kotlin side making five Strings and a Row, and a JNI row
   costs about the same. The splices in lists.md (send only changed rows) are what fix lists.
-- **What it means for twinui**: a tap that changes one String field crosses three times (the
+- **What it means for ferrotwin**: a tap that changes one String field crosses three times (the
   action, the `changed` callback, the re-read): ~70 µs on 0.32.2, ~25 µs on main, < 1 µs with
   JNI. Under 0.5% of a 60 Hz frame either way. Where it adds up: chatty patterns (one call per
   row: 33 µs/row on 0.32.2, 10 on main, 1.7 with JNI, against 1.66 batched) and many callbacks
@@ -27,7 +27,7 @@ android/kotlin/FfiBench.kt, ios/FfiBench.swift); the list costs are [lists.md](l
 
 ## Setup
 
-API 36 x86_64 emulator (twinui-pixel7) on KVM, AMD EPYC engineering-sample host shared with other
+API 36 x86_64 emulator (ferrotwin-pixel7) on KVM, AMD EPYC engineering-sample host shared with other
 work (load ~9 of 128 cores); release builds (R8, Rust `--release`). Each probe runs on a
 background JVM thread (`ffi-bench`; the main thread would ANR, and JNA's per-call path is the same
 on any JVM thread), in batches grown to ~20 ms, 15 batches; the figure is the median batch's
@@ -36,7 +36,7 @@ ns per call, then the median of 3 fresh processes. JVM bytes per call come from
 a Long: 32 B of every figure). Callbacks are timed in Rust. A mid-range arm64 phone will be
 slower in absolute terms; the ratios are the point. iOS: the Swift harness is written, not run.
 
-Configurations: **0.32.2** (released; what twinui uses), **main** (mozilla/uniffi-rs 482095c,
+Configurations: **0.32.2** (released; what ferrotwin uses), **main** (mozilla/uniffi-rs 482095c,
 2026-11-12, with #3056 "pass RustCallStatus as a pointer into a per-thread buffer"; the CLI
 needed `..Default::default()` on `GenerateOptions`), and **JNI** (hand-written `extern "system"`
 functions in src/ffi.rs: the floor a JNI binding such as upstream's experimental
@@ -76,7 +76,7 @@ a JNI binding wouldn't change the big-list numbers much; sending fewer rows does
 **One call per row vs one call for all** (what paging rows by index would do), 1,000 rows:
 33 ms on 0.32.2, 9.5 ms on main, ~1.8 ms with JNI, against 1.6 ms batched.
 
-## How often twinui crosses
+## How often ferrotwin crosses
 
 The generated stores keep each field in Compose state, so drawing and recomposing never cross.
 Crossings happen:
@@ -98,21 +98,21 @@ store figure" is these plus Compose's snapshot writes and cold caches.
 1. **Take the next UniFFI release** when it's out (#3056 lands in the same
    release as the JNI bindgen; it shipped in 0.33.0, uniffi-jni.md). It's the cheapest win: 60–90× on scalar
    calls and object methods, ~3× on String/record calls, ~100× less garbage per call. The only
-   change twinui needed here was `..Default::default()` on `GenerateOptions` (two lines).
+   change ferrotwin needed here was `..Default::default()` on `GenerateOptions` (two lines).
 2. **JNI bindings** (`uniffi-bindgen-kotlin-jni`) when they're released and its callback-interface
    bugs are fixed (#3073): ~100× on callbacks and String calls. Callbacks are the per-change cost
    main doesn't touch, and they matter most for capability answers from Rust threads.
 3. **Keep data batched**: never one call per row. Lists: the splices from lists.md.
-4. Nothing here argues for changing twinui's architecture (injected platform traits, stores
+4. Nothing here argues for changing ferrotwin's architecture (injected platform traits, stores
    mirroring fields): its crossings are few and per event, not per frame.
 
 ## Reproducing
 
 ```sh
-cargo run -p twinui-cli -- build android --app examples/biglist --abis x86_64 --release
-adb install -r target/twinui/biglist/android/app/build/outputs/apk/release/app-release.apk
+cargo run -p ferrotwin-cli -- build android --app examples/biglist --abis x86_64 --release
+adb install -r target/ferrotwin/biglist/android/app/build/outputs/apk/release/app-release.apk
 # open biglist, tap "FFI", then:
-adb logcat -d -s twinui:I | grep "bench ffi"
+adb logcat -d -s ferrotwin:I | grep "bench ffi"
 ```
 
 The `[patch.crates-io]` block that points UniFFI at main is in the branch's last commit; revert

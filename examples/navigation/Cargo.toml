@@ -11,5 +11,5 @@ name = "navigation"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-twinui.workspace = true
+ferrotwin.workspace = true
 uniffi.workspace = true

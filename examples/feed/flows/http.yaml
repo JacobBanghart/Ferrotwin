@@ -1,6 +1,6 @@
 # The networking spike's screen, from Feed's HTTP button: Load fetches the posts (the platform's
 # client, then the Rust one) and the list fills; back returns to Feed. Needs the internet.
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true

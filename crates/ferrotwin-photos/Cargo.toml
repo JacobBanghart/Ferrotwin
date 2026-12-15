@@ -1,0 +1,25 @@
+[package]
+name = "ferrotwin-photos"
+description = "A photo from the library or the camera, cropped square, with the platform's own screens"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "photos"
+android-namespace = "dev.ferrotwin.photos"
+android-install = "dev.ferrotwin.photos.TwinPhotos.install"
+# ActivityResultRegistry (the pickers outside any composition), and the square cropper
+# expo-image-picker uses, so the crop screen is the one RN apps show.
+android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "com.vanniktech:android-image-cropper:4.7.0"]
+ios-install = "TwinPhotos.install"
+ios-frameworks = ["UIKit"]
+# iOS asks before the camera and the library; the app gives its reasons in ferrotwin.toml as
+# [photos] camera-reason and library-reason.
+ios-info = { NSCameraUsageDescription = "camera-reason", NSPhotoLibraryUsageDescription = "library-reason" }

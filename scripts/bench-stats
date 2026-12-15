@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Medians, and the bootstrap 95% CI of the difference of medians (twinui − kmp), from bench
+"""Medians, and the bootstrap 95% CI of the difference of medians (ferrotwin − kmp), from bench
 results (one JSON object per line: platform, app, variant, metric, iteration, value, build,
 device; scripts/bench-ios writes them).
 
   scripts/bench-stats target/bench/<run>/results.jsonl […] [--resamples 20000] [--seed 1]
 
-Per platform, variant and metric: n, the median of each app, twinui − kmp and its interval
+Per platform, variant and metric: n, the median of each app, ferrotwin − kmp and its interval
 (percentile bootstrap, resampling each app's iterations on its own).
 """
 
@@ -40,10 +40,10 @@ def main():
                     r = json.loads(line)
                     values[(r["platform"], r["variant"], r["metric"], r["app"])].append(r["value"])
     keys = sorted({k[:3] for k in values})
-    print("| platform | variant | metric | n twinui/kmp | twinui | kmp | twinui-kmp | 95% CI |")
+    print("| platform | variant | metric | n ferrotwin/kmp | ferrotwin | kmp | ferrotwin-kmp | 95% CI |")
     print("|---|---|---|---|---|---|---|---|")
     for platform, variant, metric in keys:
-        a, b = values.get((platform, variant, metric, "twinui"), []), values.get((platform, variant, metric, "kmp"), [])
+        a, b = values.get((platform, variant, metric, "ferrotwin"), []), values.get((platform, variant, metric, "kmp"), [])
         ma = statistics.median(a) if a else float("nan")
         mb = statistics.median(b) if b else float("nan")
         if a and b:

@@ -1,7 +1,7 @@
 // The native half of the FFI cost benchmark (src/ffi.rs, docs/spikes/ffi-cost.md): times loops of
 // UniFFI calls (JNA) against the same work as a Kotlin call and as a hand-written JNI call, and
-// Rust calling back into Kotlin, then logs one line per probe (tag twinui, "bench ffi").
-package dev.twinui.biglist
+// Rust calling back into Kotlin, then logs one line per probe (tag ferrotwin, "bench ffi").
+package dev.ferrotwin.biglist
 
 import android.os.Debug
 import android.os.Handler
@@ -37,7 +37,7 @@ import uniffi.biglist.ffiRoundTrips
 import uniffi.biglist.ffiRowsRustNs
 import uniffi.biglist.ffiTakeLabel
 
-/** The floor for a native call: `Java_dev_twinui_biglist_FfiJni_add` in src/ffi.rs, bound by JNI. */
+/** The floor for a native call: `Java_dev_ferrotwin_biglist_FfiJni_add` in src/ffi.rs, bound by JNI. */
 object FfiJni {
     @JvmStatic external fun add(a: Int, b: Int): Int
     @JvmStatic external fun label(): String
@@ -100,14 +100,14 @@ object FfiBenchRun {
         running = true
         done("FFI: running")
         thread(name = "ffi-bench") {
-            val report = try { run() } catch (e: Throwable) { Log.e("twinui", "bench ffi failed", e); "FFI: failed ($e)" }
+            val report = try { run() } catch (e: Throwable) { Log.e("ferrotwin", "bench ffi failed", e); "FFI: failed ($e)" }
             Handler(Looper.getMainLooper()).post { running = false; done(report) }
         }
     }
 
     private fun stat(key: String): Long = Debug.getRuntimeStat(key)?.toLongOrNull() ?: -1
 
-    private fun line(text: String) = Log.i("twinui", "bench ffi $text")
+    private fun line(text: String) = Log.i("ferrotwin", "bench ffi $text")
 
     private fun fmt(v: Double) = String.format(Locale.US, "%.0f", v)
 

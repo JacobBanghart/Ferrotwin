@@ -1,13 +1,13 @@
 # Contributing capabilities
 
-twinui has seven capability crates (links, notifications, contacts, photos, haptics, http,
+ferrotwin has seven capability crates (links, notifications, contacts, photos, haptics, http,
 posthog). These pages are for building the next ones without having to ask how.
 
 ## Where to start
 
 1. [docs/how-it-works.md](../how-it-works.md)'s "How it works" and "Capabilities", then [docs/opinions.md](../opinions.md) and
    [docs/versioning.md](../versioning.md).
-2. [capabilities.md](capabilities.md): how a capability is built, with twinui-haptics walked
+2. [capabilities.md](capabilities.md): how a capability is built, with ferrotwin-haptics walked
    through file by file. It covers the API conventions, the rules, what the CLI can't express yet
    (G1–G8), how to test, and the definition of done.
 3. Pick a spec below. Each is self-contained and can be pasted into an issue: the goal, the
@@ -26,14 +26,14 @@ posthog). These pages are for building the next ones without having to ask how.
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | nothing |
 | Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | the Android prompt decision (G7 if androidx.biometric) |
 | Location | [location.md](capabilities/location.md) | M (foreground), L (background) | nothing; G1 for background |
-| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | twinui-http; G2 for Apple; secure storage recommended |
+| Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | ferrotwin-http; G2 for Apple; secure storage recommended |
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | G4 for the embedded view |
 | Background work | [background-work.md](capabilities/background-work.md) | M | G1 |
-| Remote push | [remote-push.md](capabilities/remote-push.md) | L | G1, G2, G3; the APNs/FCM decision; twinui-notifications' iOS hook |
+| Remote push | [remote-push.md](capabilities/remote-push.md) | L | G1, G2, G3; the APNs/FCM decision; ferrotwin-notifications' iOS hook |
 | Maps | [maps.md](capabilities/maps.md) | L | G4; the SDK decision |
 | In-app purchases | [in-app-purchases.md](capabilities/in-app-purchases.md) | L | G8; store accounts; the app's server |
 
-S is a few days of work, M a week or two, L several weeks, for someone new to twinui, including
+S is a few days of work, M a week or two, L several weeks, for someone new to ferrotwin, including
 the example, flows and docs.
 
 ## The order we'd suggest
@@ -59,7 +59,7 @@ need, then what waits on CLI work or accounts.
 
 **CLI groundwork in parallel.** G1 (Info.plist fragments), G2 (entitlement values), G3 (the iOS app
 delegate) and G4 (views a capability ships) unblock items 5–9. Each is a small, self-contained
-change to `crates/twinui-cli` with tests. Someone comfortable with the CLI can do them while
+change to `crates/ferrotwin-cli` with tests. Someone comfortable with the CLI can do them while
 items 1–4 are built, as G-numbered issues of their own (capabilities.md, "What the CLI can't
 express yet", has the recommended shapes).
 
@@ -67,7 +67,7 @@ express yet", has the recommended shapes).
 - **Route parameters (`#[param]`):** remote push and maps usually open a screen for one item.
 - **Images from URLs (`Image(url:)`):** sign-in's profile pictures (`picture_url`) and anything a
   push shows in the app.
-- **iOS shipping (`twinui run ios`, `build ios --archive`, `[ios]` signing):** G2's entitlement
+- **iOS shipping (`ferrotwin run ios`, `build ios --archive`, `[ios]` signing):** G2's entitlement
   values must follow its signing (push's `aps-environment`, Apple sign-in), and G8's StoreKit
   configuration lives in its scheme.
 
@@ -83,11 +83,11 @@ there yet). The spec gives the options and a recommendation.
 | biometrics | androidx.biometric (G7, an opt-in FragmentActivity) or the framework's BiometricPrompt | androidx.biometric |
 | sign-in | Google on iOS through OIDC or the GoogleSignIn SDK; OIDC first or all three at once | OIDC for Google; OIDC first |
 | all | new capabilities' screens in one shared example app (`examples/capabilities`), or one app each | one shared app |
-| location | where `open_settings` lives (the capability, or `twinui::platform`) | `twinui::platform`, when a second capability needs it |
+| location | where `open_settings` lives (the capability, or `ferrotwin::platform`) | `ferrotwin::platform`, when a second capability needs it |
 
 ## Proposing a design change
 
-The specs and docs/opinions.md say what twinui does. docs/decisions.md records why, with a status
+The specs and docs/opinions.md say what ferrotwin does. docs/decisions.md records why, with a status
 per decision:
 
 - **decided:** settled. Build it as written.
@@ -103,7 +103,7 @@ To change a design:
 2. The owner adds or updates the row in docs/decisions.md. A new question starts **open**.
 3. Build once it's **decided** or **direction**. A PR that departs from the spec or a decision
    says so in its description and in the spec it edits.
-4. If the change touches one of twinui's opinions (an error, a rule twinui enforces on purpose),
+4. If the change touches one of ferrotwin's opinions (an error, a rule ferrotwin enforces on purpose),
    change docs/opinions.md first, as that file asks.
 
 A change that docs/versioning.md calls breaking goes in a breaking release, under **Breaking** in

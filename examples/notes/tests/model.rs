@@ -113,9 +113,9 @@ mod capabilities {
     use std::sync::{Arc, Mutex};
 
     use notes::NotesModel;
-    use twinui_contacts::{ContactsPlatform, Pick};
-    use twinui_links::LinksPlatform;
-    use twinui_notifications::{Alert, Channel, LegacyIds, LegacyTap, NotificationsPlatform, Ongoing};
+    use ferrotwin_contacts::{ContactsPlatform, Pick};
+    use ferrotwin_links::LinksPlatform;
+    use ferrotwin_notifications::{Alert, Channel, LegacyIds, LegacyTap, NotificationsPlatform, Ongoing};
 
     #[derive(Default)]
     struct Phone {
@@ -175,7 +175,7 @@ mod capabilities {
         fn pick_phone(&self) {
             *self.number_pickers.lock().unwrap() += 1;
         }
-        fn permission(&self) -> twinui_contacts::ContactsPermission {
+        fn permission(&self) -> ferrotwin_contacts::ContactsPermission {
             unreachable!("Notes never reads the address book")
         }
         fn request_permission(&self) {}
@@ -185,7 +185,7 @@ mod capabilities {
     impl LinksPlatform for Phone {
         fn open_url(&self, id: u64, url: String) {
             self.opened.lock().unwrap().push(url);
-            twinui_links::links_open_finished(id, true);
+            ferrotwin_links::links_open_finished(id, true);
         }
         fn compose_text(&self, _: Vec<String>, _: String) {}
     }
@@ -199,7 +199,7 @@ mod capabilities {
     fn exact_alarms_are_asked_for_and_noticed() {
         let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let phone = Arc::new(Phone::default());
-        twinui_notifications::install_notifications_platform(phone.clone());
+        ferrotwin_notifications::install_notifications_platform(phone.clone());
         let model = NotesModel::new();
 
         model.check_alarms();
@@ -220,13 +220,13 @@ mod capabilities {
     fn reminder_focus_and_call() {
         let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let phone = Arc::new(Phone::default());
-        twinui_notifications::install_notifications_platform(phone.clone());
-        twinui_links::install_links_platform(phone.clone());
+        ferrotwin_notifications::install_notifications_platform(phone.clone());
+        ferrotwin_links::install_links_platform(phone.clone());
         let model = NotesModel::new();
         model.set_draft("Water the plants".into());
         model.add();
 
-        let before = twinui_notifications::now_ms();
+        let before = ferrotwin_notifications::now_ms();
         model.remind();
         let alerts = phone.alerts.lock().unwrap().clone();
         assert_eq!(alerts.len(), 1);
@@ -251,25 +251,25 @@ mod capabilities {
         model.call();
         assert_eq!(*phone.opened.lock().unwrap(), ["tel:+15550100"]);
         // The phone's answer, on the UI thread, to the one model the app shows.
-        twinui::task::settle();
+        ferrotwin::task::settle();
         assert_eq!(NotesModel::shared().status_line(), "Dialing support");
     }
 
     #[test]
     fn a_tapped_reminder_is_pushed_to_the_screen() {
         let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        // The app's start (twinui.toml `start`) says who hears of taps; the adapter reports one.
+        // The app's start (ferrotwin.toml `start`) says who hears of taps; the adapter reports one.
         notes::start();
         let model = NotesModel::shared();
         model.call();
-        twinui_notifications::notification_opened(1);
+        ferrotwin_notifications::notification_opened(1);
         // On the UI thread, after the adapter's call: settle() runs that queue here.
-        twinui::task::settle();
+        ferrotwin::task::settle();
         assert_eq!(model.status_line(), "Opened from the reminder");
         // Another alert's tap isn't the reminder's.
         model.call();
-        twinui_notifications::notification_opened(2);
-        twinui::task::settle();
+        ferrotwin_notifications::notification_opened(2);
+        ferrotwin::task::settle();
         assert_ne!(model.status_line(), "Opened from the reminder");
     }
 
@@ -278,12 +278,12 @@ mod capabilities {
     fn a_picked_number_shows() {
         let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let phone = Arc::new(Phone::default());
-        twinui_contacts::install_contacts_platform(phone.clone());
+        ferrotwin_contacts::install_contacts_platform(phone.clone());
         let model = NotesModel::shared();
         model.pick_number();
         assert_eq!(*phone.number_pickers.lock().unwrap(), 1);
-        twinui_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+1 555 0100".into() });
-        twinui::task::settle();
+        ferrotwin_contacts::contacts_picked(Pick::Picked { name: "Ada Lovelace".into(), phone: "+1 555 0100".into() });
+        ferrotwin::task::settle();
         assert_eq!(model.status_line(), "Picked Ada Lovelace, +1 555 0100");
     }
 
@@ -293,7 +293,7 @@ mod capabilities {
     fn notification_settings_and_an_older_reminder() {
         let _serial = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let phone = Arc::new(Phone::default());
-        twinui_notifications::install_notifications_platform(phone.clone());
+        ferrotwin_notifications::install_notifications_platform(phone.clone());
         notes::start();
         assert_eq!(*phone.watched.lock().unwrap(), [notes::LEGACY_EXTRA], "the adapter watches for the extra");
         let model = NotesModel::shared();
@@ -301,8 +301,8 @@ mod capabilities {
         assert_eq!(*phone.settings_pages.lock().unwrap(), 1);
 
         let extras = [(notes::LEGACY_EXTRA.to_string(), "true".to_string())].into_iter().collect();
-        twinui_notifications::notification_legacy_opened(LegacyTap { identifier: None, extras });
-        twinui::task::settle();
+        ferrotwin_notifications::notification_legacy_opened(LegacyTap { identifier: None, extras });
+        ferrotwin::task::settle();
         assert_eq!(model.status_line(), "Opened from an older reminder (open_note=true)");
     }
 }
@@ -316,18 +316,18 @@ fn opening_a_note_and_deleting_it_from_its_screen() {
         notes.set_draft(text.into());
         notes.add();
     }
-    twinui::navigation::navigation_start("Notes".into());
+    ferrotwin::navigation::navigation_start("Notes".into());
 
     notes.open(1);
-    assert_eq!(twinui::navigation::stack(), ["Notes", "NoteDetail"]);
+    assert_eq!(ferrotwin::navigation::stack(), ["Notes", "NoteDetail"]);
     let detail = NoteDetailModel::shared();
     assert_eq!(detail.text(), "Second");
     assert!(detail.added().ends_with(" UTC"));
 
     detail.delete();
     assert_eq!(texts(&notes), ["First"]);
-    assert_eq!(twinui::navigation::stack(), ["Notes"], "back on the list");
-    assert!(!twinui::navigation::back(), "the root stays");
+    assert_eq!(ferrotwin::navigation::stack(), ["Notes"], "back on the list");
+    assert!(!ferrotwin::navigation::back(), "the root stays");
 }
 
 /// What `f` does on its own thread, or None if it hangs (a deadlock).

@@ -1,8 +1,8 @@
-# A haptic (twinui-haptics' warning: the vibrator on Android, the notification feedback on iOS;
+# A haptic (ferrotwin-haptics' warning: the vibrator on Android, the notification feedback on iOS;
 # the emulator and simulator have neither, and nothing may crash), and an event with PostHog set
-# up without a key (twinui-posthog stays off, and the event reaches no SDK: tests/model.rs). The
-# version line is what the OS says is installed (twinui::platform::app_version, twinui.toml's).
-appId: dev.twinui.capabilities
+# up without a key (ferrotwin-posthog stays off, and the event reaches no SDK: tests/model.rs). The
+# version line is what the OS says is installed (ferrotwin::platform::app_version, ferrotwin.toml's).
+appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
     clearState: true

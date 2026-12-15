@@ -129,7 +129,7 @@ pub fn ffi_drive_thread(sink: Arc<dyn FfiSink>, n: u32) -> u64 {
     std::thread::spawn(move || ffi_drive(sink, n)).join().unwrap_or(0)
 }
 
-/// A capability's shape (twinui-links, twinui-http): Rust asks the platform through a foreign
+/// A capability's shape (ferrotwin-links, ferrotwin-http): Rust asks the platform through a foreign
 /// trait, and the platform answers by calling back into Rust (`ffi_answer`), as an adapter's
 /// `…Finished` call does.
 #[uniffi::export(with_foreign)]
@@ -185,7 +185,7 @@ pub fn ffi_drive_new_threads(sink: Arc<dyn FfiSink>, n: u32) -> u64 {
 /// a JNI-based binding would do instead of JNA (`FfiJni.add` in android/kotlin).
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_twinui_biglist_FfiJni_add(
+pub extern "system" fn Java_dev_ferrotwin_biglist_FfiJni_add(
     _env: *mut std::ffi::c_void,
     _class: *mut std::ffi::c_void,
     a: i32,
@@ -222,13 +222,13 @@ mod jni_floor {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_dev_twinui_biglist_FfiJni_label(env: *mut JNIEnv, _class: jclass) -> jstring {
+    pub extern "system" fn Java_dev_ferrotwin_biglist_FfiJni_label(env: *mut JNIEnv, _class: jclass) -> jstring {
         unsafe { ((**env).v1_1.NewStringUTF)(env, label_c().as_ptr()) }
     }
 
     /// Copies the String into Rust (as a UniFFI String argument does) and returns its length.
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_dev_twinui_biglist_FfiJni_takeLabel(env: *mut JNIEnv, _class: jclass, s: jstring) -> jint {
+    pub extern "system" fn Java_dev_ferrotwin_biglist_FfiJni_takeLabel(env: *mut JNIEnv, _class: jclass, s: jstring) -> jint {
         unsafe {
             let chars = ((**env).v1_1.GetStringLength)(env, s);
             let bytes = ((**env).v1_1.GetStringUTFLength)(env, s);
@@ -241,7 +241,7 @@ mod jni_floor {
 
     /// Row `index`'s id, title, subtitle, author and stamp, and "1" when done.
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_dev_twinui_biglist_FfiJni_rowStrings(env: *mut JNIEnv, _class: jclass, index: jint) -> jobjectArray {
+    pub extern "system" fn Java_dev_ferrotwin_biglist_FfiJni_rowStrings(env: *mut JNIEnv, _class: jclass, index: jint) -> jobjectArray {
         let row = super::ffi_row(index as u32);
         let fields = [&row.id, &row.title, &row.subtitle, &row.author, &row.stamp];
         unsafe {
@@ -261,7 +261,7 @@ mod jni_floor {
     /// Rust calling `sink.ping(int)` `n` times through JNI: on this (the JVM's) thread, or on a
     /// Rust thread attached once (as a JNI binding would keep it). Returns the nanoseconds taken.
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_dev_twinui_biglist_FfiJni_drive(env: *mut JNIEnv, _class: jclass, sink: jobject, n: jint, rust_thread: jboolean) -> jlong {
+    pub extern "system" fn Java_dev_ferrotwin_biglist_FfiJni_drive(env: *mut JNIEnv, _class: jclass, sink: jobject, n: jint, rust_thread: jboolean) -> jlong {
         unsafe {
             let class = ((**env).v1_1.GetObjectClass)(env, sink);
             let ping = ((**env).v1_1.GetMethodID)(env, class, c"ping".as_ptr(), c"(I)V".as_ptr());

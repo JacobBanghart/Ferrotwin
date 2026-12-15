@@ -5,7 +5,7 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use navigation::{Main, MainModel, MessageModel, MessageRoute, PersonModel, PersonRoute};
-use twinui::navigation::{back, push, reset, select_tab, stack};
+use ferrotwin::navigation::{back, push, reset, select_tab, stack};
 
 fn one() -> MutexGuard<'static, ()> {
     static ONE: Mutex<()> = Mutex::new(());

@@ -1,7 +1,7 @@
-# Remote push: `twinui-push`
+# Remote push: `ferrotwin-push`
 
 **Size:** L: G1, G2, G3 (S each), the Android side (M), the iOS side (M), and a hook in
-twinui-notifications (S). **Depends on:** G1, G2, G3; twinui-notifications (channels, the
+ferrotwin-notifications (S). **Depends on:** G1, G2, G3; ferrotwin-notifications (channels, the
 permission, the iOS delegate); a decision on FCM for iOS (below). **Route parameters (`#[param]`, built):**
 a tapped push usually opens a screen for one thing, which needs a route with a parameter.
 **Signing (`[ios]`, built):** a push entitlement needs a provisioning profile with Push
@@ -21,7 +21,7 @@ background, as far as each platform allows.
 | iOS client | the OS's own (`registerForRemoteNotifications`) | Firebase's SDK (Messaging, through Swift Package Manager), which swizzles the app delegate or needs G3 anyway |
 | App size on iOS | nothing added | Firebase Core and Messaging, several MB |
 | Server | two APIs: APNs (a `.p8` key, HTTP/2) and FCM HTTP v1 (a service account) | one API: FCM HTTP v1, with the APNs key uploaded to Firebase |
-| Fits twinui | the platform's own, as every other capability | an SDK where the OS has the thing |
+| Fits ferrotwin | the platform's own, as every other capability | an SDK where the OS has the thing |
 
 We recommend **A**: no SDK on iOS, and the token's `service` field tells the server which API to
 use. Many teams pick **B** for the single server API, and the Rust API below works for either: only
@@ -57,20 +57,20 @@ pub struct PushMessage {
 pub enum PushError {
     /// No Google Play services, a simulator that can't register, or no platform installed.
     Unavailable,
-    /// The project's settings in twinui.toml or the entitlement are missing or wrong (APNs'
+    /// The project's settings in ferrotwin.toml or the entitlement are missing or wrong (APNs'
     /// "no valid aps-environment entitlement").
     NotConfigured { message: String },
     Failed { message: String },
 }
 
 /// Registers with the push service and answers with the token. Doesn't ask for the notification
-/// permission: visible pushes need twinui_notifications::request_permission first, data
+/// permission: visible pushes need ferrotwin_notifications::request_permission first, data
 /// pushes don't.
 pub fn register(answer: impl FnOnce(Result<PushToken, PushError>) + Send + 'static);
 /// A new token (FCM rotates them; a reinstall changes APNs'). Send it to the server again.
 pub fn on_token(handler: impl Fn(PushToken) + Send + Sync + 'static);
 /// The user tapped a remote notification: in front, in the background, or from a cold start.
-/// It waits for a handler and runs on the UI thread, as twinui_notifications::on_opened.
+/// It waits for a handler and runs on the UI thread, as ferrotwin_notifications::on_opened.
 pub fn on_opened(handler: impl Fn(PushMessage) + Send + Sync + 'static);
 /// A message delivered to the app's code: with the app in front (any message), or woken in the
 /// background (Android data messages; iOS content-available pushes). Runs on a background thread.
@@ -92,18 +92,18 @@ pub trait PushPlatform: Send + Sync {
 // push_opened(message), push_received(message, wake_id).
 ```
 
-`PushWake` is the same shape as twinui-background's `BackgroundRun` (finish it, or dropping it
+`PushWake` is the same shape as ferrotwin-background's `BackgroundRun` (finish it, or dropping it
 finishes it), so the two read alike.
 
-## How it composes with twinui-notifications
+## How it composes with ferrotwin-notifications
 
-- **The permission** is twinui-notifications' (`POST_NOTIFICATIONS`, iOS authorization).
-  twinui-push never prompts.
-- **Channels (Android)** are twinui-notifications': the app creates them with
-  `twinui_notifications::channel` in `start`. The server names one in
+- **The permission** is ferrotwin-notifications' (`POST_NOTIFICATIONS`, iOS authorization).
+  ferrotwin-push never prompts.
+- **Channels (Android)** are ferrotwin-notifications': the app creates them with
+  `ferrotwin_notifications::channel` in `start`. The server names one in
   `android.notification.channel_id`. The default for messages that don't is a manifest meta-data
-  `com.google.firebase.messaging.default_notification_channel_id` = `${twinuiPushChannel}`, from
-  twinui.toml `[push] android-default-channel`.
+  `com.google.firebase.messaging.default_notification_channel_id` = `${ferrotwinPushChannel}`, from
+  ferrotwin.toml `[push] android-default-channel`.
 - **In front:**
   - iOS calls `willPresent` on `UNUserNotificationCenter`'s delegate, which TwinNotifications.swift
     owns. It already answers `[.banner, .list, .sound]` for every notification, so remote ones show
@@ -116,16 +116,16 @@ finishes it), so the two read alike.
   - iOS: TwinNotifications.swift's `didReceive` handles only its own alerts (the `twinui.alert`
     key). It needs a small hook, a static `TwinNotifications.otherResponse: ((UNNotificationResponse)
     -> Void)?` it calls for anything else, which TwinPush sets in its `install`. That's a change to
-    twinui-notifications' Swift (not a public API: Swift adapters share the app's module).
+    ferrotwin-notifications' Swift (not a public API: Swift adapters share the app's module).
   - Android: the OS's tap starts the launcher activity with the data as extras (and
     `google.message_id`). The push adapter reads them through `TwinRuntime.onIntent`, as
-    twinui-notifications does with its own extra.
-- **Ids don't clash**: twinui alerts use their `u32` ids under the `twinui.alert.` prefix (iOS) or
+    ferrotwin-notifications does with its own extra.
+- **Ids don't clash**: ferrotwin alerts use their `u32` ids under the `twinui.alert.` prefix (iOS) or
   their own tags; remote notifications use FCM's and APNs' identifiers.
 - **No Gradle dependency between the two modules is needed**, and the CLI doesn't support one:
-  capability modules depend only on `:bindings` and `:twinui` (`android.rs`). Android channels and
+  capability modules depend only on `:bindings` and `:ferrotwin` (`android.rs`). Android channels and
   `NotificationManagerCompat` are system-wide, so the push adapter posts on a channel without
-  calling twinui-notifications' Kotlin.
+  calling ferrotwin-notifications' Kotlin.
 
 ## Platform implementations
 
@@ -134,7 +134,7 @@ the CLI writes `implementation("…")`, so no BoM)
 - **No `google-services.json` and no Gradle plugin.** The CLI can't add either. `install` calls
   `FirebaseApp.initializeApp(context, FirebaseOptions.Builder().setProjectId(…)
   .setApplicationId(…).setApiKey(…).setGcmSenderId(…).build())`. The values come from
-  `<meta-data>` placeholders from twinui.toml `[push] firebase-project-id`, `firebase-app-id`,
+  `<meta-data>` placeholders from ferrotwin.toml `[push] firebase-project-id`, `firebase-app-id`,
   `firebase-api-key`, `firebase-sender-id`, read back through `PackageManager`'s
   `GET_META_DATA`. Firebase's automatic init (`FirebaseInitProvider`) finds no config and logs it.
   Remove it in the manifest with `tools:node="remove"` if that's noisy. Check both against
@@ -147,7 +147,7 @@ the CLI writes `implementation("…")`, so no BoM)
     the notification (above) if it has one, then `push_received` with a wake id. The method has
     about 10–20 s. It runs on a background thread, so it may wait for Rust's `finished` up to a
     bound rather than return at once.
-  - Its work goes through `TwinStart.afterStart`, as twinui-notifications' receivers do.
+  - Its work goes through `TwinStart.afterStart`, as ferrotwin-notifications' receivers do.
 - High-priority data messages wake the app; Android may deprioritise them if the app never shows
   a notification for them. A force-stopped app gets nothing until opened.
 
@@ -160,7 +160,7 @@ the CLI writes `implementation("…")`, so no BoM)
   for `content-available: 1` pushes → `push_received`; Rust's `finished(new_data)` calls the
   completion handler with `.newData`/`.noData`. iOS gives about 30 s, throttles these, and doesn't
   deliver them to an app the user force-quit.
-- Taps: through twinui-notifications' delegate hook (above). The message is the response's
+- Taps: through ferrotwin-notifications' delegate hook (above). The message is the response's
   `userInfo` minus `aps`; `title`/`body` come from `aps.alert`.
 - **Entitlement `aps-environment`** = `development` or `production`: a string, so **G2**. Debug
   builds use development; App Store builds use production. Work out how the value
@@ -172,7 +172,7 @@ the CLI writes `implementation("…")`, so no BoM)
 
 - Android: from FCM's manifest, `INTERNET` and its receive permission. The service, the
   meta-data placeholders and the default channel are in this crate's manifest. Visible pushes need
-  `POST_NOTIFICATIONS`, from twinui-notifications.
+  `POST_NOTIFICATIONS`, from ferrotwin-notifications.
 - iOS: `aps-environment` (G2), `UIBackgroundModes` `remote-notification` (G1). The App ID needs the
   Push Notifications capability.
 - Store review: no marketing pushes without opt-in (App Store 4.5.4); Play's notification policies.
@@ -182,9 +182,9 @@ the CLI writes `implementation("…")`, so no BoM)
 
 - `register` posts to the main thread (iOS requires it) and answers through `on_main`.
 - `on_opened` runs on the UI thread, after the app's start, waiting for a handler: the
-  cold-start case is the important one, as for twinui-notifications' `on_opened`.
+  cold-start case is the important one, as for ferrotwin-notifications' `on_opened`.
 - `on_message` runs on a background thread with a deadline: no UI, maybe no screen. It may update
-  a model if one exists, store data, or schedule an alert with twinui-notifications.
+  a model if one exists, store data, or schedule an alert with ferrotwin-notifications.
 - Process death: the OS starts the process for a push (FCM's service; iOS's background launch).
   Installs run, then the handler, once `start` has set it.
 - A token can change at any launch: the app sends it from `on_token` every time, and the server
@@ -209,7 +209,7 @@ server authors need most.
   start) and runs on the UI thread; `on_message` runs on another thread and a dropped `PushWake`
   reports `finished`; `on_token` replaces; no platform → `Unavailable`.
 - **Example screen**: "Register" (shows the token, with a copy button through
-  `twinui::clipboard::copy`), the last message received and the last opened (`id: push-last`).
+  `ferrotwin::clipboard::copy`), the last message received and the last opened (`id: push-last`).
 - **iOS simulator, no account needed for display and taps**:
   `xcrun simctl push <udid> <bundle id> payload.apns` delivers a notification as if from APNs, in
   front or behind. The flow asserts the banner, taps it, and asserts `push-last`; again after
@@ -232,7 +232,7 @@ server authors need most.
       reaches `on_opened` with the data, on both (iOS via `simctl push`).
 - [ ] A data message reaches `on_message` with the app in the background on Android; a
       `content-available` one on iOS (device, when available).
-- [ ] twinui-notifications' alerts and their taps work exactly as before (examples/notes flows
+- [ ] ferrotwin-notifications' alerts and their taps work exactly as before (examples/notes flows
       pass unchanged).
 - [ ] Unit tests, example, flows, reference page (setup for Firebase and APNs, both payloads),
       CHANGELOG per the definition of done.

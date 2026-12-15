@@ -1,6 +1,6 @@
-# twinui-speech on the emulator: two sentences spoken and reported Done; a speech stopped part way
+# ferrotwin-speech on the emulator: two sentences spoken and reported Done; a speech stopped part way
 # reported Stopped; the fixture phrase written to a WAV (scripts make phrase.wav from it); tones.
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - tapOn:

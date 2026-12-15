@@ -33,9 +33,9 @@ capture() {
 
 "$ADB" shell settings put system accelerometer_rotation 0
 "$ADB" shell settings put system user_rotation 0
-"$ADB" uninstall dev.twinui.notes >/dev/null 2>&1 || true
+"$ADB" uninstall dev.ferrotwin.notes >/dev/null 2>&1 || true
 "$ADB" install -g "$apk" >/dev/null
-"$ADB" shell am start -W -n dev.twinui.notes/.MainActivity >/dev/null
+"$ADB" shell am start -W -n dev.ferrotwin.notes/.MainActivity >/dev/null
 sleep 3
 capture launch
 

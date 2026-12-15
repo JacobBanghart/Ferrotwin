@@ -1,7 +1,7 @@
 //! The example's own logic: links, and finding the chat's box and Send in a tree.
 
 use driver::{decode, message_box, parse, send_button};
-use twinui_accessibility::{A11yBounds, A11yNode, A11yTree};
+use ferrotwin_accessibility::{A11yBounds, A11yNode, A11yTree};
 
 #[test]
 fn links_parse() {

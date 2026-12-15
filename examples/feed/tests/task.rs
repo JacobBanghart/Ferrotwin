@@ -1,4 +1,4 @@
-//! twinui::task in the Feed: loads off the UI thread land in its `Loadable`, the newest wins,
+//! ferrotwin::task in the Feed: loads off the UI thread land in its `Loadable`, the newest wins,
 //! and a cancelled one never lands. No UI thread here: `settle()` runs its queue on this one.
 
 use std::sync::atomic::Ordering;
@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use feed::{FeedModel, FeedObserver, SLOW_MS};
-use twinui::task::settle;
+use ferrotwin::task::settle;
 
 /// The tests share the one Feed model that tasks update: one at a time.
 fn serial() -> MutexGuard<'static, ()> {

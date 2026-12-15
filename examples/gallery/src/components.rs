@@ -2,7 +2,7 @@
 //! an optional parameter left out in one use and given in another, and a component with
 //! children, a named slot and an optional one.
 
-twinui::components! {
+ferrotwin::components! {
     component Caption(words, lines?) {
         Text(words, style: label, color: muted, upper: true, lines: lines, heading: true)
     }

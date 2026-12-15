@@ -7,22 +7,22 @@
 //! A wrong argument is a compile error, as in any struct literal:
 //!
 //! ```compile_fail,E0308
-//! twinui::navigation::push(navigation::PersonRoute { id: "three" });
+//! ferrotwin::navigation::push(navigation::PersonRoute { id: "three" });
 //! ```
 //!
 //! ```compile_fail,E0063
-//! twinui::navigation::push(navigation::PersonRoute {});
+//! ferrotwin::navigation::push(navigation::PersonRoute {});
 //! ```
 //!
 //! and a screen with parameters has no `ROUTE` to push it without them:
 //!
 //! ```compile_fail,E0599
-//! twinui::navigation::push(navigation::Person::ROUTE);
+//! ferrotwin::navigation::push(navigation::Person::ROUTE);
 //! ```
 
 use std::sync::Mutex;
 
-use twinui::navigation;
+use ferrotwin::navigation;
 
 uniffi::setup_scaffolding!();
 
@@ -80,10 +80,10 @@ fn person(id: u32) -> Option<&'static (u32, &'static str, &'static str)> {
     PEOPLE.iter().find(|p| p.0 == id)
 }
 
-/// At launch (twinui.toml `start`): the links the app is opened with.
+/// At launch (ferrotwin.toml `start`): the links the app is opened with.
 #[uniffi::export]
 pub fn start() {
-    twinui::platform::on_link(|url| {
+    ferrotwin::platform::on_link(|url| {
         open_link(url);
     });
 }
@@ -113,7 +113,7 @@ pub fn open_link(url: &str) -> bool {
     true
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// The app's root: a tab bar, each tab the root of a stack of its own.
     pub struct Main {
         /// Messages not opened yet: the Inbox tab's badge.
@@ -135,7 +135,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// The messages; a row opens one.
     pub struct Inbox {
         rows: Vec<Line>,
@@ -191,7 +191,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// One message, by its id.
     pub struct Message {
         /// Which message: its route parameter.
@@ -243,7 +243,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Everyone; a row opens a person.
     pub struct People {
         people: Vec<Contact>,
@@ -279,7 +279,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// One person, by their id. Next person opens another Person over this one: back comes back
     /// to this one, with its id again.
     pub struct Person {
@@ -330,7 +330,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// A third tab: a stack of its own like the others.
     pub struct Settings {
         compact: bool,

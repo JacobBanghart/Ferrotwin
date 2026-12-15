@@ -11,7 +11,7 @@ macro emits, this checks that rust-analyzer does something with them. A change i
 expansion, or in what `rust::view_refs` writes, fails here.
 
 Fails on any wrong answer, on a diagnostic in the clean file, and on a server that dies or never
-gets there: everything has a deadline (TWINUI_EDITOR_TIMEOUT, seconds, default 600), and the server
+gets there: everything has a deadline (FERROTWIN_EDITOR_TIMEOUT, seconds, default 600), and the server
 and its proc-macro process are killed at the end whatever happened. RA picks another server (for
 this script's own failure test).
 """
@@ -19,7 +19,7 @@ import json, os, queue, signal, subprocess, sys, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RA = os.environ.get("RA", "rust-analyzer")
-DEADLINE = time.time() + float(os.environ.get("TWINUI_EDITOR_TIMEOUT", "600"))
+DEADLINE = time.time() + float(os.environ.get("FERROTWIN_EDITOR_TIMEOUT", "600"))
 # How long a wrong answer may stay wrong after the server says it's idle, across all the spots
 # (macros land a moment after the first idle). Once it's spent, each spot gets one try.
 GRACE = 90

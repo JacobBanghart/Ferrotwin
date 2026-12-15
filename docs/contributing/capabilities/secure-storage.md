@@ -1,4 +1,4 @@
-# Secure storage: `twinui-secure`
+# Secure storage: `ferrotwin-secure`
 
 **Size:** M. **Depends on:** nothing. **Needed by:** sign-in (refresh tokens), and any app that
 keeps a secret (an API token, a database key).
@@ -65,15 +65,15 @@ This is the one capability whose trait answers synchronously with an error. That
 "synchronous only if bounded and fast" rule (see Threading). Rust validates keys before calling the
 platform.
 
-**Synchronous, on purpose.** A secret is usually read once at start (`start` in twinui.toml, or
-`twinui::task::blocking`) and kept in memory. Callbacks for a few-millisecond read would make every
+**Synchronous, on purpose.** A secret is usually read once at start (`start` in ferrotwin.toml, or
+`ferrotwin::task::blocking`) and kept in memory. Callbacks for a few-millisecond read would make every
 caller more complex. The acceptance criteria measure it: if a `get` on a mid-range phone (or the
 emulator, failing a phone) takes more than 5 ms, this becomes callback-based before release.
 
 ## Platform implementations
 
 **iOS: Keychain Services**
-- Generic passwords: `kSecClassGenericPassword`, `kSecAttrService = "<bundle id>.twinui"`,
+- Generic passwords: `kSecClassGenericPassword`, `kSecAttrService = "<bundle id>.ferrotwin"`,
   `kSecAttrAccount = key`, `kSecValueData`, `kSecAttrAccessible` from `SecureAccess` (both
   `…ThisDeviceOnly`: never in a backup or moved to a new phone, as docs/opinions.md's "stays on the
   phone" wants).
@@ -83,18 +83,18 @@ emulator, failing a phone) takes more than 5 ms, this becomes callback-based bef
 - No entitlement: the app's default access group is enough. Sharing with an extension would need
   `keychain-access-groups` (G2), which is out of scope.
 - **Keychain items survive uninstall on iOS.** To keep "gone with the app" true on both, `install`
-  checks a `UserDefaults` flag (`twinui.secure.installed`; UserDefaults *are* removed with the
+  checks a `UserDefaults` flag (`ferrotwin.secure.installed`; UserDefaults *are* removed with the
   app). If it's missing, it deletes this service's items, then sets it. Run that before anything
   can read. The cost is one read at launch.
 
 **Android: Android Keystore + files**
-- One AES-256-GCM key in the Android Keystore per `SecureAccess` (aliases `twinui.secure.v1` and
-  `twinui.secure.v1.unlocked`): `KeyGenParameterSpec.Builder(alias, PURPOSE_ENCRYPT or
+- One AES-256-GCM key in the Android Keystore per `SecureAccess` (aliases `ferrotwin.secure.v1` and
+  `ferrotwin.secure.v1.unlocked`): `KeyGenParameterSpec.Builder(alias, PURPOSE_ENCRYPT or
   PURPOSE_DECRYPT).setBlockModes(BLOCK_MODE_GCM).setEncryptionPaddings(ENCRYPTION_PADDING_NONE)
   .setKeySize(256)`, plus `setUnlockedDeviceRequired(true)` for `WhenUnlocked` (API 28+; on 26–27
   `WhenUnlocked` behaves as `AfterFirstUnlock`, which the doc says). Not StrongBox: it's much slower
   and absent on most phones.
-- Each value is a file `noBackupFilesDir/twinui-secure/<hex SHA-256 of key>`: a version byte, the
+- Each value is a file `noBackupFilesDir/ferrotwin-secure/<hex SHA-256 of key>`: a version byte, the
   12-byte IV, the ciphertext with its tag. The key name is the GCM associated data, so a file
   renamed to another key fails to decrypt. Writes through `android.util.AtomicFile`.
   `noBackupFilesDir` is never backed up or transferred, whatever the app's `backup` setting.
@@ -149,7 +149,7 @@ answer to give; the reference page says so. Nothing leaves the phone, so no priv
   the iOS first-launch wipe.
 - **Locked**, on the emulator: set a PIN (`adb shell locksettings set-pin 1234`), save a
   `WhenUnlocked` value, lock the screen (`adb shell input keyevent KEYCODE_POWER`), and read it
-  from a background trigger (a notification action in the example, or `twinui-background` once
+  from a background trigger (a notification action in the example, or `ferrotwin-background` once
   it exists) → `Locked`. If that's too much plumbing for the first version, cover `Locked` in the
   unit tests and say so in the PR.
 - **Real device**: none needed. The emulator's Keystore is software-backed, and the simulator's

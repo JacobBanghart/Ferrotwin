@@ -1,14 +1,14 @@
 //! The async spike's app: a feed that takes a while to load, loaded three ways. On the UI
 //! thread (the whole app freezes); on a thread of its own that updates the model when it's
-//! done; and with twinui::task, into a `Loadable` the view shows loading and failing from. A
+//! done; and with ferrotwin::task, into a `Loadable` the view shows loading and failing from. A
 //! clock ticks every second and a field takes typing, so a frozen UI shows. Its HTTP button
-//! opens Posts (src/posts.rs, the networking spike): a real API through twinui-http. Its Pictures
+//! opens Posts (src/posts.rs, the networking spike): a real API through ferrotwin-http. Its Pictures
 //! button opens Pictures (src/pictures.rs): Image(url:) from a server the tests start.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use twinui::task::{Loadable, blocking};
+use ferrotwin::task::{Loadable, blocking};
 
 uniffi::setup_scaffolding!();
 
@@ -35,7 +35,7 @@ pub fn fetch_page(page: i32, slow: Duration) -> Result<Vec<String>, String> {
     if page % 3 == 0 { Err(format!("The server refused page {page}")) } else { Ok(items) }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// A feed that takes a while to load.
     pub struct Feed {
         items: Loadable<Vec<String>>,
@@ -76,7 +76,7 @@ twinui::screen! {
             });
         }
 
-        /// The slow work with twinui::task: off the UI thread, and back on it into `items`. A
+        /// The slow work with ferrotwin::task: off the UI thread, and back on it into `items`. A
         /// load started while one runs replaces it.
         fn load(&mut self) {
             self.page += 1;
@@ -112,12 +112,12 @@ twinui::screen! {
 
         /// The networking spike's screen.
         fn open_posts(&mut self) {
-            twinui::navigation::push(posts::Posts::ROUTE);
+            ferrotwin::navigation::push(posts::Posts::ROUTE);
         }
 
         /// Pictures from a server of the tests' own (Image(url:)).
         fn open_pictures(&mut self) {
-            twinui::navigation::push(pictures::Pictures::ROUTE);
+            ferrotwin::navigation::push(pictures::Pictures::ROUTE);
         }
 
         pub fn bump(&mut self) {

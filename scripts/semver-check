@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The runtime crates' public Rust API (twinui and each capability) against a baseline, with
+# The runtime crates' public Rust API (ferrotwin and each capability) against a baseline, with
 # cargo-semver-checks: a removed function, a renamed field, a trait method without a default
 # (every app's test fake must add it) needs a breaking release (docs/versioning.md). It compares
 # with the version in Cargo.toml, so it fails when the change is breaking and the version isn't.
@@ -9,7 +9,7 @@
 #
 # SEMVER_BASE=<git ref> stands for the argument (scripts/release sets it, through scripts/verify).
 #
-# Only the Rust API. The view language, theme.toml, twinui.toml, test IDs and the CLI are
+# Only the Rust API. The view language, theme.toml, ferrotwin.toml, test IDs and the CLI are
 # checked by the tests and the goldens, and judged by docs/versioning.md.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,12 +23,12 @@ if ! command -v cargo-semver-checks >/dev/null && ! mise exec -- cargo semver-ch
   echo "semver-check: needs cargo-semver-checks (cargo install --locked cargo-semver-checks, or its release binary)" >&2
   exit 1
 fi
-# The crates an app's Rust calls: the runtime and the capabilities. Not twinui-dsl, twinui-macros
-# or twinui-cli (their API is the view language and the command line, not Rust).
+# The crates an app's Rust calls: the runtime and the capabilities. Not ferrotwin-dsl, ferrotwin-macros
+# or ferrotwin-cli (their API is the view language and the command line, not Rust).
 packages=() names=() new=()
 for manifest in crates/*/Cargo.toml; do
   name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -1)
-  case "$name" in twinui-dsl | twinui-macros | twinui-cli) continue ;; esac
+  case "$name" in ferrotwin-dsl | ferrotwin-macros | ferrotwin-cli) continue ;; esac
   # A crate the baseline doesn't have has no API to break.
   if git cat-file -e "$base:$manifest" 2>/dev/null; then packages+=(-p "$name"); names+=("$name"); else new+=("$name"); fi
 done

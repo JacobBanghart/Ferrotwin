@@ -6,7 +6,7 @@
 /// How many pictures the list has.
 pub const ROWS: u32 = 200;
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Pictures from the address typed (the tests' server: https://10.0.2.2:8443 from Android's
     /// emulator, https://127.0.0.1:8443 from iOS's simulator).
     pub struct Pictures {
@@ -33,7 +33,7 @@ twinui::screen! {
         }
 
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
     }
 

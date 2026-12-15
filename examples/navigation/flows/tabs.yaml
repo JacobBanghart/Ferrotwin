@@ -1,7 +1,7 @@
 # Tabs and route parameters: each tab its own stack, its screens' lifecycle (a tab switched away
 # covers its top: it exits, and enters again when it's chosen), the badge from Main's state, and
 # a tap on the chosen tab back to its root.
-appId: dev.twinui.navigation
+appId: dev.ferrotwin.navigation
 ---
 - launchApp:
     clearState: true

@@ -1,8 +1,8 @@
 //! The coverage app: every element, attribute and keyword value `screen!` accepts, used at least
 //! once, in the parents that change what the emitters write (a Column, a Row, a Card that keeps its natural size, a
-//! List row, a Modal). It's not a demo: it exists so that `twinui build android` (Gradle) and
-//! `twinui build ios` (xcodebuild) compile every construct the Kotlin and Swift emitters can
-//! produce. crates/twinui-dsl/tests/coverage.rs fails when the checker learns an attribute this
+//! List row, a Modal). It's not a demo: it exists so that `ferrotwin build android` (Gradle) and
+//! `ferrotwin build ios` (xcodebuild) compile every construct the Kotlin and Swift emitters can
+//! produce. crates/ferrotwin-dsl/tests/coverage.rs fails when the checker learns an attribute this
 //! file doesn't use yet.
 
 uniffi::setup_scaffolding!();
@@ -10,19 +10,19 @@ uniffi::setup_scaffolding!();
 // Components every screen here can use: a module of the crate, so the editor sees them.
 mod components;
 
-use twinui::task::{Loadable, blocking};
+use ferrotwin::task::{Loadable, blocking};
 
-/// twinui.toml `start`: the catalog of its `[i18n]`.
+/// ferrotwin.toml `start`: the catalog of its `[i18n]`.
 #[uniffi::export]
 pub fn start() {
-    twinui::i18n::install(twinui::catalog!());
+    ferrotwin::i18n::install(ferrotwin::catalog!());
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Every element but List (a List can't be inside a Scroll; Rows has it).
     pub struct Gallery {
         /// `#[saved]`: what was typed and counted comes back after the OS ends the app in the
-        /// background (twinui::saved).
+        /// background (ferrotwin::saved).
         #[saved]
         name: String,
         #[saved]
@@ -48,7 +48,7 @@ twinui::screen! {
         words: Vec<String>,
         form: Form,
         ticks: i32,
-        /// twinui::task's convention: the value, `loaded.loading` and `loaded.error` bind.
+        /// ferrotwin::task's convention: the value, `loaded.loading` and `loaded.error` bind.
         loaded: Loadable<Vec<String>>,
     }
 
@@ -95,7 +95,7 @@ twinui::screen! {
             self.ticks += 1;
         }
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
         fn submit(&mut self) {}
         fn reformat(&mut self) {
@@ -138,10 +138,10 @@ twinui::screen! {
             self.loaded.load(blocking(|| Ok::<_, String>(vec!["loaded".to_owned()])), |gallery: &mut Gallery| &mut gallery.loaded);
         }
         fn rows(&mut self) {
-            twinui::navigation::push(Rows::ROUTE);
+            ferrotwin::navigation::push(Rows::ROUTE);
         }
         fn inputs(&mut self) {
-            twinui::navigation::push(Inputs::ROUTE);
+            ferrotwin::navigation::push(Inputs::ROUTE);
         }
         fn has_tiles(&self) -> bool {
             !self.tiles.is_empty()
@@ -544,7 +544,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// List, its header and its rows: the one element that can't go in Gallery's Scroll.
     pub struct Rows {
         items: Vec<String>,
@@ -561,13 +561,13 @@ twinui::screen! {
             self.picked = index as i32;
         }
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
         fn keyed(&mut self) {
-            twinui::navigation::push(Keyed::ROUTE);
+            ferrotwin::navigation::push(Keyed::ROUTE);
         }
         fn sections(&mut self) {
-            twinui::navigation::push(Sections::ROUTE);
+            ferrotwin::navigation::push(Sections::ROUTE);
         }
     }
 
@@ -587,7 +587,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// A tab screen: a tab bar over a stack per tab, its badges and icons from its state.
     pub struct Sections {
         added: i32,
@@ -602,7 +602,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// A List of records with `key:` (an i32 field here; a String field works too): rows keep
     /// their identity across inserts above them.
     pub struct Keyed {
@@ -627,7 +627,7 @@ twinui::screen! {
             self.entries.insert(0, Entry { id, title: format!("Entry {id}"), picture: String::new() });
         }
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
     }
 
@@ -644,7 +644,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Names UniFFI writes its own way: `FaqModel`, `UrlItem`, and a one-letter list's row record,
     /// `FaqaRow`. The model's own helpers don't clash with `read` and `write`.
     pub struct FAQ {
@@ -673,7 +673,7 @@ twinui::screen! {
     }
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// The inputs bound to fields: Picker, Segmented, Slider and DatePicker, each with what Rust
     /// holds written beside it (flows/inputs.yaml sets each and reads that).
     pub struct Inputs {
@@ -682,8 +682,8 @@ twinui::screen! {
         unit: u32,
         volume: f64,
         level: f64,
-        birthday: twinui::Date,
-        alarm: twinui::Time,
+        birthday: ferrotwin::Date,
+        alarm: ferrotwin::Time,
         /// A moment: ms since the Unix epoch.
         remind_at: i64,
         locked: bool,
@@ -703,14 +703,14 @@ twinui::screen! {
                 // The middle, where a flow's swipe from the slider's center finds the thumb (iOS drags only that).
                 self.volume = 5.0;
                 self.level = 0.25;
-                self.birthday = twinui::Date::new(1990, 7, 14).unwrap_or_default();
-                self.alarm = twinui::Time::new(7, 30).unwrap_or_default();
+                self.birthday = ferrotwin::Date::new(1990, 7, 14).unwrap_or_default();
+                self.alarm = ferrotwin::Time::new(7, 30).unwrap_or_default();
                 // 2027-01-15 08:00 UTC.
                 self.remind_at = 1_800_000_000_000;
             }
         }
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
         fn tones(&self) -> Vec<String> {
             vec!["Chime".into(), "Bell".into()]
@@ -720,8 +720,8 @@ twinui::screen! {
         }
         /// The moment in UTC: "2027-01-15 08:00 UTC".
         fn remind_utc(&self) -> String {
-            let day = twinui::Date::from_days_since_epoch(self.remind_at.div_euclid(86_400_000) as i32);
-            let time = twinui::Time::from_minutes_since_midnight((self.remind_at.rem_euclid(86_400_000) / 60_000) as u32);
+            let day = ferrotwin::Date::from_days_since_epoch(self.remind_at.div_euclid(86_400_000) as i32);
+            let time = ferrotwin::Time::from_minutes_since_midnight((self.remind_at.rem_euclid(86_400_000) / 60_000) as u32);
             format!("{day} {time} UTC")
         }
         fn top(&self) -> f64 {

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use feed::posts::{self, PostsModel};
-use twinui_http::{Header, HttpAnswer, HttpPlatform, Request, Response};
+use ferrotwin_http::{Header, HttpAnswer, HttpPlatform, Request, Response};
 
 /// The model is the process's one: one test at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
@@ -47,7 +47,7 @@ fn the_platform_client_fills_the_list() {
         body: r#"[{"id": 1, "title": "sunt aut facere", "body": "quia et suscipit"}, {"id": 2, "title": "qui est esse", "body": "est rerum"}]"#,
         asked: Mutex::new(Vec::new()),
     });
-    twinui_http::install_http_platform(platform.clone());
+    ferrotwin_http::install_http_platform(platform.clone());
     let model = PostsModel::shared();
     model.set_url(String::new());
     model.set_platform(true);

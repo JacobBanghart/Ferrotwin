@@ -1,0 +1,22 @@
+# The coverage app: not something to ship. crates/ferrotwin-dsl/tests/coverage.rs fails when the
+# checker accepts an element, attribute or keyword this crate doesn't use, so every construct
+# the Kotlin and Swift emitters can write is compiled whenever this app is built.
+
+[app]
+id = "dev.ferrotwin.gallery"
+name = "ferrotwin Gallery"
+version = "0.1.0"
+build = 1
+root = "Gallery"
+start = "start"
+links = ["ferrotwin-gallery"]
+
+# Every t("…") in the views is checked against this when the crate compiles.
+[i18n]
+catalog = "i18n/locales"
+source = "en"
+shipped = ["en"]
+
+# `ferrotwin bench --scroll`: from launch, flings through the gallery's own Scroll.
+[bench]
+scroll-through = []

@@ -3,8 +3,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use twinui_sms::{SmsPermission, SmsPlatform};
-use twinui_speech::{SpeechEnd, SpeechPlatform, SpeechTone};
+use ferrotwin_sms::{SmsPermission, SmsPlatform};
+use ferrotwin_speech::{SpeechEnd, SpeechPlatform, SpeechTone};
 use voice::VoiceModel;
 
 #[derive(Default)]
@@ -20,7 +20,7 @@ impl SpeechPlatform for Phone {
     fn stop_speaking(&self) {}
     fn warm_up(&self) {}
     fn synthesize(&self, id: u64, _text: String, _path: String, _language: String) {
-        twinui_speech::speech_finished(id, SpeechEnd::Done);
+        ferrotwin_speech::speech_finished(id, SpeechEnd::Done);
     }
     fn headset_connected(&self) -> bool {
         false
@@ -43,26 +43,26 @@ impl SmsPlatform for Phone {
 #[test]
 fn speech_and_texts_reach_the_screen() {
     let phone = Arc::new(Phone::default());
-    twinui_speech::install_speech_platform(phone.clone());
-    twinui_sms::install_sms_platform(phone.clone());
+    ferrotwin_speech::install_speech_platform(phone.clone());
+    ferrotwin_sms::install_sms_platform(phone.clone());
     let model = VoiceModel::shared();
 
     model.speak();
     assert_eq!(model.speech(), "Speaking…");
     let (id, sentences) = phone.spoken.lock().unwrap()[0].clone();
-    assert_eq!(sentences, ["Hello from twinui.", "This is the second sentence."]);
-    twinui_speech::speech_finished(id, SpeechEnd::Done);
-    twinui::task::settle();
+    assert_eq!(sentences, ["Hello from ferrotwin.", "This is the second sentence."]);
+    ferrotwin_speech::speech_finished(id, SpeechEnd::Done);
+    ferrotwin::task::settle();
     assert_eq!(model.speech(), "Done");
 
     model.send_sms();
     let (id, to, body) = phone.texts.lock().unwrap()[0].clone();
     assert_eq!(to, voice::OWN_NUMBER);
-    assert!(body.starts_with("test: twinui-sms "), "{body}");
-    twinui_sms::sms_part_sent(id, None);
-    twinui::task::settle();
+    assert!(body.starts_with("test: ferrotwin-sms "), "{body}");
+    ferrotwin_sms::sms_part_sent(id, None);
+    ferrotwin::task::settle();
     assert_eq!(model.sms(), "Sent in 1 parts");
-    twinui_sms::sms_part_delivered(id, None);
-    twinui::task::settle();
+    ferrotwin_sms::sms_part_delivered(id, None);
+    ferrotwin::task::settle();
     assert_eq!(model.sms(), "Delivered");
 }

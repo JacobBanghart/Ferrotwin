@@ -1,7 +1,7 @@
 # The gallery goes idle with its animated canvases out of sight, so uiautomator (and Maestro) can
 # read it: a canvas scrolled away stops drawing rather than blocking the UI thread on frames no one
 # takes. Then it draws again once it's back.
-appId: dev.twinui.gallery
+appId: dev.ferrotwin.gallery
 ---
 - launchApp:
     clearState: true

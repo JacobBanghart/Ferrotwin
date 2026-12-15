@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sdk/23.0}"
 SERIAL="${SERIAL:-emulator-5584}"
 REPS="${REPS:-10}"
-PKG=dev.twinui.biglist
+PKG=dev.ferrotwin.biglist
 adb() { "$SDK/platform-tools/adb" -s "$SERIAL" "$@"; }
 
 adb shell am force-stop "$PKG"
@@ -47,8 +47,8 @@ done
 echo "== memory (10k + appended rows shown)"
 adb shell dumpsys meminfo "$PKG" | grep -E "Java Heap|Native Heap|TOTAL PSS|TOTAL RSS" | head -4
 echo "== probes (median / max µs per size and action)"
-adb logcat -d -s twinui:I | grep "bench probe" | tee "${RAW:-/dev/null}" | python3 -I "$here/bench_ui.py" probes
+adb logcat -d -s ferrotwin:I | grep "bench probe" | tee "${RAW:-/dev/null}" | python3 -I "$here/bench_ui.py" probes
 echo "== Rust side alone, on the device"
 tap bench
-for _ in $(seq 60); do adb logcat -d -s twinui:I | grep -q "n=10000 what=clone+lower" && break; sleep 2; done
-adb logcat -d -s twinui:I | grep -E "bench (suite|piece) n=" | sed 's/.*bench //'
+for _ in $(seq 60); do adb logcat -d -s ferrotwin:I | grep -q "n=10000 what=clone+lower" && break; sleep 2; done
+adb logcat -d -s ferrotwin:I | grep -E "bench (suite|piece) n=" | sed 's/.*bench //'

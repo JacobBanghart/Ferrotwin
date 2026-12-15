@@ -2,7 +2,7 @@
 # while a picture loads, the picture once it has, the failure where there's none. Each state is
 # cropped from the screen as it's reached; pictures/crops.py holds the crops to their colors
 # (the placeholder asset's blue, the server's green and purple pictures, the warning icon).
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     clearState: true
