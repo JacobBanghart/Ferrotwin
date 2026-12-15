@@ -8,6 +8,8 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 ### Breaking
 
 - twinui is now **ferrotwin**: the crates (`ferrotwin`, `ferrotwin-cli`, `ferrotwin-contacts`, …), the `ferrotwin` command, `ferrotwin.toml`, `[package.metadata.ferrotwin]`, the `FERROTWIN_*` variables, the `dev.ferrotwin` Kotlin package, the `uniffi.ferrotwin` bindings, `target/ferrotwin/`, and the repository (github.com/JacobBanghart/ferrotwin). The old names aren't read: a `twinui.toml`, `[package.metadata.twinui]` or `TWINUI_*` variable is an error that names its replacement. `Twin*` types and `twin_` resources keep their names, and so does what installed apps keep on the device (scheduled alerts, the contacts and language settings, the image cache), so an update loses nothing; only the accessibility service, notification access and assistant role, granted to a class by name, are granted again. docs/upgrading.md ("twinui is now ferrotwin") has the steps.
