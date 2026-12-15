@@ -1,5 +1,5 @@
 //! The networking spike (docs/spikes/networking.md), Feed's second screen: fetches JSON from a
-//! public API and shows it, through twinui-http's Rust client (ureq + rustls) or the platform's
+//! public API and shows it, through ferrotwin-http's Rust client (ureq + rustls) or the platform's
 //! (HttpURLConnection, URLSession), switched by a toggle. "Measure" fetches about 1 MB five times
 //! with the chosen client and shows the times.
 
@@ -11,7 +11,7 @@ pub const POSTS: &str = "https://jsonplaceholder.typicode.com/posts";
 pub const PHOTOS: &str = "https://jsonplaceholder.typicode.com/photos";
 const ROUNDS: usize = 5;
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Posts from a JSON API, fetched with the Rust client or the platform's.
     pub struct Posts {
         /// The address to fetch; empty for the posts.
@@ -59,7 +59,7 @@ twinui::screen! {
         }
 
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
     }
 
@@ -99,9 +99,9 @@ pub struct Fetch {
 fn fetch(platform: bool, url: String, started: Instant, then: impl FnOnce(&mut Posts, Fetched, u128) + Send + 'static) {
     #[cfg(feature = "http")]
     {
-        let backend = if platform { twinui_http::Backend::Platform } else { twinui_http::Backend::Rust };
-        let request = twinui_http::Request::get(&url).header("Accept", "application/json");
-        twinui_http::send_with(backend, request, move |result| {
+        let backend = if platform { ferrotwin_http::Backend::Platform } else { ferrotwin_http::Backend::Rust };
+        let request = ferrotwin_http::Request::get(&url).header("Accept", "application/json");
+        ferrotwin_http::send_with(backend, request, move |result| {
             let ms = started.elapsed().as_millis();
             let result = result.map(|r| Fetch { status: r.status, body: r.body }).map_err(|e| e.to_string());
             PostsModel::shared().update(|feed| then(feed, result, ms));

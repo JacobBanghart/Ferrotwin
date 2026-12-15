@@ -1,9 +1,9 @@
 # The load on the UI thread: the clock stops, and a tap during it ends in an ANR.
 #
-# The ANR shows in logcat (`ANR in dev.twinui.feed … Input dispatching timed out`), not here:
+# The ANR shows in logcat (`ANR in dev.ferrotwin.feed … Input dispatching timed out`), not here:
 # Maestro reads the screen through the same blocked UI thread, so it looks again only once the
 # load is over, and by then Android has taken the "isn't responding" dialog away.
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true

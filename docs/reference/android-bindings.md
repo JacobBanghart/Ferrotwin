@@ -1,15 +1,15 @@
 # Android bindings: JNA or JNI
 
-Kotlin reaches an app's Rust through UniFFI's generated bindings. twinui generates one of two
+Kotlin reaches an app's Rust through UniFFI's generated bindings. ferrotwin generates one of two
 kinds, per app:
 
 ```toml
-# twinui.toml
+# ferrotwin.toml
 [android]
 bindings = "jna"   # or "jni", the default
 ```
 
-`TWINUI_ANDROID_BINDINGS=jna|jni` in the environment overrides it for one command (to try an app,
+`FERROTWIN_ANDROID_BINDINGS=jna|jni` in the environment overrides it for one command (to try an app,
 or every example, on the other kind without editing it). iOS is the same either way.
 
 | | `jni` (default) | `jna` |
@@ -34,7 +34,7 @@ The JNI generator parses the crates' sources rather than reading the compiled li
 - **Exports are written out, or come from `screen!`.** An item a macro or a build script makes
   (`include!(concat!(env!("OUT_DIR"), …))`, a `macro_rules!` that writes a `#[uniffi::export]`)
   isn't seen; the build fails naming the type it couldn't find. `screen!` is the exception: the
-  CLI expands every `screen!` for the generator (target/twinui/<app>/jni/expanded/). A build script
+  CLI expands every `screen!` for the generator (target/ferrotwin/<app>/jni/expanded/). A build script
   that generates a UniFFI type writes it into `src/` instead (ignored by git) and the crate declares
   it as a module.
 - **The app crate depends on every UniFFI crate in it directly**: the scaffolding names their
@@ -45,15 +45,15 @@ The JNI generator parses the crates' sources rather than reading the compiled li
 
 ## How it's built
 
-`twinui build android` with JNI bindings:
+`ferrotwin build android` with JNI bindings:
 
 1. builds the host library (for iOS's Swift bindings, as always);
 2. runs the JNI generator on the app crate (with its `screen!`s expanded) and every UniFFI crate
    under it, writing the Kotlin bindings into the `:bindings` module and the Rust scaffolding to
-   target/twinui/<app>/jni/scaffolding.rs. Every crate's bindings load the app's library,
+   target/ferrotwin/<app>/jni/scaffolding.rs. Every crate's bindings load the app's library,
    whatever its uniffi.toml's `cdylib_name`;
-3. builds the app's library with `TWINUI_JNI_SCAFFOLDING` naming that file; the app's root
-   `screen!` (twinui.toml's `root`) includes it. The scaffolding's runtime comes through `twinui`,
+3. builds the app's library with `FERROTWIN_JNI_SCAFFOLDING` naming that file; the app's root
+   `screen!` (ferrotwin.toml's `root`) includes it. The scaffolding's runtime comes through `ferrotwin`,
    which also finds the app's classes from threads Rust started (the generator's runtime 0.33.0
    can't: a capability answering from a Rust thread would panic);
 4. writes the Gradle project without JNA, with R8 rules for what Rust finds by name.

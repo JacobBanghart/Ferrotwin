@@ -1,6 +1,6 @@
-# In-app purchases: `twinui-store`
+# In-app purchases: `ferrotwin-store`
 
-**Size:** L. **Depends on:** G8 (StoreKit testing); a server of the app's own for verification (not twinui's);
+**Size:** L. **Depends on:** G8 (StoreKit testing); a server of the app's own for verification (not ferrotwin's);
 a StoreKit configuration in the generated scheme, and signing (`[ios]`); store accounts
 for anything beyond the fake and Xcode's StoreKit testing. **Last in the suggested order:** the
 most account setup and the least testable without it.
@@ -74,7 +74,7 @@ pub fn products(queries: Vec<StoreProductQuery>, answer: impl FnOnce(Result<Vec<
 pub fn purchase(product_id: &str, answer: impl FnOnce(Result<StorePurchase, StoreError>) + Send + 'static);
 /// Purchases that arrive outside `purchase`'s answer: a Pending one completing, a purchase made
 /// outside the app (an offer code, Ask to Buy approved), a renewal, and every unfinished purchase
-/// at each launch until it's finished. Set in twinui.toml's `start`. Runs on the UI thread.
+/// at each launch until it's finished. Set in ferrotwin.toml's `start`. Runs on the UI thread.
 pub fn on_purchase(handler: impl Fn(StorePurchase) + Send + Sync + 'static);
 /// After the app's server verified it and the app delivered: iOS finishes the transaction;
 /// Android consumes a consumable or acknowledges anything else. Unfinished Android purchases are
@@ -198,7 +198,7 @@ and its deadline)
   answer, and the reference page says a real app verifies first.
 - **iOS without an account: StoreKit Testing.** A `.storekit` configuration file in the example
   (products, prices, a subscription with a short renewal period), set as the scheme's StoreKit
-  configuration. That needs the CLI to wire it into the generated XcodeGen scheme (G8: a twinui.toml
+  configuration. That needs the CLI to wire it into the generated XcodeGen scheme (G8: a ferrotwin.toml
   `[store] storekit-config = "store/Products.storekit"`), next to the scheme settings `[ios]` writes.
   The simulator then buys, renews, refunds and tests Ask to Buy with no App Store Connect. A
   Maestro flow runs it: Buy → the StoreKit sheet → Confirm (or Subscribe) → `store-status` shows

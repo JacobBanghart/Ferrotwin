@@ -1,8 +1,8 @@
-# Background work: `twinui-background`
+# Background work: `ferrotwin-background`
 
 **Size:** M after G1 (Android M, iOS M). **Depends on:** G1 (the Info.plist's task identifiers and
 background modes). **Pairs with:** secure storage (a sync job's token is `AfterFirstUnlock`),
-twinui-http.
+ferrotwin-http.
 
 ## Goal
 
@@ -10,8 +10,8 @@ The app runs a piece of Rust (sync, upload a queued report, clean a cache) while
 a time the system chooses, under conditions it asks for (network, charging). The app learns
 nothing more than the system gives, and the API promises no more than the stricter platform.
 
-What this is not: work that must finish while the user waits (that's `twinui::task`), alerts at a
-time (twinui-notifications), or a long download that must survive suspension (iOS background
+What this is not: work that must finish while the user waits (that's `ferrotwin::task`), alerts at a
+time (ferrotwin-notifications), or a long download that must survive suspension (iOS background
 URLSession). N2 decided that last one isn't needed.
 
 ## What each platform guarantees
@@ -34,7 +34,7 @@ So the API's promise is: **"at some point after `earliest`, perhaps never on iOS
 ```rust
 #[derive(uniffi::Record, Clone, Debug, PartialEq)]
 pub struct BackgroundJob {
-    /// One of twinui.toml's [background] jobs.
+    /// One of ferrotwin.toml's [background] jobs.
     pub name: String,
     /// Not before this long from now.
     pub earliest_in_ms: u64,
@@ -49,7 +49,7 @@ pub struct BackgroundJob {
 
 #[derive(uniffi::Enum, Clone, Debug, PartialEq)]
 pub enum BackgroundError {
-    /// Not in twinui.toml's [background] jobs.
+    /// Not in ferrotwin.toml's [background] jobs.
     NotDeclared { name: String },
     /// iOS: too many pending (one refresh and ten processing tasks per app).
     TooMany,
@@ -75,7 +75,7 @@ impl BackgroundRun {
     pub fn finish(self, outcome: BackgroundOutcome);
 }
 
-/// The work for `name`. Set in twinui.toml's `start`, so it's there when the system starts the app
+/// The work for `name`. Set in ferrotwin.toml's `start`, so it's there when the system starts the app
 /// for a run. A run that comes before its handler waits for it, until its deadline.
 pub fn on_run(name: &str, handler: impl Fn(BackgroundRun) + Send + Sync + 'static);
 /// Schedules `job`, replacing one of the same name.
@@ -95,7 +95,7 @@ pub trait BackgroundPlatform: Send + Sync {
 
 **The handler runs on a background thread, not the UI thread.** That's the exception the guide
 allows, and the docs say why: there may be no screen, and the work may block. It can use
-`twinui::task::blocking`, twinui-http, the app's database, and `…Model::shared().update(…)` if a
+`ferrotwin::task::blocking`, ferrotwin-http, the app's database, and `…Model::shared().update(…)` if a
 screen's model exists in this process.
 
 ## Platform implementations
@@ -112,7 +112,7 @@ screen's model exists in this process.
   `background_expired`.
 - A system start of the process for a worker runs `TwinApplication.onCreate` first: Rust is loaded
   and capabilities are installed (the guide, Rule 6).
-- Declared names reach the adapter through a manifest `<meta-data>` placeholder from twinui.toml
+- Declared names reach the adapter through a manifest `<meta-data>` placeholder from ferrotwin.toml
   (`[background] jobs`). The adapter answers `NotDeclared` for others, so both platforms refuse an
   undeclared name alike.
 
@@ -135,7 +135,7 @@ screen's model exists in this process.
 
 ## Permissions, manifest, entitlements, store review
 
-- twinui.toml `[background] jobs = "sync cleanup"`. A space-separated string fits today's
+- ferrotwin.toml `[background] jobs = "sync cleanup"`. A space-separated string fits today's
   placeholders; a TOML array needs G1's list support. The CLI checks the names: lower-case, digits,
   `-`.
 - iOS (**G1**): `BGTaskSchedulerPermittedIdentifiers` = each `<bundle id>.<name>`, and

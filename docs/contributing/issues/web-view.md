@@ -1,4 +1,4 @@
-# Capability: in-app browser and web view (twinui-web)
+# Capability: in-app browser and web view (ferrotwin-web)
 
 **Labels:** `capability`, `size: M`  
 **Size:** S (part 1) + M (part 2)  
@@ -29,4 +29,4 @@ From the spec:
 
 And:
 
-- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/twinui-<name>.md`, the README, how-it-works.md and using-twinui.md tables, and a CHANGELOG entry.
+- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/ferrotwin-<name>.md`, the README, how-it-works.md and using-ferrotwin.md tables, and a CHANGELOG entry.

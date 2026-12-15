@@ -27,7 +27,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 | [g5-native-callbacks-with-values.md](g5-native-callbacks-with-values.md) | S–M | cli, needs decision | decision C3; only if the controller pattern isn't enough |
 
 The order is the one [../README.md](../README.md) suggests: small and unblocked first, the CLI
-groundwork alongside, then what waits on it. Sizes are for someone new to twinui, with the example,
+groundwork alongside, then what waits on it. Sizes are for someone new to ferrotwin, with the example,
 flows and docs: S is a few days, M a week or two, L several weeks.
 
 **Labels** to create first: `capability`, `cli`, `size: S`, `size: M`, `size: L`, `needs decision`

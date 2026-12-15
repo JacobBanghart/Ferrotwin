@@ -2,7 +2,7 @@
 # counts its log): to the end, back to the top, to the end again. A picture that loaded comes
 # back from memory (or disk) as its row returns, so the server serves each one once, and the
 # first row's is there as soon as it's back on screen (cropped: pictures/crops.py).
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     clearState: true

@@ -1,17 +1,18 @@
 # Changelog
 
-What changed in each twinui release, for the apps on it. The groups: **Breaking** (what an app
+What changed in each ferrotwin release, for the apps on it. The groups: **Breaking** (what an app
 must change, by docs/versioning.md), **Added**, **Changed**, **Generated code** (what the
-goldens in `crates/twinui-dsl/tests/golden/examples/` show changing), **Platforms** (the pinned
-Android and iOS versions), **Fixed**, and **Maintainers** (twinui's own tooling and docs, nothing
+goldens in `crates/ferrotwin-dsl/tests/golden/examples/` show changing), **Platforms** (the pinned
+Android and iOS versions), **Fixed**, and **Maintainers** (ferrotwin's own tooling and docs, nothing
 an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how one is made.
 
 ## [Unreleased]
 
 ### Breaking
 
+- twinui is now **ferrotwin**: the crates (`ferrotwin`, `ferrotwin-cli`, `ferrotwin-contacts`, …), the `ferrotwin` command, `ferrotwin.toml`, `[package.metadata.ferrotwin]`, the `FERROTWIN_*` variables, the `dev.ferrotwin` Kotlin package, the `uniffi.ferrotwin` bindings, `target/ferrotwin/`, and the repository (github.com/JacobBanghart/ferrotwin). The old names aren't read: a `twinui.toml`, `[package.metadata.twinui]` or `TWINUI_*` variable is an error that names its replacement. `Twin*` types and `twin_` resources keep their names, and so does what installed apps keep on the device (scheduled alerts, the contacts and language settings, the image cache), so an update loses nothing; only the accessibility service, notification access and assistant role, granted to a class by name, are granted again. docs/upgrading.md ("twinui is now ferrotwin") has the steps.
 - A change that leaves everything a screen shows as it was (a timer's tick, a lifecycle hook, the action a TextField runs after each keystroke) no longer calls the stores back. In an app's flows that was half of all callbacks: a third of the main thread's time spent telling stores on JNA, a quarter on JNI (measured in the batched-crossings spike, #8). A screen with a canvas is still told every change, since its shader may read state the view doesn't show. The generated stores need nothing; an app's own Rust test that observes a screen without a canvas and counts its calls, or expects an empty `changed(names)`, now sees none for such a change.
-- Android builds use UniFFI's JNI bindings unless twinui.toml says `[android] bindings = "jna"`. With JNI a call is 5–9× cheaper, one carrying a String 30–100×, a callback 50–150×, and the app reaches its first screen sooner; the APK is ~350 KB bigger, and a list of 100 or more records lifts 20–30% slower. JNI's generator reads the crates' sources, so every UniFFI crate is a direct dependency of the app crate and every export is written out, and a few generated Kotlin names move (`Disposable`, `NoHandle`): docs/upgrading.md ("JNI bindings by default") has what to check, and `bindings = "jna"` keeps an app as it was.
+- Android builds use UniFFI's JNI bindings unless ferrotwin.toml says `[android] bindings = "jna"`. With JNI a call is 5–9× cheaper, one carrying a String 30–100×, a callback 50–150×, and the app reaches its first screen sooner; the APK is ~350 KB bigger, and a list of 100 or more records lifts 20–30% slower. JNI's generator reads the crates' sources, so every UniFFI crate is a direct dependency of the app crate and every export is written out, and a few generated Kotlin names move (`Disposable`, `NoHandle`): docs/upgrading.md ("JNI bindings by default") has what to check, and `bindings = "jna"` keeps an app as it was.
 
 ### Fixed
 

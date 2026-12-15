@@ -1,4 +1,4 @@
-# Capability: maps (twinui-maps)
+# Capability: maps (ferrotwin-maps)
 
 **Labels:** `capability`, `size: L`, `needs decision`, `blocked`  
 **Size:** L (after G4)  
@@ -12,7 +12,7 @@ The spec has the proposed Rust API, the platform APIs, permissions and store rev
 
 ## Blocked by
 
-G4 ([g4-capability-views.md](g4-capability-views.md)); twinui-location ([location.md](location.md)) for the user's dot.
+G4 ([g4-capability-views.md](g4-capability-views.md)); ferrotwin-location ([location.md](location.md)) for the user's dot.
 
 ## Before starting
 
@@ -35,4 +35,4 @@ From the spec:
 
 And:
 
-- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/twinui-<name>.md`, the README, how-it-works.md and using-twinui.md tables, and a CHANGELOG entry.
+- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/ferrotwin-<name>.md`, the README, how-it-works.md and using-ferrotwin.md tables, and a CHANGELOG entry.

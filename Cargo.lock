@@ -207,9 +207,9 @@ dependencies = [
 name = "biglist"
 version = "0.4.0"
 dependencies = [
+ "ferrotwin",
  "jni-sys 0.4.1",
  "log",
- "twinui",
  "uniffi",
 ]
 
@@ -314,12 +314,12 @@ dependencies = [
 name = "capabilities"
 version = "0.4.0"
 dependencies = [
+ "ferrotwin",
+ "ferrotwin-contacts",
+ "ferrotwin-haptics",
+ "ferrotwin-photos",
+ "ferrotwin-posthog",
  "serde_json",
- "twinui",
- "twinui-contacts",
- "twinui-haptics",
- "twinui-photos",
- "twinui-posthog",
  "uniffi",
 ]
 
@@ -557,11 +557,11 @@ dependencies = [
 name = "driver"
 version = "0.4.0"
 dependencies = [
+ "ferrotwin",
+ "ferrotwin-accessibility",
+ "ferrotwin-assistant",
+ "ferrotwin-notification-listener",
  "log",
- "twinui",
- "twinui-accessibility",
- "twinui-assistant",
- "twinui-notification-listener",
  "uniffi",
 ]
 
@@ -616,10 +616,213 @@ dependencies = [
 name = "feed"
 version = "0.4.0"
 dependencies = [
+ "ferrotwin",
+ "ferrotwin-http",
  "serde_json",
- "twinui",
- "twinui-http",
  "uniffi",
+]
+
+[[package]]
+name = "ferrotwin"
+version = "0.4.0"
+dependencies = [
+ "android_logger",
+ "ferrotwin-macros",
+ "intl_pluralrules",
+ "log",
+ "pollster",
+ "raw-window-handle",
+ "tokio",
+ "unic-langid",
+ "uniffi",
+ "uniffi-bindgen-kotlin-jni-runtime",
+ "wgpu",
+]
+
+[[package]]
+name = "ferrotwin-accessibility"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-apps"
+version = "0.4.0"
+dependencies = [
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-assistant"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-cli"
+version = "0.4.0"
+dependencies = [
+ "camino",
+ "cargo_metadata 0.23.1",
+ "ferrotwin-dsl",
+ "image",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+ "toml 0.9.12+spec-1.1.0",
+ "uniffi",
+ "uniffi-bindgen-kotlin-jni",
+ "uniffi_bindgen",
+ "webp",
+]
+
+[[package]]
+name = "ferrotwin-contacts"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-dsl"
+version = "0.4.0"
+dependencies = [
+ "heck",
+ "naga",
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "ferrotwin-haptics"
+version = "0.4.0"
+dependencies = [
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-http"
+version = "0.4.0"
+dependencies = [
+ "jni",
+ "log",
+ "ring",
+ "rustls",
+ "rustls-platform-verifier",
+ "rustls-webpki",
+ "uniffi",
+ "ureq",
+ "webpki-roots",
+]
+
+[[package]]
+name = "ferrotwin-installer"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-links"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-macros"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin-dsl",
+]
+
+[[package]]
+name = "ferrotwin-microphone"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-notification-listener"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-notifications"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-photos"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-posthog"
+version = "0.4.0"
+dependencies = [
+ "log",
+ "serde_json",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-sms"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-speech"
+version = "0.4.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-whisper"
+version = "0.4.0"
+dependencies = [
+ "log",
+ "whisper-rs",
 ]
 
 [[package]]
@@ -688,7 +891,7 @@ dependencies = [
 name = "gallery"
 version = "0.4.0"
 dependencies = [
- "twinui",
+ "ferrotwin",
  "uniffi",
 ]
 
@@ -1129,7 +1332,7 @@ dependencies = [
 name = "navigation"
 version = "0.4.0"
 dependencies = [
- "twinui",
+ "ferrotwin",
  "uniffi",
 ]
 
@@ -1156,10 +1359,10 @@ dependencies = [
 name = "notes"
 version = "0.4.0"
 dependencies = [
- "twinui",
- "twinui-contacts",
- "twinui-links",
- "twinui-notifications",
+ "ferrotwin",
+ "ferrotwin-contacts",
+ "ferrotwin-links",
+ "ferrotwin-notifications",
  "uniffi",
 ]
 
@@ -2004,209 +2207,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 
 [[package]]
-name = "twinui"
-version = "0.4.0"
-dependencies = [
- "android_logger",
- "intl_pluralrules",
- "log",
- "pollster",
- "raw-window-handle",
- "tokio",
- "twinui-macros",
- "unic-langid",
- "uniffi",
- "uniffi-bindgen-kotlin-jni-runtime",
- "wgpu",
-]
-
-[[package]]
-name = "twinui-accessibility"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-apps"
-version = "0.4.0"
-dependencies = [
- "uniffi",
-]
-
-[[package]]
-name = "twinui-assistant"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-cli"
-version = "0.4.0"
-dependencies = [
- "camino",
- "cargo_metadata 0.23.1",
- "image",
- "proc-macro2",
- "quote",
- "serde",
- "serde_json",
- "syn 2.0.119",
- "toml 0.9.12+spec-1.1.0",
- "twinui-dsl",
- "uniffi",
- "uniffi-bindgen-kotlin-jni",
- "uniffi_bindgen",
- "webp",
-]
-
-[[package]]
-name = "twinui-contacts"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-dsl"
-version = "0.4.0"
-dependencies = [
- "heck",
- "naga",
- "proc-macro2",
- "quote",
- "serde_json",
- "syn 2.0.119",
- "toml 0.9.12+spec-1.1.0",
-]
-
-[[package]]
-name = "twinui-haptics"
-version = "0.4.0"
-dependencies = [
- "log",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-http"
-version = "0.4.0"
-dependencies = [
- "jni",
- "log",
- "ring",
- "rustls",
- "rustls-platform-verifier",
- "rustls-webpki",
- "uniffi",
- "ureq",
- "webpki-roots",
-]
-
-[[package]]
-name = "twinui-installer"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-links"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-macros"
-version = "0.4.0"
-dependencies = [
- "twinui-dsl",
-]
-
-[[package]]
-name = "twinui-microphone"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-notification-listener"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-notifications"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-photos"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-posthog"
-version = "0.4.0"
-dependencies = [
- "log",
- "serde_json",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-sms"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-speech"
-version = "0.4.0"
-dependencies = [
- "log",
- "twinui",
- "uniffi",
-]
-
-[[package]]
-name = "twinui-whisper"
-version = "0.4.0"
-dependencies = [
- "log",
- "whisper-rs",
-]
-
-[[package]]
 name = "unic-langid"
 version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2460,14 +2460,14 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "voice"
 version = "0.4.0"
 dependencies = [
+ "ferrotwin",
+ "ferrotwin-contacts",
+ "ferrotwin-installer",
+ "ferrotwin-microphone",
+ "ferrotwin-sms",
+ "ferrotwin-speech",
+ "ferrotwin-whisper",
  "log",
- "twinui",
- "twinui-contacts",
- "twinui-installer",
- "twinui-microphone",
- "twinui-sms",
- "twinui-speech",
- "twinui-whisper",
  "uniffi",
 ]
 

@@ -1,10 +1,10 @@
-# A photo from the library, cropped square (twinui-photos): Android's photo picker then the
+# A photo from the library, cropped square (ferrotwin-photos): Android's photo picker then the
 # cropper, iOS's UIImagePickerController with its square editing. First the picker is backed out
 # of (Android's back; iOS's sheet swiped away, which UIImagePickerController doesn't report
 # itself): that answers Cancelled, and the next pick still shows a picker, as it wouldn't if the
-# first had ended without an answer (twinui shows one picker at a time). The photo is capped at
+# first had ended without an answer (ferrotwin shows one picker at a time). The photo is capped at
 # 256 px a side (PickOptions max_side): the seeded photo's square crop is 480.
-appId: dev.twinui.capabilities
+appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
     clearState: true
@@ -47,7 +47,7 @@ appId: dev.twinui.capabilities
     commands:
       - tapOn: 'Photo taken on.*'
       - tapOn:
-          id: dev.twinui.capabilities:id/crop_image_menu_crop
+          id: dev.ferrotwin.capabilities:id/crop_image_menu_crop
 - runFlow:
     when:
       platform: iOS

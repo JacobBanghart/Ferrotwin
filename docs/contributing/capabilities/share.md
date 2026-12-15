@@ -1,4 +1,4 @@
-# Share sheet: `twinui-share`
+# Share sheet: `ferrotwin-share`
 
 **Size:** S. **Depends on:** nothing. **Suggested first:** the smallest one, with no permission, no
 SDK and no CLI change. It's a good first capability for learning the layout
@@ -18,7 +18,7 @@ was chosen, where the platform says.
 pub struct ShareItem {
     pub text: Option<String>,
     pub url: Option<String>,
-    /// Files in the app's data directory (twinui::platform::data_dir()) or its cache. Shared
+    /// Files in the app's data directory (ferrotwin::platform::data_dir()) or its cache. Shared
     /// read-only, for as long as the target needs them.
     pub files: Vec<SharedFile>,
     /// The subject line where a target has one (Mail). Android's EXTRA_SUBJECT; iOS's
@@ -73,7 +73,7 @@ pub trait SharePlatform: Send + Sync {
 
 Rust checks before calling the platform: something to share (else `Failed`), each file exists
 and lies under `data_dir()` or the cache (else `NotShareable`), one sheet at a time (else
-`Busy`). Answers are keyed by `id`, as twinui-links' `OPENING`.
+`Busy`). Answers are keyed by `id`, as ferrotwin-links' `OPENING`.
 
 ## Platform implementations
 
@@ -84,7 +84,7 @@ and lies under `data_dir()` or the cache (else `NotShareable`), one sheet at a t
   the common prefix for several (`image/*`), or `*/*` when they differ, and `text/plain` without
   files.
 - Files through `androidx.core.content.FileProvider` (in androidx.core, which every capability
-  module already has). Authority `${applicationId}.twinui.share`, with `res/xml/twinui_share_paths.xml`
+  module already has). Authority `${applicationId}.ferrotwin.share`, with `res/xml/ferrotwin_share_paths.xml`
   naming `<files-path name="files" path="." />` and `<cache-path name="cache" path="." />`.
   `FileProvider.getUriForFile` throws for anything else: map it to `NotShareable`.
 - `Intent.createChooser(target, null, pendingIntent.intentSender)`. The `PendingIntent` targets a
@@ -142,7 +142,7 @@ and lies under `data_dir()` or the cache (else `NotShareable`), one sheet at a t
 - **Unit tests** (fake `SharePlatform`): an empty item fails; a missing file → `NotShareable`; a
   path outside data_dir/cache → `NotShareable`; a second share while one is open → `Busy`; the
   answer comes after `share` returns and after `settle()`; no platform → `Unavailable`. Tests that
-  need `data_dir()` call `twinui::platform::platform_started` first, as its doc says.
+  need `data_dir()` call `ferrotwin::platform::platform_started` first, as its doc says.
 - **Example screen** (in the shared capabilities example): "Share text", "Share a file" (writes
   `share-test.txt` in the data dir first), and a status line with the outcome
   (`id: share-status`).

@@ -1,7 +1,7 @@
-# twinui-microphone's open microphone, the in-app half (flows/background-mic runs it with the
+# ferrotwin-microphone's open microphone, the in-app half (flows/background-mic runs it with the
 # checks only adb can make): the foreground service of type microphone starts after the
 # notification prompt, and the open-mic recording begins.
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - runFlow:

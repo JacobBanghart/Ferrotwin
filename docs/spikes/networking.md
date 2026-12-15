@@ -1,23 +1,23 @@
-# Spike: how a twinui app talks to an API
+# Spike: how a ferrotwin app talks to an API
 
-2026-11-03, branch `spike-network`. Prototype: `crates/twinui-http`, `examples/feed`.
+2026-11-03, branch `spike-network`. Prototype: `crates/ferrotwin-http`, `examples/feed`.
 
 ## Problem
 
-No twinui app has made a network call, and nothing decides how one should. The choice is
+No ferrotwin app has made a network call, and nothing decides how one should. The choice is
 between an HTTP client compiled into the app's Rust library and the phone's own client reached
 through a capability, or some mix. It decides binary size, which of the phone's network rules
-apply, how tests work, and what the async runtime (twinui::task, being built alongside) has to
+apply, how tests work, and what the async runtime (ferrotwin::task, being built alongside) has to
 wrap.
 
 ## What was built
 
-**`twinui-http`**, a capability crate with both clients behind one API:
+**`ferrotwin-http`**, a capability crate with both clients behind one API:
 
 ```rust
-twinui_http::get(url, |result| …);                         // Result<Response, HttpError>
-twinui_http::send(Request::post(url, "application/json", body).header("Authorization", …), |result| …);
-twinui_http::send_with(Backend::Rust, request, |result| …); // a specific client
+ferrotwin_http::get(url, |result| …);                         // Result<Response, HttpError>
+ferrotwin_http::send(Request::post(url, "application/json", body).header("Authorization", …), |result| …);
+ferrotwin_http::send_with(Backend::Rust, request, |result| …); // a specific client
 ```
 
 - `Request { method, url, headers, body: Vec<u8>, timeout_ms }`; `Response { status, headers,
@@ -38,7 +38,7 @@ twinui_http::send_with(Backend::Rust, request, |result| …); // a specific clie
   **both** clients need: without it Android refuses even the Rust client's sockets (EACCES).
 - iOS adapter (`TwinHttp.swift`): one URLSession, `dataTask` with a completion handler,
   `URLError` codes mapped. **Not compiled** (no Mac). I checked it by reading it against the
-  Swift bindings `twinui generate ios` writes: labels, `Data` bodies, enum case names and
+  Swift bindings `ferrotwin generate ios` writes: labels, `Data` bodies, enum case names and
   `installHttpPlatform(platform:)` all match.
 - Rust client (`rust` feature): **ureq 3** + rustls (ring) + webpki-roots + gzip, one global
   agent (keep-alive pool), one thread per request. The `platform-verifier` feature swaps the
@@ -54,7 +54,7 @@ twinui_http::send_with(Backend::Rust, request, |result| …); // a specific clie
 Why ureq rather than reqwest: there is no async runtime yet, and reqwest needs tokio (even
 `reqwest::blocking` runs a tokio runtime on a hidden thread). It is also about twice the size
 (measured below). ureq is blocking HTTP/1.1, which fits "a thread per request, answer by
-callback". When twinui::task lands, `async fn fetch(request) -> Result<Response, HttpError>`
+callback". When ferrotwin::task lands, `async fn fetch(request) -> Result<Response, HttpError>`
 is a oneshot around `send`. The Rust client would then run `blocking` on the runtime's
 blocking pool, or move to hyper if the runtime is tokio. The callback API doesn't change.
 
@@ -67,14 +67,14 @@ clients: `default = ["rust-client", "platform-verifier"]`; `["http"]` builds the
 client alone; `[]` builds no HTTP at all.
 
 Also fixed on the way: the CLI treated a capability that appears only in `[dev-dependencies]`
-as part of the app. Feed's tests name twinui-http for its fake, so with the real dependency
+as part of the app. Feed's tests name ferrotwin-http for its fake, so with the real dependency
 switched off by a feature, the app got the Kotlin adapter without the Rust side.
 
 ## Measurements
 
 ### Release size (Android, arm64-v8a)
 
-Method as in the production app port's size comparison: `twinui build android --release --abis arm64-v8a`
+Method as in the production app port's size comparison: `ferrotwin build android --release --abis arm64-v8a`
 of examples/feed with each feature set. The `.so` is stored uncompressed in the APK, so the APK
 grows by about its raw size; "gz" (gzip -9 of the `.so`) stands in for the download.
 
@@ -132,7 +132,7 @@ spread over several runs of Measure (5 fetches each).
   the release build (median 10.9 ms), and 7–18 ms (median 14.5 ms) in a debuggable build.
   That is most of the gap between the two clients' warm medians. For a JSON API (kilobytes) it
   is about 10 µs per KB, so it doesn't matter. For megabyte media it does, and those should go
-  to a file instead: the platform downloads to a path and Rust gets the path, as twinui-photos
+  to a file instead: the platform downloads to a path and Rust gets the path, as ferrotwin-photos
   already does. Swift's copy (`Data` into a RustBuffer) should be similar; it isn't measured.
 - **The platform verifier costs about 650 ms on the first request** (1.2 s against 0.55 s with
   bundled roots or the platform client), and it is likely not only once per process. A second
@@ -155,7 +155,7 @@ spread over several runs of Measure (5 fetches each).
 
 ## The options, point by point
 
-| concern | does it matter for twinui apps | Rust client | platform client |
+| concern | does it matter for ferrotwin apps | Rust client | platform client |
 |---|---|---|---|
 | **Binary size** | Yes. +1 MB download per ABI is a fifth of a production app's. | +1.5–2.2 MB raw, +0.8–1.1 MB download | +0.13–0.2 MB raw, +0.06 MB dex |
 | **TLS roots** | Yes. Enterprise/MDM roots, roots added or removed by system updates, user CAs for debugging proxies. | webpki-roots: a snapshot frozen into each release, blind to the phone's store. The platform verifier fixes that for +0.29 MB, JNI setup, a Maven repo, an R8 rule, and the ~650 ms first request above. | the phone's own store, updated with the OS |
@@ -182,7 +182,7 @@ installed, and the Rust client's on the host.
 Why:
 
 1. **Size.** The platform client costs about 0.2 MB; the Rust client about 1 MB of download per
-   ABI. That is the largest single item twinui would add to an app, and most of it is a second
+   ABI. That is the largest single item ferrotwin would add to an app, and most of it is a second
    TLS stack the phone already has.
 2. **Policy and trust come free.** Cleartext rules, ATS, pins in config, the system proxy, MDM
    roots and VPN On Demand all hold without work. The Rust client bypasses each one silently;
@@ -207,7 +207,7 @@ Use the Rust client (the `rust` feature, opted into per app or per call with `se
 The owner decided pins are needed, as platform config for the platform client, and the Rust client
 holds the same pins, so what a request can reach doesn't depend on the client.
 
-**Config.** `[[http.pins]]` in twinui.toml, one entry per domain:
+**Config.** `[[http.pins]]` in ferrotwin.toml, one entry per domain:
 
 ```toml
 [[http.pins]]
@@ -225,7 +225,7 @@ own key. An entry takes one or the other: iOS keeps them apart (`NSPinnedCAIdent
 certificate in the chain. With both kinds in one entry, the same config would mean different
 things on each platform.
 
-**Checked when the CLI generates** (`crates/twinui-cli/src/pins.rs`, run by `generate android`
+**Checked when the CLI generates** (`crates/ferrotwin-cli/src/pins.rs`, run by `generate android`
 and `generate ios` before anything is built):
 
 | Error | Why |
@@ -242,7 +242,7 @@ and `generate ios` before anything is built):
 
 **What the CLI writes.**
 
-- Android: `res/xml/twinui_network_security.xml`, one `<domain-config>` per entry, with
+- Android: `res/xml/ferrotwin_network_security.xml`, one `<domain-config>` per entry, with
   `<pin-set expiration="…">` and `<pin digest="SHA-256">`, wired in the manifest as
   `android:networkSecurityConfig`. Cleartext and trust anchors are left to their defaults, but
   for the CRL hosts the `platform-verifier` feature needs, which come with that feature alone.
@@ -254,8 +254,8 @@ and `generate ios` before anything is built):
 
 **One error kind.** `HttpError::Pinning { message }` is new beside `Tls`. It means the chain was
 trusted, but none of its keys is pinned: either the server changed keys under a shipped app, or
-someone is in the middle. twinui-http logs every pinning failure from either client at error
-level (`twinui-http: <url>: certificate pinning failed with the <client> client: …`).
+someone is in the middle. ferrotwin-http logs every pinning failure from either client at error
+level (`ferrotwin-http: <url>: certificate pinning failed with the <client> client: …`).
 
 - The **platform client**: Android's NetworkSecurityTrustManager throws
   `CertificateException("Pin verification failed")` under the handshake's `SSLHandshakeException`.
@@ -264,7 +264,7 @@ level (`twinui-http: <url>: certificate pinning failed with the <client> client:
   the server trust that the URLError carries (`NSURLErrorFailingURLPeerTrustErrorKey`) evaluates
   as trusted on its own. That is **unverified** (no Mac): Apple doesn't document which URLError
   code a pin failure gives, so every TLS code is checked this way.
-- The **Rust client**: twinui-http now does TLS through its own ureq connector, a copy of ureq's
+- The **Rust client**: ferrotwin-http now does TLS through its own ureq connector, a copy of ureq's
   rustls transport (~60 lines). That lets a verifier of its own wrap the usual one (Mozilla's
   roots, or the platform verifier). After the usual verifier accepts a chain, it builds the path
   to the trust anchor with webpki and hashes each key. The path runs leaf, intermediates, anchor,
@@ -286,10 +286,10 @@ level (`twinui-http: <url>: certificate pinning failed with the <client> client:
     any request.
 
 **The network security config replaces a library's.** rustls-platform-verifier's AAR (on every
-twinui-http app's classpath, whether or not the feature is on) declares its own
+ferrotwin-http app's classpath, whether or not the feature is on) declares its own
 `android:networkSecurityConfig`. It allows cleartext to about 380 CRL hosts, because its
 revocation check fetches CRLs over http with `SOFT_FAIL`. Two configs can't merge, so with pins
-the app's manifest uses `tools:replace`. To keep revocation checks working, twinui-http carries
+the app's manifest uses `tools:replace`. To keep revocation checks working, ferrotwin-http carries
 that domain list in `android/network-security.xml`, copied from the AAR (update it with the
 verifier's version). The CLI appends any capability's `android/network-security.xml` to the
 config it writes, and refuses a pinned domain that a capability already configures (Android
@@ -306,12 +306,12 @@ two keys no certificate has.
 | jsonplaceholder, right pins | HTTP 200, the list fills | HTTP 200 |
 | pinning-test.badssl.com, wrong pins | "Failed with the platform's client: certificate pinning: javax.net.ssl.SSLHandshakeException: Pin verification failed" | "Failed with the Rust client: certificate pinning: no key in pinning-test.badssl.com's certificate chain is one it's pinned to" |
 
-Each failure also appears in logcat under the `twinui` tag. Startup logs
-`twinui-http: pins for jsonplaceholder.typicode.com, pinning-test.badssl.com`, which shows the
+Each failure also appears in logcat under the `ferrotwin` tag. Startup logs
+`ferrotwin-http: pins for jsonplaceholder.typicode.com, pinning-test.badssl.com`, which shows the
 adapter read the config back. The http.yaml flow still passes. Screenshots:
 `docs/spikes/networking/pins-platform.png` and `pins-rust.png`.
 
-- Host tests (twinui-http):
+- Host tests (ferrotwin-http):
   - the verifier against a test CA and leaf whose pins openssl computed: a pinned key anywhere in
     the chain passes; a CA key pinned as a leaf fails; other hosts and expired pins aren't held to
     them; an untrusted chain stays `Tls`; an anchor's key hashes like its certificate's;
@@ -339,12 +339,12 @@ adapter read the config back. The http.yaml flow still passes. Screenshots:
 |---|---|
 | Cancellation: a request handle, `cancel()` through to the adapter (`HttpURLConnection.disconnect`, `URLSessionTask.cancel`) | 1 day |
 | Download to a file and upload from one, for media, with progress callbacks; avoids the copy | 2 days |
-| `async fn fetch` on twinui::task, once it lands (a oneshot around `send`) | 0.5 day |
+| `async fn fetch` on ferrotwin::task, once it lands (a oneshot around `send`) | 0.5 day |
 | Android: OkHttp instead of HttpURLConnection, if HTTP/2, a cache or CertificatePinner are wanted (measure its dex cost first) | 1 day |
 | iOS: compile and run on the Mac; a background URLSession for big uploads needs the generated App to forward `handleEventsForBackgroundURLSession` (a CLI change) | 1 day, +2 for background |
 | An emulator test of each adapter against a local server (`adb reverse`): headers, redirects, errors, 4xx bodies | 1 day |
 | Cookies and cache policy (decide, then configure in both adapters) | 0.5 day |
-| Swift: give the records twinui-specific names. Every crate's bindings share one Swift module, so an app's own `Request` or `Response` record would clash. | 0.5 day |
+| Swift: give the records ferrotwin-specific names. Every crate's bindings share one Swift module, so an app's own `Request` or `Response` record would clash. | 0.5 day |
 | Total for the platform-default path | **about 1.5 weeks** |
 | Rust client: settle the verifier's first-request cost, add proxy support (read the system proxy from the adapter), a thread pool or runtime instead of a thread per request | +1 week if it's wanted |
 
@@ -361,20 +361,20 @@ All five were answered on 2026-11-03 (docs/decisions.md N1–N5; pinning built a
 4. **OkHttp:** on Android, is HTTP/2 or a response cache worth OkHttp's dex (not yet measured),
    or is HttpURLConnection enough?
 5. **Cleartext in development:** local dev servers over http:// need a network security
-   config / ATS exception per app. Should twinui.toml grow `[http] cleartext-hosts = […]` for
+   config / ATS exception per app. Should ferrotwin.toml grow `[http] cleartext-hosts = […]` for
    the generated manifest and Info.plist?
 
 ## Reproducing
 
 ```sh
-mise exec -- cargo test -p twinui-http -p feed                      # host: fake platform, localhost server
+mise exec -- cargo test -p ferrotwin-http -p feed                      # host: fake platform, localhost server
 mise exec -- cargo test -p feed --test model -- --ignored --nocapture # the real API, Rust client
-mise exec -- cargo run -q -p twinui-cli -- run android --app examples/feed --abis x86_64
-adb logcat -s twinui-http        # "respond: N bytes into Rust in X µs" per platform response
-mise exec -- cargo test -p twinui-http --features platform-verifier -- --include-ignored   # pins, live too
+mise exec -- cargo run -q -p ferrotwin-cli -- run android --app examples/feed --abis x86_64
+adb logcat -s ferrotwin-http        # "respond: N bytes into Rust in X µs" per platform response
+mise exec -- cargo test -p ferrotwin-http --features platform-verifier -- --include-ignored   # pins, live too
 mise exec maestro@cli-2.11.0 -- maestro --device emulator-<port> test -e OUT=target/feed examples/feed/flows/pins.yaml
 ```
 
 Size rows: set `default = […]` in examples/feed/Cargo.toml, then
-`twinui build android --release --abis arm64-v8a` and read `lib/arm64-v8a/libfeed.so` and
+`ferrotwin build android --release --abis arm64-v8a` and read `lib/arm64-v8a/libfeed.so` and
 `classes*.dex` from the APK.

@@ -1,0 +1,46 @@
+[package]
+name = "ferrotwin"
+description = "Rust state, native SwiftUI/Compose UI, and wgpu canvases in between"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+# GPU canvases (the Canvas element): wgpu, with Metal on Apple and Vulkan/GLES on Android.
+# Off by default: it's the one heavy dependency, and screens without a Canvas don't need it.
+canvas = ["dep:wgpu", "dep:pollster", "dep:raw-window-handle"]
+# ferrotwin::task on a tokio runtime instead of its own two threads: for libraries that need
+# tokio's reactor (reqwest, hyper).
+tokio = ["dep:tokio"]
+
+[dependencies]
+ferrotwin-macros.workspace = true
+log = "0.4"
+# CLDR plural rules for every language (+43 KB).
+intl_pluralrules = "7"
+unic-langid = "0.9"
+# Navigation is shared with the native hosts (TwinNavHost, TwinNavRoot).
+uniffi.workspace = true
+pollster = { version = "0.4", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+tokio = { version = "1", optional = true, default-features = false, features = ["rt-multi-thread", "time", "net"] }
+wgpu = { workspace = true, optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "vulkan", "gles"] }
+
+# Rust's `log` to logcat, for every app (started with the runtime).
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+# What the JNI bindings' scaffolding (`[android] bindings = "jni"`) is written against; the app
+# crate compiles that scaffolding and reaches this through `ferrotwin::__private::jni_runtime`. The
+# same UniFFI release as `uniffi`.
+uniffi-bindgen-kotlin-jni-runtime = "=0.33.0"
+
+# How the ferrotwin CLI builds this crate's native side into an app: the runtime every screen and
+# capability uses (android/, ios/).
+[package.metadata.ferrotwin]
+name = "ferrotwin"
+android-namespace = "dev.ferrotwin.runtime"
+android-compose = true
+android-install = "dev.ferrotwin.runtime.TwinRuntime.install"
+# TwinResult: activity results capabilities ask for outside composition.
+# TwinLifecycle: the activity's lifecycle in composition.
+android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "androidx.lifecycle:lifecycle-runtime-compose:2.9.4"]

@@ -1,4 +1,4 @@
-# Web view: `twinui-web`
+# Web view: `ferrotwin-web`
 
 **Size:** S for part 1 (the in-app browser), M for part 2 (an embedded web view, after G4).
 **Depends on:** part 2 needs G4 (views a capability ships). The JS bridge needs nothing more: it
@@ -15,7 +15,7 @@ Two different things that both get called "a web view":
 2. **Web content inside a screen** (a rich article, a third-party widget, an existing web feature
    the app hosts), optionally talking to the app's Rust through a small, origin-checked bridge.
 
-Sign-in is neither: it goes through `twinui-auth`'s auth browser, never a web view (sign-in.md).
+Sign-in is neither: it goes through `ferrotwin-auth`'s auth browser, never a web view (sign-in.md).
 
 ## Part 1: the in-app browser
 
@@ -38,7 +38,7 @@ pub enum WebClosed { Closed, HandedOff }
   with the theme's `primary` as the toolbar colour where it's set. With no browser that supports
   Custom Tabs, `ACTION_VIEW` (the browser itself). → `HandedOff`. `<queries>` for
   `android.support.customtabs.action.CustomTabsService`.
-- twinui-links' `open` hands a URL to the browser app; `browse` keeps the user in the app. Both
+- ferrotwin-links' `open` hands a URL to the browser app; `browse` keeps the user in the app. Both
   stay: the reference page says which to use when.
 
 ## Part 2: an embedded web view
@@ -66,7 +66,7 @@ pub struct WebSettings {
     pub javascript: bool,
     /// Origins ("https://example.com") whose pages may use the bridge. Empty: no bridge.
     pub bridge_origins: Vec<String>,
-    /// Hosts the view may navigate to; a link elsewhere goes to twinui-links' open (the browser).
+    /// Hosts the view may navigate to; a link elsewhere goes to ferrotwin-links' open (the browser).
     /// Empty: the first page's host only.
     pub allowed_hosts: Vec<String>,
 }
@@ -111,8 +111,8 @@ pub trait WebPlatform: Send + Sync {
 // From the views: web_event(web, event), web_browsed(id, …).
 ```
 
-In the page, the bridge is `window.twinui.postMessage(string)` and
-`window.twinui.onmessage = (string) => …`, the same on both platforms. The adapters inject that
+In the page, the bridge is `window.ferrotwin.postMessage(string)` and
+`window.ferrotwin.onmessage = (string) => …`, the same on both platforms. The adapters inject that
 shim.
 
 ### Platform implementations
@@ -122,9 +122,9 @@ shim.
 - `settings.javaScriptEnabled`; `allowFileAccess = false`, `allowContentAccess = false`; mixed
   content never (`MIXED_CONTENT_NEVER_ALLOW`); Safe Browsing on (the default).
 - `WebViewClient.shouldOverrideUrlLoading` applies `allowed_hosts` and hands others to
-  twinui-links. `onPageStarted`, `onPageFinished`, and `onReceivedError` for main-frame errors,
+  ferrotwin-links. `onPageStarted`, `onPageFinished`, and `onReceivedError` for main-frame errors,
   become events.
-- The bridge: **`WebViewCompat.addWebMessageListener(webView, "twinuiBridge", allowedOriginRules,
+- The bridge: **`WebViewCompat.addWebMessageListener(webView, "ferrotwinBridge", allowedOriginRules,
   listener)`** (androidx.webkit), which only pages from the listed origins can see, and which says
   which origin and frame sent each message. **Not `addJavascriptInterface`**, which exposes an
   object to every frame and origin. Messages to the page go back through the listener's
@@ -137,14 +137,14 @@ shim.
   `release(web)`; add it to the API if the wrapper approach holds).
 
 **iOS: `WKWebView`** in a `UIViewRepresentable` (`TwinWebView`). SwiftUI's own `WebView` is iOS 26
-only, and twinui targets 17.
+only, and ferrotwin targets 17.
 - `WKWebViewConfiguration` with `defaultWebpagePreferences.allowsContentJavaScript`.
 - `WKNavigationDelegate.decidePolicyFor` applies `allowed_hosts`; `didStartProvisionalNavigation`,
   `didFinish` and `didFail…` become events.
-- The bridge: `userContentController.add(handler, contentWorld: .page, name: "twinuiBridge")`, with
+- The bridge: `userContentController.add(handler, contentWorld: .page, name: "ferrotwinBridge")`, with
   a `WKUserScript` for the shim. Every message is checked in the handler:
   `message.frameInfo.isMainFrame` and `message.frameInfo.securityOrigin` against `bridge_origins`.
-  Messages to the page go through `evaluateJavaScript(_:in:in:)` calling `window.twinui.onmessage`
+  Messages to the page go through `evaluateJavaScript(_:in:in:)` calling `window.ferrotwin.onmessage`
   with a JSON-encoded string, never by splicing text into script.
 - ATS applies: https only, unless the app's Info.plist says otherwise (it doesn't).
 
@@ -171,7 +171,7 @@ only, and twinui targets 17.
 - The bridge's API is the same in the page on both platforms (the injected shim).
 - Android's WebView updates with Chrome; iOS's is the OS's WebKit. Web features differ, which is
   the page author's concern. The reference page links each engine's notes.
-- Part 1: iOS reports closing, Android doesn't (`HandedOff`, as twinui-links' `TextResult`).
+- Part 1: iOS reports closing, Android doesn't (`HandedOff`, as ferrotwin-links' `TextResult`).
 
 ## Test plan
 

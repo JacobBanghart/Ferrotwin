@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use gallery::{GalleryModel, GalleryObserver};
-use twinui::i18n::{Catalog, install, set_language};
+use ferrotwin::i18n::{Catalog, install, set_language};
 
 #[derive(Default)]
 struct Told(Mutex<Vec<String>>);

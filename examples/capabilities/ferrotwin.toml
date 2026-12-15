@@ -1,0 +1,30 @@
+# The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics and ferrotwin-posthog,
+# one button each, and what each answered. flows/ drives the real adapters on a phone.
+
+[app]
+id = "dev.ferrotwin.capabilities"
+name = "ferrotwin Capabilities"
+version = "0.1.0"
+build = 1
+root = "Capabilities"
+# Run at launch, before any screen: analytics set up without a key, so it stays off.
+start = "start"
+# Portrait only, on both platforms.
+orientation = "portrait"
+
+[ios]
+# What App Store Connect asks at every upload otherwise.
+info = { ITSAppUsesNonExemptEncryption = false }
+
+[ios.privacy]
+# The Rust standard library's Instant::now reads the time since boot: measuring time in the app.
+api = { NSPrivacyAccessedAPICategorySystemBootTime = ["35F9.1"] }
+
+[photos]
+# iOS shows these when it asks for the camera and the library.
+camera-reason = "The camera takes the photo you picked this example to show."
+library-reason = "Your photo library is where you pick the photo this example shows."
+
+[contacts]
+# iOS shows this when it asks to read the address book (ferrotwin_contacts::find).
+contacts-reason = "This example looks people up by name in your contacts when you ask it to."

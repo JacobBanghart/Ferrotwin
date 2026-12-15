@@ -11,5 +11,5 @@ name = "gallery"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-twinui = { workspace = true, features = ["canvas"] }
+ferrotwin = { workspace = true, features = ["canvas"] }
 uniffi.workspace = true

@@ -1,5 +1,5 @@
-//! The screen-driver example: twinui-accessibility, twinui-assistant and
-//! twinui-notification-listener against another app (VMA's Fixture Chat), each test started by a
+//! The screen-driver example: ferrotwin-accessibility, ferrotwin-assistant and
+//! ferrotwin-notification-listener against another app (VMA's Fixture Chat), each test started by a
 //! link so adb can drive it with the chat app in front:
 //!
 //! - `driver://a11y?delay=3000&text=test:+hi` waits (time to bring the chat to front), reads the
@@ -12,14 +12,14 @@
 //!   `driver://open?delay=…` opens its chat through the content intent, from the background.
 //! - `driver://active` lists the notifications showing.
 //!
-//! Each step is a line on the screen and in logcat (`driver: …` under the tag "twinui").
+//! Each step is a line on the screen and in logcat (`driver: …` under the tag "ferrotwin").
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use twinui_accessibility::{A11yAction, A11yError, A11yNode, A11yTree};
-use twinui_assistant::{AssistantEvent, AssistantSource};
-use twinui_notification_listener::{ListenerEvent, ListenerNotification};
+use ferrotwin_accessibility::{A11yAction, A11yError, A11yNode, A11yTree};
+use ferrotwin_assistant::{AssistantEvent, AssistantSource};
+use ferrotwin_notification_listener::{ListenerEvent, ListenerNotification};
 
 uniffi::setup_scaffolding!();
 
@@ -34,25 +34,25 @@ static SEEN: Mutex<Vec<ListenerNotification>> = Mutex::new(Vec::new());
 pub fn report(line: impl Into<String>) {
     let line = line.into();
     log::info!("driver: {line}");
-    twinui::task::on_main(move || DriverModel::shared().update(|d| d.log.push(line)));
+    ferrotwin::task::on_main(move || DriverModel::shared().update(|d| d.log.push(line)));
 }
 
 #[uniffi::export]
 pub fn start() {
-    twinui::platform::on_link(|url| link(url));
-    twinui_accessibility::on_connected(|up| report(format!("a11y connected={up}")));
-    twinui_accessibility::on_button(|| {
+    ferrotwin::platform::on_link(|url| link(url));
+    ferrotwin_accessibility::on_connected(|up| report(format!("a11y connected={up}")));
+    ferrotwin_accessibility::on_button(|| {
         report("a11y button pressed");
-        report(format!("fallback shown={}", twinui_assistant::show_fallback()));
+        report(format!("fallback shown={}", ferrotwin_assistant::show_fallback()));
         // The fallback card comes down by itself after a moment, from Rust.
         std::thread::spawn(|| {
             std::thread::sleep(Duration::from_secs(3));
-            twinui_assistant::set_status("Done");
+            ferrotwin_assistant::set_status("Done");
             std::thread::sleep(Duration::from_secs(1));
-            twinui_assistant::hide();
+            ferrotwin_assistant::hide();
         });
     });
-    twinui_assistant::on_event(|event| {
+    ferrotwin_assistant::on_event(|event| {
         report(format!("assistant {event:?}"));
         if let AssistantEvent::Shown { source: AssistantSource::Session } = event {
             if let Some(text) = ARMED.lock().unwrap().take() {
@@ -60,17 +60,17 @@ pub fn start() {
                     // Let the card's window settle, so the read sees the chat under it.
                     std::thread::sleep(Duration::from_millis(600));
                     let result = send_on_screen(&text);
-                    twinui_assistant::set_status(&format!("Sent: {}", result.is_ok()));
+                    ferrotwin_assistant::set_status(&format!("Sent: {}", result.is_ok()));
                     report(format!("under the card: {result:?}"));
                     // Then take the card down from Rust.
                     std::thread::sleep(Duration::from_millis(1500));
-                    twinui_assistant::hide();
+                    ferrotwin_assistant::hide();
                 });
             }
         }
     });
-    twinui_notification_listener::set_packages(vec![CHAT.into()]);
-    twinui_notification_listener::on_event(|event| listened(event));
+    ferrotwin_notification_listener::set_packages(vec![CHAT.into()]);
+    ferrotwin_notification_listener::on_event(|event| listened(event));
 }
 
 fn listened(event: ListenerEvent) {
@@ -138,7 +138,7 @@ fn link(url: &str) {
     let Some((test, params)) = parse(url) else { return report(format!("not a test: {url}")) };
     let get = |k: &str| params.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
     let delay = Duration::from_millis(get("delay").and_then(|d| d.parse().ok()).unwrap_or(0));
-    let text = get("text").unwrap_or_else(|| "test: hello from twinui".into());
+    let text = get("text").unwrap_or_else(|| "test: hello from ferrotwin".into());
     report(format!("link {test} {params:?}"));
     std::thread::spawn(move || {
         std::thread::sleep(delay);
@@ -149,31 +149,31 @@ fn link(url: &str) {
                 report(format!("send: {sent:?}"));
                 report(format!("scroll: {:?}", scroll()));
             }
-            "dump" => match twinui_accessibility::top_tree() {
+            "dump" => match ferrotwin_accessibility::top_tree() {
                 Ok(tree) => dump(&tree),
                 Err(e) => report(format!("dump: {e:?}")),
             },
             "screenshot" => report(screenshot()),
-            "back" => report(format!("back: {}", twinui_accessibility::global_action(twinui_accessibility::A11yGlobalAction::Back))),
-            "state" => report(format!("state: {:?} enabled={}", twinui_accessibility::device_state(), twinui_accessibility::enabled())),
+            "back" => report(format!("back: {}", ferrotwin_accessibility::global_action(ferrotwin_accessibility::A11yGlobalAction::Back))),
+            "state" => report(format!("state: {:?} enabled={}", ferrotwin_accessibility::device_state(), ferrotwin_accessibility::enabled())),
             "arm" => {
                 *ARMED.lock().unwrap() = Some(text);
                 report("armed: the next session sends");
             }
-            "session" => report(format!("session: {}", twinui_assistant::show_session())),
-            "fallback" => report(format!("fallback: {}", twinui_assistant::show_fallback())),
-            "hide" => twinui_assistant::hide(),
-            "assistant" => report(format!("assistant: is={} showing={:?}", twinui_assistant::is_assistant(), twinui_assistant::showing())),
-            "active" => match twinui_notification_listener::active() {
+            "session" => report(format!("session: {}", ferrotwin_assistant::show_session())),
+            "fallback" => report(format!("fallback: {}", ferrotwin_assistant::show_fallback())),
+            "hide" => ferrotwin_assistant::hide(),
+            "assistant" => report(format!("assistant: is={} showing={:?}", ferrotwin_assistant::is_assistant(), ferrotwin_assistant::showing())),
+            "active" => match ferrotwin_notification_listener::active() {
                 Ok(all) => report(format!("active: {:?}", all.iter().map(|n| (&n.key, n.conversation())).collect::<Vec<_>>())),
                 Err(e) => report(format!("active: {e:?}")),
             },
             "reply" => match newest() {
-                Some(n) => report(format!("reply to {:?}: {:?}", n.conversation(), twinui_notification_listener::reply(&n.key, &text))),
+                Some(n) => report(format!("reply to {:?}: {:?}", n.conversation(), ferrotwin_notification_listener::reply(&n.key, &text))),
                 None => report("reply: no notification"),
             },
             "open" => match newest().or_else(|| last_seen()) {
-                Some(n) => report(format!("open {:?}: {:?}", n.conversation(), twinui_notification_listener::open(&n.key))),
+                Some(n) => report(format!("open {:?}: {:?}", n.conversation(), ferrotwin_notification_listener::open(&n.key))),
                 None => report("open: no notification"),
             },
             other => report(format!("unknown test {other}")),
@@ -184,15 +184,15 @@ fn link(url: &str) {
 /// A screenshot of the top app window that isn't the driver's own (the readable one, or the
 /// error that says why not), saved to the app's files as screenshot.jpg.
 fn screenshot() -> String {
-    use twinui_accessibility::{A11yImageFormat, SCREENSHOT_INTERVAL, screenshot, top_app_window};
-    let windows = twinui_accessibility::windows();
+    use ferrotwin_accessibility::{A11yImageFormat, SCREENSHOT_INTERVAL, screenshot, top_app_window};
+    let windows = ferrotwin_accessibility::windows();
     let Some(window) = top_app_window(&windows, true) else { return "screenshot: no app window".into() };
     let package = window.package_name.clone().unwrap_or_default();
     let started = std::time::Instant::now();
     match screenshot(window.id, 1600, A11yImageFormat::Jpeg { quality: 85 }, Duration::from_secs(5)) {
         Ok(shot) => {
             let took = started.elapsed();
-            let path = twinui::platform::data_dir().join("screenshot.jpg");
+            let path = ferrotwin::platform::data_dir().join("screenshot.jpg");
             let saved = std::fs::write(&path, &shot.bytes).is_ok();
             // A second one straight away: the interval is waited out, not refused.
             let again = std::time::Instant::now();
@@ -225,7 +225,7 @@ fn last_seen() -> Option<ListenerNotification> {
 }
 
 fn windows() -> String {
-    twinui_accessibility::windows()
+    ferrotwin_accessibility::windows()
         .iter()
         .map(|w| format!("{}:{:?}:{}{}{}", w.id, w.kind, w.package_name.as_deref().unwrap_or("?"), if w.own { ":own" } else { "" }, if w.readable { ":readable" } else { "" }))
         .collect::<Vec<_>>()
@@ -289,28 +289,28 @@ fn poll<T>(within: Duration, mut check: impl FnMut() -> Option<T>) -> Option<T> 
 /// message to show in the list.
 pub fn send_on_screen(text: &str) -> Result<String, String> {
     let e = |e: A11yError| e.to_string();
-    let tree = twinui_accessibility::top_tree().map_err(e)?;
+    let tree = ferrotwin_accessibility::top_tree().map_err(e)?;
     dump(&tree);
     if tree.package_name != CHAT {
         return Err(format!("{} is on top, not Fixture Chat", tree.package_name));
     }
     let input = message_box(&tree).ok_or("no message box")?.clone();
     report(format!("message box: node {} visible={} shown={} hint={:?}", input.index, input.visible, input.shown, input.hint));
-    let before = twinui_accessibility::change_count();
-    twinui_accessibility::perform(tree.id, input.index, A11yAction::SetText { text: text.into() }).map_err(e)?;
+    let before = ferrotwin_accessibility::change_count();
+    ferrotwin_accessibility::perform(tree.id, input.index, A11yAction::SetText { text: text.into() }).map_err(e)?;
     let typed = poll(Duration::from_millis(1500), || {
-        twinui_accessibility::refresh(&tree, input.index).ok().filter(|n| n.text.as_deref() == Some(text))
+        ferrotwin_accessibility::refresh(&tree, input.index).ok().filter(|n| n.text.as_deref() == Some(text))
     });
     if typed.is_none() {
         return Err("the text didn't take".into());
     }
-    report(format!("typed; changes {before} -> {}", twinui_accessibility::change_count()));
-    let tree = twinui_accessibility::top_tree().map_err(e)?;
+    report(format!("typed; changes {before} -> {}", ferrotwin_accessibility::change_count()));
+    let tree = ferrotwin_accessibility::top_tree().map_err(e)?;
     let send = send_button(&tree).ok_or("no Send button")?.clone();
     report(format!("send button: node {} desc={:?} visible={} shown={}", send.index, send.description, send.visible, send.shown));
-    twinui_accessibility::perform(tree.id, send.index, A11yAction::Click).map_err(e)?;
+    ferrotwin_accessibility::perform(tree.id, send.index, A11yAction::Click).map_err(e)?;
     let shown = poll(Duration::from_secs(3), || {
-        let now = twinui_accessibility::top_tree().ok()?;
+        let now = ferrotwin_accessibility::top_tree().ok()?;
         let emptied = message_box(&now).is_some_and(|b| b.text.is_none() || b.showing_hint || b.text.as_deref() == Some(""));
         let listed = now.nodes.iter().filter(|n| !n.editable).any(|n| n.text.as_deref() == Some(text));
         (emptied && listed).then_some(())
@@ -324,23 +324,23 @@ pub fn send_on_screen(text: &str) -> Result<String, String> {
 /// Scrolls the chat's list toward older messages with a drag and a hold, then back with the
 /// node's own action; each must change what Android reports.
 pub fn scroll() -> Result<String, String> {
-    let tree = twinui_accessibility::top_tree().map_err(|e| e.to_string())?;
+    let tree = ferrotwin_accessibility::top_tree().map_err(|e| e.to_string())?;
     let list = tree.largest_scrollable().ok_or("nothing scrollable")?.clone();
     let first = |t: &A11yTree| t.subtree(list.index).iter().find_map(|n| n.text.clone());
     let top_before = first(&tree);
-    let before = twinui_accessibility::change_count();
-    twinui_accessibility::gesture_wait(twinui_accessibility::scroll_drag(list.bounds, true), Duration::from_secs(3)).map_err(|e| e.to_string())?;
-    let moved = poll(Duration::from_secs(2), || (twinui_accessibility::change_count() > before).then_some(()));
+    let before = ferrotwin_accessibility::change_count();
+    ferrotwin_accessibility::gesture_wait(ferrotwin_accessibility::scroll_drag(list.bounds, true), Duration::from_secs(3)).map_err(|e| e.to_string())?;
+    let moved = poll(Duration::from_secs(2), || (ferrotwin_accessibility::change_count() > before).then_some(()));
     std::thread::sleep(Duration::from_millis(300));
-    let after = twinui_accessibility::top_tree().map_err(|e| e.to_string())?;
+    let after = ferrotwin_accessibility::top_tree().map_err(|e| e.to_string())?;
     let top_after = after.largest_scrollable().map(|l| l.index).and_then(|i| after.subtree(i).iter().find_map(|n| n.text.clone()));
     report(format!("drag: events={} first row {top_before:?} -> {top_after:?}", moved.is_some()));
     let list_now = after.largest_scrollable().ok_or("nothing scrollable after the drag")?.clone();
-    let action = twinui_accessibility::perform(after.id, list_now.index, A11yAction::ScrollForward);
+    let action = ferrotwin_accessibility::perform(after.id, list_now.index, A11yAction::ScrollForward);
     Ok(format!("drag moved={}, scroll forward action={action:?}", top_before != top_after))
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// What each test did, a line each.
     pub struct Driver {
         log: Vec<String>,
@@ -352,15 +352,15 @@ twinui::screen! {
         }
 
         fn open_accessibility(&mut self) {
-            twinui_accessibility::open_settings();
+            ferrotwin_accessibility::open_settings();
         }
 
         fn open_listener(&mut self) {
-            twinui_notification_listener::open_settings();
+            ferrotwin_notification_listener::open_settings();
         }
 
         fn open_assistant(&mut self) {
-            twinui_assistant::open_settings();
+            ferrotwin_assistant::open_settings();
         }
     }
 

@@ -1,0 +1,12 @@
+[package]
+name = "ferrotwin-macros"
+description = "The screen! proc macro"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+ferrotwin-dsl.workspace = true

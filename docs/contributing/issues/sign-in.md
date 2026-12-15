@@ -1,4 +1,4 @@
-# Capability: sign-in with OIDC, Google and Apple (twinui-auth)
+# Capability: sign-in with OIDC, Google and Apple (ferrotwin-auth)
 
 **Labels:** `capability`, `size: L`, `needs decision`  
 **Size:** L (OIDC core M, Google M, Apple S)  
@@ -12,7 +12,7 @@ The spec has the proposed Rust API, the platform APIs, permissions and store rev
 
 ## Blocked by
 
-Sign in with Apple needs G2 ([g2-entitlement-values.md](g2-entitlement-values.md)). twinui-http (there) makes the token requests. Secure storage ([secure-storage.md](secure-storage.md)) is recommended alongside, to keep the refresh token.
+Sign in with Apple needs G2 ([g2-entitlement-values.md](g2-entitlement-values.md)). ferrotwin-http (there) makes the token requests. Secure storage ([secure-storage.md](secure-storage.md)) is recommended alongside, to keep the refresh token.
 
 ## Before starting
 
@@ -38,4 +38,4 @@ From the spec:
 
 And:
 
-- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/twinui-<name>.md`, the README, how-it-works.md and using-twinui.md tables, and a CHANGELOG entry.
+- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/ferrotwin-<name>.md`, the README, how-it-works.md and using-ferrotwin.md tables, and a CHANGELOG entry.

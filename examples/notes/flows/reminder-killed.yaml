@@ -2,7 +2,7 @@
 # post, kill the process as the system would (killApp: `am kill`, which keeps the notification;
 # a force-stop would remove it), then tap it in the shade. The tap arrives before any screen, and
 # the start function's on_opened handler puts it on the status line.
-appId: dev.twinui.notes
+appId: dev.ferrotwin.notes
 ---
 - launchApp:
     clearState: true

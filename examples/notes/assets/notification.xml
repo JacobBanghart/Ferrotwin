@@ -1,4 +1,4 @@
-<!-- The status bar's icon for Notes' alerts (twinui.toml [notifications] small-icon): a page with
+<!-- The status bar's icon for Notes' alerts (ferrotwin.toml [notifications] small-icon): a page with
      a folded corner. Android draws only its alpha, in the system's color. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

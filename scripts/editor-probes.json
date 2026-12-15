@@ -14,7 +14,7 @@
   {"name": "a row's record field", "needle": "Text(tile.title, fill: true)", "word": "title",
    "hover": "title: String", "definition": {"line": "pub title: String"}},
   {"name": "an element", "needle": "Row(gap: sm, justify: start, id: \"gallery-row\"", "word": "Row",
-   "hover": "twinui::view", "definition": {"file": "crates/twinui/src/view.rs", "line": "pub struct Row"}},
+   "hover": "ferrotwin::view", "definition": {"file": "crates/ferrotwin/src/view.rs", "line": "pub struct Row"}},
   {"name": "an attribute", "needle": "Row(gap: sm, justify: start, id: \"gallery-row\"", "word": "justify",
    "hover": "Along the row"},
   {"name": "a theme token", "needle": "Row(gap: sm, justify: start, id: \"gallery-row\"", "word": "sm", "offset": 0,

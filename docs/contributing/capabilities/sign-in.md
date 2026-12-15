@@ -1,7 +1,7 @@
-# Sign-in: `twinui-auth`
+# Sign-in: `ferrotwin-auth`
 
 **Size:** L, in three parts: OIDC/OAuth core (M), Google (M), Sign in with Apple (S after G2).
-**Depends on:** twinui-http (the token requests), G2 (Apple's entitlement), G1 (only if the iOS
+**Depends on:** ferrotwin-http (the token requests), G2 (Apple's entitlement), G1 (only if the iOS
 GoogleSignIn SDK is chosen; this spec avoids it). **Recommended with:** secure storage, to keep the
 refresh token. **Testing on iOS devices:** a build signed through `[ios]` with the Sign in with Apple
 capability.
@@ -25,7 +25,7 @@ Only the parts that must be native are in the adapters:
 Everything else is Rust: PKCE, `state`, building the URL, checking the redirect, the token request
 and refresh, parsing. That runs in host tests with a fake browser and a fake HTTP platform. It's
 the reason this spec doesn't use AppAuth: AppAuth-Android's last release is old (check; it was
-0.11.1 in 2022), and what it does beyond the browser is about a hundred lines of Rust that twinui
+0.11.1 in 2022), and what it does beyond the browser is about a hundred lines of Rust that ferrotwin
 can test.
 
 ## Proposed Rust API
@@ -111,12 +111,12 @@ pub enum AuthError {
     StateMismatch,
     /// The server said no: an OAuth error response (`error`, `error_description`).
     Provider { error: String, description: Option<String> },
-    /// The token request didn't get a response (twinui_http::HttpError's text).
+    /// The token request didn't get a response (ferrotwin_http::HttpError's text).
     Network { message: String },
     Failed { message: String },
 }
 
-/// Fetches `<issuer>/.well-known/openid-configuration` (twinui-http) for the two endpoints.
+/// Fetches `<issuer>/.well-known/openid-configuration` (ferrotwin-http) for the two endpoints.
 pub fn discover(issuer: &str, client_id: &str, redirect_uri: &str, scopes: &[&str],
                 answer: impl FnOnce(Result<OidcProvider, AuthError>) + Send + 'static);
 /// Authorization code with PKCE (S256) in the system's auth browser, then the token request.
@@ -148,7 +148,7 @@ pub trait AuthPlatform: Send + Sync {
 // auth_google_finished(id, …), auth_apple_state(id, …), auth_apple_revoked().
 ```
 
-Tokens are the app's to keep: the reference page shows `twinui_secure::set_string("refresh_token",
+Tokens are the app's to keep: the reference page shows `ferrotwin_secure::set_string("refresh_token",
 …, SecureAccess::AfterFirstUnlock)`. The crate keeps nothing between launches.
 
 ## Platform implementations
@@ -158,7 +158,7 @@ Tokens are the app's to keep: the reference page shows `twinui_secure::set_strin
   `presentationContextProvider` returning the key window and `prefersEphemeralWebBrowserSession`.
   `ASWebAuthenticationSessionError.canceledLogin` → `Cancelled`. The session catches the
   redirect itself, so the scheme needs no `CFBundleURLTypes` entry (and stays clear of
-  twinui.toml's `links`, which go to `twinui::platform::on_link`). (iOS 17.4 adds a
+  ferrotwin.toml's `links`, which go to `ferrotwin::platform::on_link`). (iOS 17.4 adds a
   `Callback`-based initializer that also takes https callbacks. It's for the https later.)
 - Android: **Auth Tab** (androidx.browser's `AuthTabIntent`, 1.9.0+, on browsers that support it,
   Chrome 137+ at the time of writing; check), launched through a `TwinResult` with its activity
@@ -166,7 +166,7 @@ Tokens are the app's to keep: the reference page shows `twinui_secure::set_strin
   `CustomTabsClient.isAuthTabSupported(context, browserPackage)` decides. **Fallback**: a Custom
   Tab (`CustomTabsIntent`), with a redirect activity in this crate whose intent-filter takes only
   the redirect scheme. It has to be exported, since the browser starts it, which is why `state`
-  is checked. Its scheme is a manifest placeholder from twinui.toml
+  is checked. Its scheme is a manifest placeholder from ferrotwin.toml
   `[auth] redirect-scheme`. The activity hands the URL to the adapter and finishes. "Cancelled" is
   the app's activity resuming with no redirect, as AppAuth's management activity decides it.
 - Android `<queries>` for `android.support.customtabs.action.CustomTabsService`, so the adapter can
@@ -209,9 +209,9 @@ Tokens are the app's to keep: the reference page shows `twinui_secure::set_strin
 ## Permissions, manifest, entitlements, store review
 
 - Android: `INTERNET` (the runtime's app has it; declare it anyway), `<queries>` (above), the
-  fallback redirect activity, placeholder `twinuiAuthScheme` from `[auth] redirect-scheme`.
+  fallback redirect activity, placeholder `ferrotwinAuthScheme` from `[auth] redirect-scheme`.
 - iOS: G2's `com.apple.developer.applesignin`, only when Apple is used. That means the entitlement
-  is per app, not per capability, which G2's design must allow (a twinui.toml switch, `[auth]
+  is per app, not per capability, which G2's design must allow (a ferrotwin.toml switch, `[auth]
   apple = true`).
 - **App Store 4.8 (Login Services):** an app that offers a third-party login for its primary
   account must also offer Sign in with Apple or an equivalent privacy-focused option. Check the
@@ -225,7 +225,7 @@ Tokens are the app's to keep: the reference page shows `twinui_secure::set_strin
 
 - `browse`, `apple`, `google` post to the main thread and return. Their answers come back on
   whatever thread, and Rust moves them through `on_main` after its own work. Token requests go
-  through twinui-http, which answers on a background thread; Rust then hops to the UI thread
+  through ferrotwin-http, which answers on a background thread; Rust then hops to the UI thread
   for the app's closure.
 - One sign-in at a time (`Busy`). PKCE's verifier and the `state` live in Rust memory for that
   one flow.
@@ -259,7 +259,7 @@ Tokens are the app's to keep: the reference page shows `twinui_secure::set_strin
 - **Without accounts**: an OIDC test server the emulator reaches over https. One choice is a public
   demo IdP with a public PKCE client (Duende's demo server has one; check that it accepts a
   custom-scheme redirect). The other is Keycloak in a container on a dev machine behind https:
-  twinui's network rules refuse cleartext (N5), so plain http won't do. The flow signs in through
+  ferrotwin's network rules refuse cleartext (N5), so plain http won't do. The flow signs in through
   the web form (Maestro can type into Chrome's and Safari's pages through accessibility), asserts
   the status, then Refresh.
 - **Needs accounts** (manual, documented in the reference page): Google (a Cloud project, OAuth

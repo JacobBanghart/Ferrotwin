@@ -8,7 +8,7 @@ uniffi::setup_scaffolding!();
 pub mod bench;
 pub mod ffi;
 
-twinui::screen! {
+ferrotwin::screen! {
     /// A feed of rows, and a few buttons that change it.
     pub struct BigList {
         rows: Vec<Row>,
@@ -93,7 +93,7 @@ twinui::screen! {
 
         /// Times the Rust side alone (no observers) on a background thread; see the log.
         fn bench(&mut self) {
-            self.status = "Benchmark running; see logcat (twinui-bench)".into();
+            self.status = "Benchmark running; see logcat (ferrotwin-bench)".into();
             std::thread::spawn(|| {
                 let report = bench::suite();
                 BigListModel::shared().update(|s| s.status = report);

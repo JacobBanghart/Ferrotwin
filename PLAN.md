@@ -1,16 +1,16 @@
-# twinui plan
+# ferrotwin plan
 
-twinui's roadmap and its history: closing the gaps in README.md's Status. Work top to bottom;
+ferrotwin's roadmap and its history: closing the gaps in README.md's Status. Work top to bottom;
 tick an item only when its "done when" holds and is committed.
 
 The production app ported in items 10–21 moved to its own repository on 2026-11-07: those items
-are history, summarised here for what twinui gained.
+are history, summarised here for what ferrotwin gained.
 
 ## How an item gets done
 
 - One item at a time: build, test (`cargo test --workspace`), verify on an emulator or simulator
   where the item says so, update README.md's Status, tick the item here, and commit.
-- Goldens change only when the change is intended: `TWINUI_BLESS=1`, and say why in the commit.
+- Goldens change only when the change is intended: `FERROTWIN_BLESS=1`, and say why in the commit.
 - A real product decision (one with several reasonable answers that changes the app author's
   experience) goes under "Questions for the owner" below, not into code. Then move on to the
   next item.
@@ -19,10 +19,10 @@ are history, summarised here for what twinui gained.
 ## Items
 
 - [ ] **0. iOS builds and runs** (needs a Mac).
-  `twinui build ios` on a Mac builds Notes for the simulator, and the app runs: screen,
-  canvas, VoiceOver labels, reminder, links. Add `twinui run ios` (simctl boot, install,
+  `ferrotwin build ios` on a Mac builds Notes for the simulator, and the app runs: screen,
+  canvas, VoiceOver labels, reminder, links. Add `ferrotwin run ios` (simctl boot, install,
   launch). Fix what the first compile finds in the generated Swift and the adapters.
-  *Done when* Notes runs in the iOS simulator through `twinui run ios`, with a screenshot.
+  *Done when* Notes runs in the iOS simulator through `ferrotwin run ios`, with a screenshot.
 
 - [x] **1. Scrolling: Scroll container, and List headers.**
   `Scroll { … }` (ScrollView / Column.verticalScroll) for screens without a list. For screens
@@ -76,7 +76,7 @@ are history, summarised here for what twinui gained.
 
 - [x] **5. More types.**
   `Option<String>` (Text shows nothing for None), numbers shown in Text (`i32`, `f64`, via
-  `format`), and records: `#[twinui::record]` structs as List items (`Vec<Item>`, with
+  `format`), and records: `#[ferrotwin::record]` structs as List items (`Vec<Item>`, with
   `item.field` in rows), exported as UniFFI records.
   *Done when* Notes keeps each note as a record (text and created time) with the time shown in
   each row; goldens and error tests cover it.
@@ -89,13 +89,13 @@ are history, summarised here for what twinui gained.
   source, a capability for later.
 
 - [x] **6. Navigation.**
-  Several screens, and a route table in `app!` or twinui.toml. Actions navigate
-  (`twinui::navigate(Route::X)` / `back()`). SwiftUI NavigationStack, Compose NavHost, with the
+  Several screens, and a route table in `app!` or ferrotwin.toml. Actions navigate
+  (`ferrotwin::navigate(Route::X)` / `back()`). SwiftUI NavigationStack, Compose NavHost, with the
   system back gesture and the predictive back. State per screen stays in Rust.
   *Done when* Notes has a note-detail screen opened from a row, back works by gesture and
   button on Android, and the route state survives rotation.
-  Done 2026-10-31: the stack is in Rust (twinui::navigation: push/back/stack, exported to the
-  hosts; twinui now uses UniFFI itself). Every screen is a route named after it
+  Done 2026-10-31: the stack is in Rust (ferrotwin::navigation: push/back/stack, exported to the
+  hosts; ferrotwin now uses UniFFI itself). Every screen is a route named after it
   (`Screen::ROUTE`). Models are process singletons (`Model::shared()`, which the stores use);
   `Model::shared().update(…)` changes another screen's state and panics with a message if
   called from that screen's own action (it would deadlock). `List(on_select: action)` makes
@@ -106,17 +106,17 @@ are history, summarised here for what twinui gained.
   state.
 
 - [x] **7. Release builds, signing, icons.** (Android; iOS archives wait for a Mac, item 0)
-  `twinui build android --release`: R8 with the keep rules JNA and UniFFI need, signing from
-  environment variables named in twinui.toml, an AAB too. An app icon from `assets/icon.png`:
+  `ferrotwin build android --release`: R8 with the keep rules JNA and UniFFI need, signing from
+  environment variables named in ferrotwin.toml, an AAB too. An app icon from `assets/icon.png`:
   Android adaptive icon and iOS AppIcon set. The same for iOS archives, when a Mac is there.
   *Done when* a release APK of Notes installs and runs on the emulator, and its size is
   recorded in README.
   Done 2026-10-31 (Android): `--release` builds an R8-shrunk APK and an AAB; keep rules for JNA,
   uniffi.** and native methods are generated; the release APK runs (add, open, back) with no
-  crash. Signing: TWINUI_KEYSTORE / TWINUI_KEYSTORE_PASSWORD / TWINUI_KEY_ALIAS /
-  TWINUI_KEY_PASSWORD, else the debug key with a warning (fixed names; twinui.toml-named
+  crash. Signing: FERROTWIN_KEYSTORE / FERROTWIN_KEYSTORE_PASSWORD / FERROTWIN_KEY_ALIAS /
+  FERROTWIN_KEY_PASSWORD, else the debug key with a warning (fixed names; ferrotwin.toml-named
   variables weren't needed yet). Icon: assets/icon.png → adaptive icon inset 16.7% on
-  `icon-background` (twinui.toml), and an iOS AppIcon set (not built). Workspace release
+  `icon-background` (ferrotwin.toml), and an iOS AppIcon set (not built). Workspace release
   profile: thin LTO, stripped. Sizes (Notes, with the wgpu canvas): APK 14.2 MB for arm64 +
   x86_64, AAB 8.6 MB; libnotes.so 5.9 MB arm64; classes.dex 2.4 MB.
 
@@ -141,7 +141,7 @@ are history, summarised here for what twinui gained.
   10.7%, three notes 12.3%, landscape 19.4% changed. Expected changes only (icon, button row,
   Latest line, row times, shorter canvas shifting everything below). Landscape confirms item 1:
   before, "Pause orbits" and the buttons weren't on screen at all. The baseline APK is
-  /tmp/twinui-compare/baseline-6725dc9.apk (rebuild from 6725dc9 if gone).
+  /tmp/ferrotwin-compare/baseline-6725dc9.apk (rebuild from 6725dc9 if gone).
 
 - [x] **10. Styling, for a real app's screens.**
   What a production app's Home screen, sketched in the DSL, needed and the DSL lacked: design
@@ -185,9 +185,9 @@ are history, summarised here for what twinui gained.
 
 - [x] **11–15. Generated screens against hand-written ones.**
   Three screens of a production app (Kotlin Multiplatform, with a hand-written Compose UI) as
-  twinui screens, compared with the hand-written app on the same data, in light, dark and large
+  ferrotwin screens, compared with the hand-written app on the same data, in light, dark and large
   text, on a phone, a small phone, a tablet and a foldable. The screens and the reports are in
-  that app's repository now; what twinui gained and learned stays here.
+  that app's repository now; what ferrotwin gained and learned stays here.
   - Generator bugs found and fixed: theme text styles shadowed by built-ins of the same name;
     rigid Cards' contents filling the row; a component parameter sharing a theme token's name
     silently replaced `style: title` (now an error); edge to edge (scroll content runs on under
@@ -207,29 +207,29 @@ are history, summarised here for what twinui gained.
   - Results: within 1.1 dp in light, then within 1.9 dp on every dataset; neither app broke on
     any data. Pixels light 3.2% / dark 2.6% / large text 10.9%: large text differs because the
     hand-written app copies another framework's per-value non-linear line heights, while
-    Compose keeps them proportional (em gives the same as sp). Accepted: twinui keeps Android's
+    Compose keeps them proportional (em gives the same as sp). Accepted: ferrotwin keeps Android's
     48 dp minimum touch target; an emoji's fallback font makes its line taller in Compose
     (~4 dp).
-  - Device sizes: AVDs twinui-small (small_phone, 720×1280, RAM 2 GB), twinui-tablet
-    (pixel_tablet), twinui-fold (pixel_fold, open), all API 36 google_apis, and a Pixel 7;
+  - Device sizes: AVDs ferrotwin-small (small_phone, 720×1280, RAM 2 GB), ferrotwin-tablet
+    (pixel_tablet), ferrotwin-fold (pixel_fold, open), all API 36 google_apis, and a Pixel 7;
     light/dark within ~1–2 dp everywhere (1 dp at 2× density). Tablet and fold need
     GPU=swiftshader_indirect; they still drop out now and then, which ui-diff rides out.
-  - Build size per ABI: twinui's 3-screen example ~2.0 MB (Rust 0.76, JNA 0.18 native + 0.10
+  - Build size per ABI: ferrotwin's 3-screen example ~2.0 MB (Rust 0.76, JNA 0.18 native + 0.10
     dex, bindings 0.09 dex), the hand-written app ~4.8 MB. Sheddable: opt-level "s" + fat LTO
     + 1 codegen unit cuts the Rust library 18% (an app's workspace choice); JNA only with a JNI
     backend for UniFFI.
 
 - [x] **16–21. A production app ported whole.**
   The goal (2026-11-01): port all of a production app (a Rust core under hand-written Kotlin and
-  Swift UIs) to twinui, with the same test IDs, on its core as a path dependency, no Kotlin or
+  Swift UIs) to ferrotwin, with the same test IDs, on its core as a path dependency, no Kotlin or
   Swift in the app crate, and its own Maestro flows run against it unchanged. Done 2026-11-02;
-  the app has been in its own repository since 2026-11-07. What twinui gained, in the order the
+  the app has been in its own repository since 2026-11-07. What ferrotwin gained, in the order the
   port needed it:
-  - Foundation: `twinui::platform` (data_dir, locale, language, dark_mode; set at startup and on
-    configuration changes), shared components in `src/components.rs` (`twinui::components!`),
-    translations in views (`t("ns:key")` through `twinui::i18n::translate`), twinui.toml
+  - Foundation: `ferrotwin::platform` (data_dir, locale, language, dark_mode; set at startup and on
+    configuration changes), shared components in `src/components.rs` (`ferrotwin::components!`),
+    translations in views (`t("ns:key")` through `ferrotwin::i18n::translate`), ferrotwin.toml
     `start` (an app start hook).
-  - First-run steps: first-run routing (`twinui::navigation::reset`), `_` datasets that run only
+  - First-run steps: first-run routing (`ferrotwin::navigation::reset`), `_` datasets that run only
     when DATASETS names them, a TextField drawn the app's way (`style`, `color`,
     `placeholder_color`, `background`, `border`, `radius`, `height`, `padding_x`, `capitalize`),
     TextField `keyboard`, `on_change` (reformat as typed; Compose then keeps its own selection so
@@ -237,16 +237,16 @@ are history, summarised here for what twinui gained.
     Scroll `padding_x`/`padding_y`, Text `italic`, Divider `thickness`; state files can type.
     Bugs found: a field called `name` broke the Kotlin store (fixed with `this.`); state files
     read on fd 3 (adb shell swallowed the rest of the file).
-  - Lists and dialogs: `twinui::dialog`, `for item, index in items`, `Flow`, Stack `fill`, Card
-    `min_width`, twinui-contacts. Gap then: drag to reorder.
+  - Lists and dialogs: `ferrotwin::dialog`, `for item, index in items`, `Flow`, Stack `fill`, Card
+    `min_width`, ferrotwin-contacts. Gap then: drag to reorder.
   - Timers: `view(on_leave:, every_second:, on_back:)`, `Modal(shown:, on_dismiss:)`,
-    `Progress`, `twinui_links::sms_to`, incoming links (`links = [...]`,
-    `twinui::platform::on_link`, used for a debug-only test seam),
-    `twinui::platform::{utc_offset_minutes, debuggable}` (the Rust library is always built
+    `Progress`, `ferrotwin_links::sms_to`, incoming links (`links = [...]`,
+    `ferrotwin::platform::on_link`, used for a debug-only test seam),
+    `ferrotwin::platform::{utc_offset_minutes, debuggable}` (the Rust library is always built
     optimized, so a test seam keys on the app being debuggable), test IDs inside Modal dialogs.
     A notification scheduled from a frozen test clock must fire at real now + (fire_at − the
     frozen now).
-  - The rest: `twinui::clipboard::copy`, more extended icons, twinui-photos and the `Photo`
+  - The rest: `ferrotwin::clipboard::copy`, more extended icons, ferrotwin-photos and the `Photo`
     element, capabilities' Info.plist usage strings (`ios-info`); a scroll at the bottom of the
     screen takes imePadding outside and the navigation bar inside, so a focused field isn't
     left under the keyboard; a screen whose root ends in an `if` with scrolls (or a Modal last)
@@ -256,10 +256,10 @@ are history, summarised here for what twinui gained.
     dependency's cdylib no longer ships (−2.3 MB per ABI).
   - Emulators: TCMALLOC_AGGRESSIVE_DECOMMIT, or host lavapipe rendering reaches 12 GB within
     minutes; a fresh emulator per flow.
-  - Result, measured on a production app port (twinui vs the Kotlin Multiplatform original):
+  - Result, measured on a production app port (ferrotwin vs the Kotlin Multiplatform original):
     its Maestro flows pass unchanged; ui-diff against the original in light, dark and large
     text: 1.3–13.9% pixels in light and dark, up to 25% in large text (line heights grow more
-    with the font scale in twinui). 4,123 lines of Rust against 11,285 of Kotlin and Swift; the
+    with the font scale in ferrotwin). 4,123 lines of Rust against 11,285 of Kotlin and Swift; the
     arm64 download 5.21 MB against 5.48 MB with the same release profile (6.64 MB with the
     workspace's thin LTO). Analytics was a documented gap then.
 

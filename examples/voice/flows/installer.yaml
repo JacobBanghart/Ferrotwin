@@ -1,11 +1,11 @@
-# twinui-installer on the emulator, with dev.twinui.notes built twice (versionCode 1 and 2) and put
+# ferrotwin-installer on the emulator, with dev.ferrotwin.notes built twice (versionCode 1 and 2) and put
 # into the app's files as installee-v1.apk and installee-v2.apk (flows/put). Run with notes not
 # installed and "Install unknown apps" off for this app:
-#   adb uninstall dev.twinui.notes; adb shell appops set dev.twinui.voice REQUEST_INSTALL_PACKAGES default
+#   adb uninstall dev.ferrotwin.notes; adb shell appops set dev.ferrotwin.voice REQUEST_INSTALL_PACKAGES default
 # v1 is a new app: Android asks (the switch the first time, then Install) and the app hears
 # "Waiting for a tap" before "Installed". v2 then installs with no tap: this app is its installer
 # of record (USER_ACTION_NOT_REQUIRED).
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - tapOn:

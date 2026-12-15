@@ -1,6 +1,6 @@
 # Each input sets its field: the Text beside it shows what Rust holds after the platform's own
 # control changed it (a Picker's menu, a segment, a dragged Slider, the date and time dialogs).
-appId: dev.twinui.gallery
+appId: dev.ferrotwin.gallery
 ---
 - launchApp:
     clearState: true
@@ -32,7 +32,7 @@ appId: dev.twinui.gallery
 - assertVisible:
     id: inputs-volume-value
     text: "volume ([6-9]|10)"
-# DatePicker of a twinui::Date: its calendar opens on the bound day; the 15th. (iOS closes its
+# DatePicker of a ferrotwin::Date: its calendar opens on the bound day; the 15th. (iOS closes its
 # popover with a tap outside it, above the screen's content.)
 - scrollUntilVisible:
     element:
@@ -55,7 +55,7 @@ appId: dev.twinui.gallery
 - assertVisible:
     id: inputs-birthday-value
     text: "1990-07-15"
-# DatePicker of a twinui::Time. Android: 9 on the hour dial, 15 on the minutes', OK. iOS: the
+# DatePicker of a ferrotwin::Time. Android: 9 on the hour dial, 15 on the minutes', OK. iOS: the
 # hour wheel turned on from 7 (how far a swipe turns it differs), the minutes left at 30.
 - tapOn:
     id: inputs-alarm

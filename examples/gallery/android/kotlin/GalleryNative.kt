@@ -1,7 +1,7 @@
 // The gallery's own Compose for its `Native(…)` uses in src/lib.rs: one view per kind of argument
 // a Native call can pass (a field, a getter, a bound field, an action, a string, a number; a row's
 // item and indexed action), so building the gallery compiles each kind of call.
-package dev.twinui.gallery
+package dev.ferrotwin.gallery
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch

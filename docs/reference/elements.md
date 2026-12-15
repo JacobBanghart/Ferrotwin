@@ -1,4 +1,4 @@
-<!-- Generated from the checker (crates/twinui-dsl/src/reference.rs); TWINUI_BLESS=1 cargo test -p twinui-dsl --test reference rewrites it. -->
+<!-- Generated from the checker (crates/ferrotwin-dsl/src/reference.rs); FERROTWIN_BLESS=1 cargo test -p ferrotwin-dsl --test reference rewrites it. -->
 
 # The view language
 
@@ -12,7 +12,7 @@ An app's theme.toml, next to its Cargo.toml: `[spacing]` and `[radius]` (lengths
 
 Views name roles, never the palette: a palette name in a view is an error that names the roles of that color. Looks and defaults may name the palette. Text styles scale with the user's text size on both platforms (iOS: Dynamic Type, relative to the UIKit style nearest the size), at most `max_scale` times.
 
-The color roles twinui knows. Its elements read them where the view says nothing, and they become Material's color scheme (so its Button, Switch, fields and dialogs wear them) and iOS's tint:
+The color roles ferrotwin knows. Its elements read them where the view says nothing, and they become Material's color scheme (so its Button, Switch, fields and dialogs wear them) and iOS's tint:
 
 | role | read by | Material |
 |---|---|---|
@@ -54,7 +54,7 @@ An attribute that takes a color, a number or a keyword (`weight:`), and Icon's s
 
 ## Translations
 
-Where an element takes words, `t("ns:key")` shows the message `key` of the catalog's namespace `ns` (twinui.toml `[i18n]`) in the app's language. Arguments fill its `{{placeholders}}`: `t("common:nItems", count: items.len())`, `t("notes:deleteModal.message", title: note.title)`. Each is a field, a getter, `item.field`, a literal, or a Rust expression; `count` picks the plural form and `context` the variant. With arguments it's a method of the state (`t_common_n_items`), like an expression. The compiler checks that the key is in the catalog's source language, that the arguments are its placeholders (less the `defaults`), and that a plural gets `count`. In Rust, `twinui::t!("ns:key", name = value)` is the same, checked the same way.
+Where an element takes words, `t("ns:key")` shows the message `key` of the catalog's namespace `ns` (ferrotwin.toml `[i18n]`) in the app's language. Arguments fill its `{{placeholders}}`: `t("common:nItems", count: items.len())`, `t("notes:deleteModal.message", title: note.title)`. Each is a field, a getter, `item.field`, a literal, or a Rust expression; `count` picks the plural form and `context` the variant. With arguments it's a method of the state (`t_common_n_items`), like an expression. The compiler checks that the key is in the catalog's source language, that the arguments are its placeholders (less the `defaults`), and that a plural gets `count`. In Rust, `ferrotwin::t!("ns:key", name = value)` is the same, checked the same way.
 
 ## `if` and `for`
 
@@ -65,7 +65,7 @@ A Modal in an `if` shows while the `if` is true and its `shown:` is. A Modal can
 
 ## Components
 
-`component Name(param, …) { … }`, between a screen's impl and its view, is a piece of view used as `Name(param: value, …)`: its body with each parameter replaced by the value given. A parameter written `param?` may be left out; the attributes it's given in the body are then left out too. Components every screen in a crate uses go in `twinui::components! { … }` in its `src/components.rs`, which must be a module of the crate (`mod components;` in src/lib.rs).
+`component Name(param, …) { … }`, between a screen's impl and its view, is a piece of view used as `Name(param: value, …)`: its body with each parameter replaced by the value given. A parameter written `param?` may be left out; the attributes it's given in the body are then left out too. Components every screen in a crate uses go in `ferrotwin::components! { … }` in its `src/components.rs`, which must be a module of the crate (`mod components;` in src/lib.rs).
 
 A component takes children where its body says `children`: `component Section(heading) { Card { Text(heading) children } }`, used as `Section(heading: t("settings:account")) { … }`. The children are the screen's: its fields, actions, expressions and the rows around the use. A parameter written alone as an element is a named slot, filled at the use by a block of that name among the children (`Dialog(…) { top { Icon(…) } Button(…) }`); `children?` or `top?` makes a slot optional. Children for a component without a slot, a slot left empty, an unknown slot or one given twice are errors.
 
@@ -111,7 +111,7 @@ Children top to bottom (SwiftUI `VStack`, Compose `Column`).
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -156,7 +156,7 @@ Children side by side, centered vertically (SwiftUI `HStack`, Compose `Row`).
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. With `justify: center` it does unless it says `fill: false`. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -198,7 +198,7 @@ Children layered on each other, each at its natural size (SwiftUI `ZStack`, Comp
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -238,7 +238,7 @@ Children in rows that wrap (chips), each at its natural size.
 | `height` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | A fixed height. |
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -280,7 +280,7 @@ A vertically scrolling column.
 | `height` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | A fixed height. |
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -317,7 +317,7 @@ A vertically scrolling column.
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -389,7 +389,7 @@ First, unnamed: the text.
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. With `align: center` it does unless it says `fill: false`. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -592,13 +592,13 @@ A number dragged along a track (Material's and SwiftUI's Slider), any value betw
 
 ## DatePicker
 
-A day, a time of day, or both, by the bound field's type (SwiftUI's compact DatePicker; on Android a field that opens Material's DatePicker and TimePicker dialogs): `DatePicker("Birthday", bind: birthday)`, `DatePicker("Remind me", bind: remind_at, zone: local)`. A `twinui::Date` and a `twinui::Time` are in no time zone; a moment, an `i64` of ms since the Unix epoch, is shown in `zone:`.
+A day, a time of day, or both, by the bound field's type (SwiftUI's compact DatePicker; on Android a field that opens Material's DatePicker and TimePicker dialogs): `DatePicker("Birthday", bind: birthday)`, `DatePicker("Remind me", bind: remind_at, zone: local)`. A `ferrotwin::Date` and a `ferrotwin::Time` are in no time zone; a moment, an `i64` of ms since the Unix epoch, is shown in `zone:`.
 
 First, unnamed: the title.
 
 | attribute | takes | |
 |---|---|---|
-| `bind` | a twinui::Date, twinui::Time or i64 field | What it shows and sets, which its type says: a day (`twinui::Date`), a time of day (`twinui::Time`), or both, as a moment (`i64`, ms since the Unix epoch, with `zone:`). Required. |
+| `bind` | a ferrotwin::Date, ferrotwin::Time or i64 field | What it shows and sets, which its type says: a day (`ferrotwin::Date`), a time of day (`ferrotwin::Time`), or both, as a moment (`i64`, ms since the Unix epoch, with `zone:`). Required. |
 | `zone` | local \| utc | The time zone a moment is shown and picked in: the phone's (`local`, as it changes) or UTC. Required for an i64, and an error for a Date or a Time, which are in none. |
 | `color` | a color role, or `if … { a } else { b }` | Its accent (Material's `primary`, iOS's tint): the chosen segment, the slider's track, the picker's value. Default the theme's `primary`. |
 | `enabled` | a bool field or method | It can be changed only while true; drawn the platform's disabled way otherwise. |
@@ -636,7 +636,7 @@ First, unnamed: the Vec field.
 | `height` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | A fixed height. |
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -688,7 +688,7 @@ A picture from the crate's assets/ (`asset:`), or from the web (`url:`, with a `
 | attribute | takes | |
 |---|---|---|
 | `asset` | "file.png" in assets/ | The picture, from the crate. It or `url:` is required. |
-| `url` | a String field, method or row's field | The picture, from the web: an `https:` address. Loaded at the size it's shown, kept in memory and on disk, and not loaded again as rows scroll; a row that leaves cancels its load. A host twinui.toml pins (`[[http.pins]]`) is reached only through its pins. Anything but `https:` (an `http:` address, a redirect to one) is a failure. |
+| `url` | a String field, method or row's field | The picture, from the web: an `https:` address. Loaded at the size it's shown, kept in memory and on disk, and not loaded again as rows scroll; a row that leaves cancels its load. A host ferrotwin.toml pins (`[[http.pins]]`) is reached only through its pins. Anything but `https:` (an `http:` address, a redirect to one) is a failure. |
 | `placeholder` | "file.png" in assets/, or an Icon's symbol name | With `url:`: shown while it loads and while the String is empty; an icon at half the size, centered, in an Icon's color. A color is `background:`. Without it, nothing but the background. |
 | `failure` | "file.png" in assets/, or an Icon's symbol name | With `url:`: shown when it doesn't load (no connection, an HTTP error, not a picture, not `https:`). Default the placeholder. |
 | `decorative` | true or false | Hidden from screen readers (instead of a `label:`). |
@@ -708,7 +708,7 @@ A picture from the crate's assets/ (`asset:`), or from the web (`url:`, with a `
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -750,7 +750,7 @@ First, unnamed: the String holding the path or file:// URI.
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -792,7 +792,7 @@ First, unnamed: the symbol's name.
 | `min_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | At least this wide. |
 | `fill` | true or false | Takes the space it's given: as wide as a Column or a Box, a share of what's free in a Row. Everything else keeps its natural size. A fixed `width:` or `frame:` is its size instead. |
 | `shadow` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Elevation in points. |
-| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`twinui new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
+| `radius` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Corner radius, of the fill, the border, the clip and the tap together; one of half the height or more is a circle or pill (`ferrotwin new`'s theme.toml has `[radius] round = 9999` for it: `radius: round`). The `card` look's is 12. |
 | `background` | a color role, or `if … { a } else { b }` | A color behind it and its padding; Text and Icons in it that name no color get its `on` role. With the `card` look: the theme's `surface` without it (the platform's surface without one), and no edge with it unless it names a `border` or `border_width`. |
 | `border` | a color role, or `if … { a } else { b }` | Edge color, drawn inside its box. The `card` look's is the theme's `border` (the platform's outline) on a Card that names no fill, and none on one that does. |
 | `border_width` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Edge width in points. Default 1 where there's an edge; giving it gives one. |
@@ -863,7 +863,7 @@ A hairline rule across a column (down a row).
 
 ## Native
 
-The app's own @Composable and SwiftUI View (in its crate's android/kotlin/ and ios/), for what no element does. Each named argument is passed by name: a field, `&self` method, row item or `item.field` as its value; `bind(field)` as a value and its setter (Compose `name` + `onNameChange`, SwiftUI `@Binding`); an action as a callback; a string or a number. `twinui generate` prints the signature it calls when the app hasn't written it.
+The app's own @Composable and SwiftUI View (in its crate's android/kotlin/ and ios/), for what no element does. Each named argument is passed by name: a field, `&self` method, row item or `item.field` as its value; `bind(field)` as a value and its setter (Compose `name` + `onNameChange`, SwiftUI `@Binding`); an action as a callback; a string or a number. `ferrotwin generate` prints the signature it calls when the app hasn't written it.
 
 First, unnamed: the view's name, a string.
 

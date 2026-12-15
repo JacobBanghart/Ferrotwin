@@ -17,7 +17,7 @@
 # whose display context breaks under guest when the font scale changes).
 #
 # The reference side is cached by the ref's commit under
-# ~/.cache/twinui-ui-diff, so it is captured once (apart from captures made before
+# ~/.cache/ferrotwin-ui-diff, so it is captured once (apart from captures made before
 # -feature GuestAngle, whose GLES drew other pixels). The emulator (AVD $AVD on port 5580) is
 # booted if none is running, and stopped at the end only if this script booted it.
 set -euo pipefail
@@ -27,11 +27,11 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/share/mise/installs/android-sd
 export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5580}"
 ADB="$ANDROID_HOME/platform-tools/adb"
 # The dev box's Pixel 7 AVD (pixel_7, API 36 google_apis, x86_64).
-AVD="${AVD:-twinui-pixel7}"
+AVD="${AVD:-ferrotwin-pixel7}"
 EXAMPLE="${EXAMPLE:-examples/gallery}"
 example="$root/$EXAMPLE"
-APPID="$(sed -n 's/^id = "\(.*\)"/\1/p' "$example/twinui.toml" | head -1)"
-CACHE="${CACHE:-$HOME/.cache/twinui-ui-diff}"
+APPID="$(sed -n 's/^id = "\(.*\)"/\1/p' "$example/ferrotwin.toml" | head -1)"
+CACHE="${CACHE:-$HOME/.cache/ferrotwin-ui-diff}"
 log="$root/target/ui-diff/log.txt"; mkdir -p "$(dirname "$log")"; : >"$log"
 quiet() { "$@" >>"$log" 2>&1 || { echo "ui-diff: failed: $* (see $log)" >&2; tail -20 "$log" >&2; exit 1; }; }
 
@@ -46,7 +46,7 @@ fi
 datahash="$( { echo "$EXAMPLE"; cat "$example"/datasets/*.json "$example"/ui-states/* 2>/dev/null || true; } | sha1sum | cut -c1-8)"
 case "$kind" in
   base) base="${1:?ui-diff base <ref>}"; shift; ref_label="$base"
-        sha="$(git -C "$root" rev-parse --short "$base")"; key="twinui-$sha-$datahash" ;;
+        sha="$(git -C "$root" rev-parse --short "$base")"; key="ferrotwin-$sha-$datahash" ;;
   *) echo "ui-diff: base <ref>" >&2; exit 2 ;;
 esac
 states=("${@:-home}")
@@ -128,13 +128,13 @@ reference() {
   tree="$CACHE/worktrees/$sha"
   [ -d "$tree" ] || quiet git -C "$root" worktree add --detach "$tree" "$sha"
   timeout 120 "$ADB" uninstall "$APPID" >/dev/null 2>&1 || true
-  quiet bash -c "cd '$tree' && mise exec -- cargo run -q -p twinui-cli -- run android --app $EXAMPLE --abis x86_64 --serial $ANDROID_SERIAL"
+  quiet bash -c "cd '$tree' && mise exec -- cargo run -q -p ferrotwin-cli -- run android --app $EXAMPLE --abis x86_64 --serial $ANDROID_SERIAL"
   capture_all "$refdir"
 }
 working_tree() {
   # Clean: no data from the reference.
   timeout 120 "$ADB" uninstall "$APPID" >/dev/null 2>&1 || true
-  quiet bash -c "cd '$root' && mise exec -- cargo run -q -p twinui-cli -- run android --app $EXAMPLE --abis x86_64 --serial $ANDROID_SERIAL"
+  quiet bash -c "cd '$root' && mise exec -- cargo run -q -p ferrotwin-cli -- run android --app $EXAMPLE --abis x86_64 --serial $ANDROID_SERIAL"
   capture_all "$now"
 }
 
@@ -155,5 +155,5 @@ for m in $modes; do mkdir -p "$before/$m"; for s in "${states[@]}"; do for d in 
   cp "$refdir/$m/$s@$d".{png,xml,layout.json} "$before/$m/"
 done; done; done
 rm -rf "$name"
-python3 -I "$here/ui-diff-report" "$before" "$now" "$name" "$ref_label" twinui
+python3 -I "$here/ui-diff-report" "$before" "$now" "$name" "$ref_label" ferrotwin
 echo "ui-diff: $name/report.md"

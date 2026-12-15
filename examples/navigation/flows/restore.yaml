@@ -1,7 +1,7 @@
 # The OS ends the app in the background (killApp: Android's `am kill`, the process gone and its
 # task kept): it comes back on the tab and the screens it showed, each with its parameters, and
-# back goes where it went (twinui.toml restore-navigation).
-appId: dev.twinui.navigation
+# back goes where it went (ferrotwin.toml restore-navigation).
+appId: dev.ferrotwin.navigation
 ---
 - launchApp:
     clearState: true

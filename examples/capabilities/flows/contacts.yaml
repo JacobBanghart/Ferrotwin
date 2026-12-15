@@ -1,10 +1,10 @@
-# The address book's picker, from Rust (twinui-contacts): Ada Lovelace, whom ./seed added, reaches
+# The address book's picker, from Rust (ferrotwin-contacts): Ada Lovelace, whom ./seed added, reaches
 # the screen. Then "Pick twice", one action that picks twice as a double tap does: one picker
 # shows, the second pick is answered Cancelled at once, and the person reaches the first (before
 # 6a39933, Android stacked a second picker, and the first pick's answer was dropped).
 # Android asks for the contacts permission first (granted at launch here); iOS's picker runs
 # outside the app and needs none.
-appId: dev.twinui.capabilities
+appId: dev.ferrotwin.capabilities
 ---
 - launchApp:
     clearState: true

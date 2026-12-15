@@ -2,7 +2,7 @@
 
 UniFFI 0.33.0 shipped on 2026-11-20. It includes `uniffi-bindgen-kotlin-jni`, an experimental
 generator that writes Kotlin bindings over JNI instead of JNA, and fixes the two bugs that blocked
-twinui (#3073, callback interfaces; #3074, methods on records). twinui moved to 0.33 and added the
+ferrotwin (#3073, callback interfaces; #3074, methods on records). ferrotwin moved to 0.33 and added the
 JNI bindings as an opt-in backend: `[android] bindings = "jni"`
 (docs/reference/android-bindings.md).
 
@@ -17,14 +17,14 @@ JNI bindings as an opt-in backend: `[android] bindings = "jni"`
   JNI (1,000 rows: 1.66 → 2.19 ms).
 - **0.33 alone, still on JNA,** takes the empty call from 13.8 µs (0.32.2) to 0.16 µs. The String,
   record and callback costs stay where they were. That change is its own commit.
-- **A whole app** was ported to twinui and built twice from one source, with JNA and with JNI. It
+- **A whole app** was ported to ferrotwin and built twice from one source, with JNA and with JNI. It
   was measured against the same app hand-written in Kotlin Multiplatform and Compose, on an arm64
   emulator, with 60 interleaved cold launches per app per run. The detailed report stays with that
-  app; the numbers that matter for twinui:
+  app; the numbers that matter for ferrotwin:
   - **Startup:** JNI reaches the first screen with its data **16–17 ms sooner than JNA** in every
     run, and spends 8–10 ms less main-thread CPU before it.
   - **Against the hand-written app:** with no compiled code, JNI is 32 ms sooner. With each app's
-    Baseline Profile compiled, the hand-written app is 7.5 ms sooner. The gap comes from twinui's
+    Baseline Profile compiled, the hand-written app is 7.5 ms sooner. The gap comes from ferrotwin's
     first frame, which is the screen with its data (startup.md), not from the bindings.
   - **Memory:** PSS 5 s after launch is 25.0 MB with JNI, 29.0 MB with JNA, and 27.1 MB for the
     hand-written app.
@@ -36,7 +36,7 @@ JNI bindings as an opt-in backend: `[android] bindings = "jni"`
 
 ## Setup (per call)
 
-- **Device:** emulator twinui-pixel7 (pixel_7, API 36 x86_64, KVM, `-gpu guest`).
+- **Device:** emulator ferrotwin-pixel7 (pixel_7, API 36 x86_64, KVM, `-gpu guest`).
 - **Benchmark:** biglist's `FfiBench` (examples/biglist/src/ffi.rs, android/kotlin/FfiBench.kt), in
   a release build with R8.
 - **Method:** each probe is the median of 15 batches of about 20 ms. Each figure is the median of
@@ -71,11 +71,11 @@ JVM garbage per call: a String out 960 → 66 B, a String in 1,392 → 17 B, a R
 | 10,000 | 23.0 ms | 25.0 ms |
 
 Past about 10 rows, JNI's lift is no cheaper; past 100 it is 20–30% slower. It allocates less
-(316 KB against 528 KB for 1,000 rows), so the cost is time, not garbage. twinui's lists send
+(316 KB against 528 KB for 1,000 rows), so the cost is time, not garbage. ferrotwin's lists send
 splices rather than whole lists (lists.md), so this is a rare path, but it's worth raising
 upstream.
 
-What this means for twinui:
+What this means for ferrotwin:
 - **A tap that changes one String** crosses the boundary three times: the action, the `changed`
   callback and the re-read. That costs about 26 µs on 0.33's JNA and under 1 µs with JNI.
 - **A capability's answer from a Rust thread** (an HTTP response, a picked contact) drops from
@@ -86,20 +86,20 @@ What this means for twinui:
 ## Size
 
 The JNI library carries both scaffoldings:
-- the JNI one, which twinui compiles in;
+- the JNI one, which ferrotwin compiles in;
 - UniFFI's C-ABI one, from `uniffi::setup_scaffolding!()` and every `#[uniffi::export]`, which
   the `macro-scaffolding` feature (on by default) keeps.
 
 Dropping the C-ABI one from the Android build would need every crate's `uniffi` without default
 features, while iOS and JNA builds keep them. Not tried yet.
 
-## What twinui does for JNI
+## What ferrotwin does for JNI
 
 docs/reference/android-bindings.md describes the overall design. These parts weren't obvious:
 
 - **The generator parses sources and expands no macros,** so nothing `screen!` makes (models,
   records, observers, canvases) is visible to it. The CLI writes an expanded copy of each crate
-  that has a `screen!`, using twinui-dsl's own expansion. It then hands the generator cargo's
+  that has a `screen!`, using ferrotwin-dsl's own expansion. It then hands the generator cargo's
   metadata with that crate's `src_path` pointed at the copy
   (`CrateConfigSupplier::from_cargo_metadata`). A custom `BindgenPathsLayer` would be the obvious
   way, but `get_source_crates` returns `SourceCrate`, which uniffi_bindgen doesn't export
@@ -109,15 +109,15 @@ docs/reference/android-bindings.md describes the overall design. These parts wer
   item". A separate crate holding the scaffolding (the layout in the upstream README) can't reach
   those items, so the app crate compiles the scaffolding itself:
   - The CLI makes the copy's modules public, for the generator only.
-  - It writes the scaffolding and builds with `TWINUI_JNI_SCAFFOLDING` naming it.
+  - It writes the scaffolding and builds with `FERROTWIN_JNI_SCAFFOLDING` naming it.
   - The root screen's expansion includes the file. It always names the variable with
     `option_env!`, so cargo rebuilds when it changes.
-  - The scaffolding's runtime comes through `twinui::__private::jni_runtime`, so apps don't add a
+  - The scaffolding's runtime comes through `ferrotwin::__private::jni_runtime`, so apps don't add a
     dependency. The app crate does depend on each UniFFI crate directly, because the scaffolding
     names them.
 - **The first call from Rust into Kotlin on a thread Rust started panics** ("Class not found:
-  uniffi/biglist/uniffi/UniffiKt", draft 1). twinui rewrites the scaffolding to use its own
-  `CachedStaticMethod` (twinui/src/jni.rs), which falls back to the app's class loader; the
+  uniffi/biglist/uniffi/UniffiKt", draft 1). ferrotwin rewrites the scaffolding to use its own
+  `CachedStaticMethod` (ferrotwin/src/jni.rs), which falls back to the app's class loader; the
   scaffolding's `JNI_OnLoad` keeps that loader. FfiBench's capability round trip found the bug.
 - **R8:**
   - The natives keep their names (`keepclasseswithmembernames`).
@@ -131,7 +131,7 @@ docs/reference/android-bindings.md describes the overall design. These parts wer
 
 | What | JNA (default) | JNI |
 |---|---|---|
-| `CARGO_INCREMENTAL=0 scripts/verify rust editor swift android` | pass | pass (`TWINUI_ANDROID_BINDINGS=jni` for the whole run: every example and `twinui new`'s app built with JNI) |
+| `CARGO_INCREMENTAL=0 scripts/verify rust editor swift android` | pass | pass (`FERROTWIN_ANDROID_BINDINGS=jni` for the whole run: every example and `ferrotwin new`'s app built with JNI) |
 | `scripts/verify ios` (Mac, Xcode 27.2) | pass (iOS doesn't depend on the Android bindings) | — |
 | The ported app's Maestro flows, checks and goldens | pass | pass, goldens byte for byte |
 | gallery `scripts/ui-diff base 3365425` (0.32.2/JNA → 0.33/JNI) | | 0 pixels differ in light, dark and large text |
@@ -140,7 +140,7 @@ docs/reference/android-bindings.md describes the overall design. These parts wer
   - the runtime's class cache on Rust threads (above);
   - FfiBench.swift, which the ffi-cost spike wrote but never built (Swift 6's main actor).
 - **One bug found but not fixed:** generating an app under a new id leaves the old id's package
-  directory in target/twinui/<app>/android/app/src/main/kotlin, and its stale screens break the
+  directory in target/ferrotwin/<app>/android/app/src/main/kotlin, and its stale screens break the
   Kotlin build.
 
 ## Upstream issue drafts (not filed)
@@ -166,7 +166,7 @@ It passes if the same callback was first made from a JVM thread, because the cac
 filled. Desktop JVMs search the application class path from attached threads, so JVM tests don't
 see it. Two possible fixes:
 - keep the class loader in the generated `JNI_OnLoad` (it runs on `System.loadLibrary`'s thread)
-  and fall back to `ClassLoader.loadClass` when `FindClass` fails (twinui does this, by rewriting
+  and fall back to `ClassLoader.loadClass` when `FindClass` fails (ferrotwin does this, by rewriting
   the scaffolding);
 - resolve every cached class in `JNI_OnLoad`.
 

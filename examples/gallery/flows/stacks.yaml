@@ -1,6 +1,6 @@
 # Row(stacks: true): side by side when the children fit at their natural widths, else stacked
 # in a column. Two short texts share a row; a long label and a button don't, at any text size.
-appId: dev.twinui.gallery
+appId: dev.ferrotwin.gallery
 ---
 - launchApp:
     clearState: true

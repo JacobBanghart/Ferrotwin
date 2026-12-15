@@ -11,7 +11,7 @@ name = "biglist"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-twinui.workspace = true
+ferrotwin.workspace = true
 uniffi.workspace = true
 log = "0.4"
 

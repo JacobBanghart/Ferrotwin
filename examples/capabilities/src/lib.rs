@@ -3,8 +3,8 @@
 //! `scripts/verify` compiles every capability's adapters (one no example installs is compiled by
 //! nothing), and so flows/ can drive the real ones on a phone.
 
-use twinui_contacts::Pick;
-use twinui_photos::{Photo, PickOptions, Source};
+use ferrotwin_contacts::Pick;
+use ferrotwin_photos::{Photo, PickOptions, Source};
 
 /// The longest side of a picked photo: the seeded 640 x 480 photo's square crop is 480 px, so the
 /// flow sees the cap at work.
@@ -27,13 +27,13 @@ pub fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
 
 uniffi::setup_scaffolding!();
 
-/// At launch (twinui.toml `start`): PostHog without a project key, as a build without one is. It
+/// At launch (ferrotwin.toml `start`): PostHog without a project key, as a build without one is. It
 /// stays off, and every event is dropped in Rust before it reaches the SDK.
 #[uniffi::export]
 pub fn start() {
-    twinui_posthog::setup(twinui_posthog::Config::default());
+    ferrotwin_posthog::setup(ferrotwin_posthog::Config::default());
     // A pick answered after Android ended the app while the picker or the cropper was up.
-    twinui_photos::on_pick_after_restart(photo_answered);
+    ferrotwin_photos::on_pick_after_restart(photo_answered);
 }
 
 /// How a photo pick ended, on the screen: its own pick's answer, or one after a restart.
@@ -50,7 +50,7 @@ fn photo_answered(photo: Photo) {
     });
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// One row per capability: a button, and what it last answered.
     pub struct Capabilities {
         /// Each answer to the last contact button, in the order they came.
@@ -66,7 +66,7 @@ twinui::screen! {
     impl Capabilities {
         fn pick_contact(&mut self) {
             self.contact.clear();
-            twinui_contacts::pick(|pick| {
+            ferrotwin_contacts::pick(|pick| {
                 let answer = match pick {
                     Pick::Picked { name, phone } => format!("{name}, {phone}"),
                     Pick::Denied => "Not allowed to read contacts".into(),
@@ -78,7 +78,7 @@ twinui::screen! {
         }
 
         /// Two picks in one action, as a double tap makes: one picker shows, the second pick is
-        /// answered Cancelled at once, and the first gets the person (twinui-contacts' rule).
+        /// answered Cancelled at once, and the first gets the person (ferrotwin-contacts' rule).
         fn pick_contact_twice(&mut self) {
             self.pick_contact();
             self.pick_contact();
@@ -97,12 +97,12 @@ twinui::screen! {
         }
 
         fn pick_photo(source: Source) {
-            twinui_photos::pick_with(source, PickOptions { max_side: Some(PHOTO_MAX_SIDE) }, photo_answered);
+            ferrotwin_photos::pick_with(source, PickOptions { max_side: Some(PHOTO_MAX_SIDE) }, photo_answered);
         }
 
-        /// What the OS says is installed: twinui.toml's version and build, as built.
+        /// What the OS says is installed: ferrotwin.toml's version and build, as built.
         fn version_line(&self) -> String {
-            format!("Version {} ({})", twinui::platform::app_version(), twinui::platform::app_build())
+            format!("Version {} ({})", ferrotwin::platform::app_version(), ferrotwin::platform::app_build())
         }
 
         fn has_photo(&self) -> bool {
@@ -110,13 +110,13 @@ twinui::screen! {
         }
 
         fn buzz(&mut self) {
-            twinui_haptics::play(twinui_haptics::Haptic::Warning);
+            ferrotwin_haptics::play(ferrotwin_haptics::Haptic::Warning);
             self.haptic = "Played a warning".into();
         }
 
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
-            twinui_posthog::capture("example_tapped", &serde_json::Map::new());
+            ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
             self.analytics = "Sent nothing: no PostHog key".into();
         }
     }

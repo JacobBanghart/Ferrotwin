@@ -1,0 +1,18 @@
+[package]
+name = "ferrotwin-speech"
+description = "Text to speech from Rust: the platform's voice sentence by sentence, done or stopped, and start/end tones"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: answers reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "speech"
+android-namespace = "dev.ferrotwin.speech"
+android-install = "dev.ferrotwin.speech.TwinSpeech.install"
+# No iOS adapter yet: with none installed, speak answers Unavailable there.

@@ -1,6 +1,6 @@
 # Links with parameters: a cold start on twinnav://person/3 opens Person on the People tab, over
 # its root; a link while the app runs opens Message on the Inbox tab.
-appId: dev.twinui.navigation
+appId: dev.ferrotwin.navigation
 ---
 - launchApp:
     clearState: true

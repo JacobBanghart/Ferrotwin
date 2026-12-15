@@ -1,8 +1,8 @@
-# A tapped reminder, pushed to Notes while it's running (twinui_notifications::on_opened):
+# A tapped reminder, pushed to Notes while it's running (ferrotwin_notifications::on_opened):
 # post the reminder, wait for it in the shade, tap it, and the status line says so.
 # Android: over Notes, in front. iOS: Maestro reads the app in front, not Notification Center over
 # it, so Notes goes to the background first (still running), and the tap brings it back.
-appId: dev.twinui.notes
+appId: dev.ferrotwin.notes
 ---
 - launchApp:
     clearState: true

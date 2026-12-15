@@ -1,6 +1,6 @@
-# twinui::task: Loading… while it runs, then the page; Twice shows only the second page;
+# ferrotwin::task: Loading… while it runs, then the page; Twice shows only the second page;
 # page 3 fails and keeps what was shown.
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true

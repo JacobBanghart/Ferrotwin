@@ -1,6 +1,6 @@
-# twinui-contacts' lookup by name on the emulator: the permission through the system's prompt, then
+# ferrotwin-contacts' lookup by name on the emulator: the permission through the system's prompt, then
 # "ada" finds Ada Lovelace, whom examples/capabilities/flows/seed added, with her number.
-appId: dev.twinui.voice
+appId: dev.ferrotwin.voice
 ---
 - launchApp
 - tapOn:

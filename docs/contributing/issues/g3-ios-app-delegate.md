@@ -14,6 +14,6 @@ Needed by: remote push. It lands as its own PR, before the capability that needs
 
 - [ ] A capability's `ios-delegate` puts a `TwinAppDelegate` into the generated App.swift, forwarding device-token registration (and its failure) and remote notifications with their completion handler to each registered delegate.
 - [ ] An app with no capability that registers one gets the App.swift it gets today.
-- [ ] twinui-notifications' notification-center delegate keeps working with it in place: examples/notes' flows pass unchanged on the iOS simulator.
+- [ ] ferrotwin-notifications' notification-center delegate keeps working with it in place: examples/notes' flows pass unchanged on the iOS simulator.
 - [ ] `scripts/swift-check-linux` parses it, and `scripts/verify ios` builds an example that has it.
-- [ ] Tests beside the existing ones in `crates/twinui-cli` (or `crates/twinui-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged).
+- [ ] Tests beside the existing ones in `crates/ferrotwin-cli` (or `crates/ferrotwin-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged).

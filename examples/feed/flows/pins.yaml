@@ -1,8 +1,8 @@
-# Certificate pins (twinui.toml [[http.pins]]): jsonplaceholder's real roots load with both
+# Certificate pins (ferrotwin.toml [[http.pins]]): jsonplaceholder's real roots load with both
 # clients; pinning-test.badssl.com's deliberately wrong pins fail with the pinning error, with
-# both. Needs the internet. `adb logcat -s twinui` shows each failure as
-# "twinui-http: …: certificate pinning failed with the … client: …".
-appId: dev.twinui.feed
+# both. Needs the internet. `adb logcat -s ferrotwin` shows each failure as
+# "ferrotwin-http: …: certificate pinning failed with the … client: …".
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     stopApp: true
@@ -27,7 +27,7 @@ appId: dev.twinui.feed
     visible: "Failed with the platform's client: certificate pinning: .*(Pin verification failed|do not meet pinning requirements).*"
     timeout: 20000
 - takeScreenshot: ${OUT}-pins-platform
-# …and with the Rust client (twinui-http's verifier, from the same config).
+# …and with the Rust client (ferrotwin-http's verifier, from the same config).
 - tapOn: "Platform client"
 - tapOn:
     id: feed-load

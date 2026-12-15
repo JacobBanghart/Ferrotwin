@@ -1,4 +1,4 @@
-# twinui's CI: the checks that keep three languages honest when a change is written in one. Each
+# ferrotwin's CI: the checks that keep three languages honest when a change is written in one. Each
 # job runs stages of scripts/verify, so CI, a release (scripts/release) and a person at the
 # terminal run the same thing.
 #
@@ -16,7 +16,7 @@
 #             after rust passes.
 #   ios       DISABLED: see the job.
 #
-# Apps on twinui are built in their own repositories' CI, on a twinui release or commit each pins.
+# Apps on ferrotwin are built in their own repositories' CI, on a ferrotwin release or commit each pins.
 #
 # Where it runs: a push to main or a v* tag, or a manual run, by the owner builds on the owner's
 # self-hosted pool: a fresh pod per job, with mise's tools, cargo's registry and the build caches
@@ -57,7 +57,7 @@ env:
 jobs:
   rust:
     # Trusted runs on the self-hosted pool, the rest on GitHub-hosted (see the top of this file).
-    runs-on: &runner ${{ github.repository == 'JacobBanghart/twinui' && github.triggering_actor == 'JacobBanghart' && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))) && fromJSON('["self-hosted","linux","trusted"]') || 'ubuntu-latest' }}
+    runs-on: &runner ${{ github.repository == 'JacobBanghart/ferrotwin' && github.triggering_actor == 'JacobBanghart' && (github.event_name == 'workflow_dispatch' || github.event_name == 'release' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))) && fromJSON('["self-hosted","linux","trusted"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       # Room for target/ and docker's swift image: the image's preinstalled SDKs we don't use.
@@ -108,7 +108,7 @@ jobs:
           sdk="$(mise where android-sdk)"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
-      - run: cargo run -q --locked -p twinui-cli -- doctor --app examples/gallery
+      - run: cargo run -q --locked -p ferrotwin-cli -- doctor --app examples/gallery
       - run: scripts/verify android
 
   # Disabled: Android first, then iOS (decision M2). On a public repository GitHub's macOS runners
@@ -133,7 +133,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { key: "ios-${{ matrix.app }}" }
       - run: xcodebuild -version
-      - run: cargo run -q -p twinui-cli -- doctor --app examples/${{ matrix.app }}
+      - run: cargo run -q -p ferrotwin-cli -- doctor --app examples/${{ matrix.app }}
       # Generates, builds the static libraries for device and simulator, runs xcodegen, and
-      # builds for the simulator (twinui build ios); no signing needed.
-      - run: cargo run -q -p twinui-cli -- build ios --app examples/${{ matrix.app }}
+      # builds for the simulator (ferrotwin build ios); no signing needed.
+      - run: cargo run -q -p ferrotwin-cli -- build ios --app examples/${{ matrix.app }}

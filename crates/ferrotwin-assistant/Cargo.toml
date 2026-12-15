@@ -1,0 +1,21 @@
+[package]
+name = "ferrotwin-assistant"
+description = "Be the phone's digital assistant from Rust: the assist gesture opens a status card over the screen"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: session events reach the app on the UI thread.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "assistant"
+android-namespace = "dev.ferrotwin.assistant"
+android-install = "dev.ferrotwin.assistant.TwinAssistant.install"
+# The card's text until the app sets one (ferrotwin.toml [assistant] status), say "Listening…".
+android-resources = { "string/ferrotwin_assistant_status" = "status" }
+# Android only: on iOS an app can't be the assistant. With no platform installed every call
+# answers false or Unavailable.

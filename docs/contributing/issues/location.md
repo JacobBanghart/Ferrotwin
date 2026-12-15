@@ -1,4 +1,4 @@
-# Capability: location, in the foreground (twinui-location, phase 1)
+# Capability: location, in the foreground (ferrotwin-location, phase 1)
 
 **Labels:** `capability`, `size: M`  
 **Size:** M  
@@ -16,7 +16,7 @@ Nothing for phase 1.
 
 ## Before starting
 
-- Open questions in the spec: a `LocationManager` fallback for phones without Play services (phase 1 answers `Unavailable`), and where `open_settings` lives (the spec recommends `twinui::platform`, once a second capability needs it).
+- Open questions in the spec: a `LocationManager` fallback for phones without Play services (phase 1 answers `Unavailable`), and where `open_settings` lives (the spec recommends `ferrotwin::platform`, once a second capability needs it).
 
 ## Acceptance
 
@@ -29,9 +29,9 @@ From the spec:
 - [ ] `watch` delivers updates in the foreground, pauses in the background, resumes, and stops when
       the handle is dropped (no more callbacks, the platform's updates removed).
 - [ ] `ServicesOff` when location is off; `Denied` without a prompt after a refusal.
-- [ ] The Info.plist reason comes from twinui.toml; a missing one is a build error naming the key.
+- [ ] The Info.plist reason comes from ferrotwin.toml; a missing one is a build error naming the key.
 - [ ] Unit tests, example, flow, reference page, CHANGELOG per the definition of done.
 
 And:
 
-- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/twinui-<name>.md`, the README, how-it-works.md and using-twinui.md tables, and a CHANGELOG entry.
+- [ ] Everything in the definition of done ([capabilities.md](../capabilities.md#definition-of-done)): the crate's layout, doc comments, unit tests with a fake, both adapters, an example in `examples/capabilities` with model tests, a Maestro flow on both platforms, `scripts/verify rust swift android semver` (and `ios` on a Mac), `docs/reference/ferrotwin-<name>.md`, the README, how-it-works.md and using-ferrotwin.md tables, and a CHANGELOG entry.

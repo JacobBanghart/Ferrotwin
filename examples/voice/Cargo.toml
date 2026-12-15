@@ -12,13 +12,13 @@ name = "voice"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-twinui.workspace = true
+ferrotwin.workspace = true
 # The capabilities this example drives; with JNI bindings the app depends on each directly.
-twinui-contacts = { path = "../../crates/twinui-contacts" }
-twinui-installer = { path = "../../crates/twinui-installer" }
-twinui-microphone = { path = "../../crates/twinui-microphone" }
-twinui-sms = { path = "../../crates/twinui-sms" }
-twinui-speech = { path = "../../crates/twinui-speech" }
-twinui-whisper = { path = "../../crates/twinui-whisper" }
+ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }
+ferrotwin-installer = { path = "../../crates/ferrotwin-installer" }
+ferrotwin-microphone = { path = "../../crates/ferrotwin-microphone" }
+ferrotwin-sms = { path = "../../crates/ferrotwin-sms" }
+ferrotwin-speech = { path = "../../crates/ferrotwin-speech" }
+ferrotwin-whisper = { path = "../../crates/ferrotwin-whisper" }
 log = "0.4"
 uniffi.workspace = true

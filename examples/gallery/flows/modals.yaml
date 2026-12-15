@@ -1,6 +1,6 @@
 # One Modal at a time, and its Close closes it: with the toggle off the gallery's modal, with it
 # on the one under the `if` (two at once put the second over the first's Close).
-appId: dev.twinui.gallery
+appId: dev.ferrotwin.gallery
 ---
 - launchApp:
     clearState: true

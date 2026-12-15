@@ -1,7 +1,7 @@
 # The 200 rows again, every picture answered after 4 s (the server's /slow/), flung through:
 # a row that leaves before its picture comes cancels the load, and the server sees its
 # connection close (pictures/run counts the `aborted` lines).
-appId: dev.twinui.feed
+appId: dev.ferrotwin.feed
 ---
 - launchApp:
     clearState: true

@@ -1,24 +1,24 @@
 //! The Notes example: an app written only in Rust. Its state, behaviour and layout are here,
-//! its name and id in twinui.toml; `twinui run android` generates and runs the rest.
+//! its name and id in ferrotwin.toml; `ferrotwin run android` generates and runs the rest.
 
-use twinui_notifications::{Alert, Channel, Importance, Ongoing};
+use ferrotwin_notifications::{Alert, Channel, Importance, Ongoing};
 
 uniffi::setup_scaffolding!();
 
 const REMINDER: u32 = 1;
 
-/// At launch (twinui.toml `start`), before any screen: a tapped reminder shows on the status line,
+/// At launch (ferrotwin.toml `start`), before any screen: a tapped reminder shows on the status line,
 /// whether Notes was in front, in the background or started by the tap.
 #[uniffi::export]
 pub fn start() {
-    twinui_notifications::on_opened(|id| {
+    ferrotwin_notifications::on_opened(|id| {
         if id == REMINDER {
             NotesModel::shared().update(|notes| notes.status = "Opened from the reminder".into());
         }
     });
-    // A reminder an earlier Notes posted itself, before it was on twinui: its intent carried
-    // `open_note` (Android), or it's any notification that isn't twinui's (iOS).
-    twinui_notifications::on_legacy_opened(&[LEGACY_EXTRA], |tap| {
+    // A reminder an earlier Notes posted itself, before it was on ferrotwin: its intent carried
+    // `open_note` (Android), or it's any notification that isn't ferrotwin's (iOS).
+    ferrotwin_notifications::on_legacy_opened(&[LEGACY_EXTRA], |tap| {
         let from = tap.identifier.or(tap.extras.get(LEGACY_EXTRA).map(|v| format!("{LEGACY_EXTRA}={v}"))).unwrap_or_default();
         NotesModel::shared().update(|notes| notes.status = format!("Opened from an older reminder ({from})"));
     });
@@ -27,7 +27,7 @@ pub fn start() {
 /// What the earlier Notes' reminders opened it with.
 pub const LEGACY_EXTRA: &str = "open_note";
 
-twinui::screen! {
+ferrotwin::screen! {
     /// Notes you type, and a GPU canvas where each one orbits.
     pub struct Notes {
         draft: String,
@@ -53,7 +53,7 @@ twinui::screen! {
         fn add(&mut self) {
             let text = self.draft.trim().to_owned();
             if !text.is_empty() {
-                self.notes.push(Note { text, added: utc_time(twinui_notifications::now_ms()) });
+                self.notes.push(Note { text, added: utc_time(ferrotwin_notifications::now_ms()) });
             }
             self.draft.clear();
         }
@@ -85,7 +85,7 @@ twinui::screen! {
                 detail.added = note.added;
                 detail.others = others;
             });
-            twinui::navigation::push(NoteDetail::ROUTE);
+            ferrotwin::navigation::push(NoteDetail::ROUTE);
         }
 
         fn clear(&mut self) {
@@ -112,30 +112,30 @@ twinui::screen! {
 
         /// Each time the app comes back, from the system's page too: no restart needed.
         fn check_alarms(&mut self) {
-            self.alarms_off = twinui_notifications::exact_alarms() == Some(false);
+            self.alarms_off = ferrotwin_notifications::exact_alarms() == Some(false);
         }
 
         fn allow_alarms(&mut self) {
-            twinui_notifications::open_exact_alarm_settings();
+            ferrotwin_notifications::open_exact_alarm_settings();
         }
 
         /// The system's page for Notes' notifications, where they're turned back on.
         fn notification_settings(&mut self) {
-            if !twinui_notifications::open_settings() {
+            if !ferrotwin_notifications::open_settings() {
                 self.status = "No notification settings on this phone".into();
             }
         }
 
         /// A notification in 10 seconds with the newest note, also with the app closed.
         fn remind(&mut self) {
-            twinui_notifications::request_permission(|_| {});
-            twinui_notifications::channel(Channel::new("reminders", "Reminders", Importance::High));
-            twinui_notifications::schedule(Alert {
+            ferrotwin_notifications::request_permission(|_| {});
+            ferrotwin_notifications::channel(Channel::new("reminders", "Reminders", Importance::High));
+            ferrotwin_notifications::schedule(Alert {
                 id: REMINDER,
                 channel: "reminders".into(),
                 title: "Notes reminder".into(),
                 body: self.notes.last().map_or_else(|| "Nothing noted yet".into(), |n| n.text.clone()),
-                at_ms: twinui_notifications::now_ms() + 10_000,
+                at_ms: ferrotwin_notifications::now_ms() + 10_000,
                 time_sensitive: true,
             });
             self.status = "Reminder in 10 seconds".into();
@@ -144,13 +144,13 @@ twinui::screen! {
         /// A countdown in an ongoing notification (Android), as long as the slider says.
         fn focus(&mut self) {
             let minutes = self.focus_minutes.max(1.0).round();
-            twinui_notifications::request_permission(|_| {});
-            twinui_notifications::channel(Channel::new("focus", "Focus timer", Importance::Low));
-            let shown = twinui_notifications::show_ongoing(Ongoing {
+            ferrotwin_notifications::request_permission(|_| {});
+            ferrotwin_notifications::channel(Channel::new("focus", "Focus timer", Importance::Low));
+            let shown = ferrotwin_notifications::show_ongoing(Ongoing {
                 channel: "focus".into(),
                 title: "Focusing".into(),
                 body: format!("{} to work through", self.summary().to_lowercase()),
-                ends_at_ms: Some(twinui_notifications::now_ms() + minutes as i64 * 60_000),
+                ends_at_ms: Some(ferrotwin_notifications::now_ms() + minutes as i64 * 60_000),
                 ended_title: "Focus session done".into(),
                 ended_body: "Time for a break.".into(),
             });
@@ -163,25 +163,25 @@ twinui::screen! {
         }
 
         fn stop_focus(&mut self) {
-            twinui_notifications::hide_ongoing();
+            ferrotwin_notifications::hide_ongoing();
             self.status = "Focus stopped".into();
         }
 
         /// A number from the phone's contacts, picked in the system's picker, with no permission.
         fn pick_number(&mut self) {
-            twinui_contacts::pick_phone(|pick| {
+            ferrotwin_contacts::pick_phone(|pick| {
                 NotesModel::shared().update(|notes| {
                     notes.status = match pick {
-                        twinui_contacts::Pick::Picked { name, phone } => format!("Picked {name}, {phone}"),
-                        twinui_contacts::Pick::Cancelled => "No number picked".into(),
-                        twinui_contacts::Pick::Denied | twinui_contacts::Pick::Failed => "The number picker failed".into(),
+                        ferrotwin_contacts::Pick::Picked { name, phone } => format!("Picked {name}, {phone}"),
+                        ferrotwin_contacts::Pick::Cancelled => "No number picked".into(),
+                        ferrotwin_contacts::Pick::Denied | ferrotwin_contacts::Pick::Failed => "The number picker failed".into(),
                     }
                 });
             });
         }
 
         fn call(&mut self) {
-            twinui_links::dial("+1 555 0100", |opened| {
+            ferrotwin_links::dial("+1 555 0100", |opened| {
                 NotesModel::shared().update(|notes| notes.status = if opened { "Dialing support" } else { "No dialer on this phone" }.into());
             });
         }
@@ -263,7 +263,7 @@ fn utc_time(ms: i64) -> String {
     format!("{:02}:{:02} UTC", (minutes / 60) % 24, minutes % 60)
 }
 
-twinui::screen! {
+ferrotwin::screen! {
     /// One note, opened from the list. Notes fills it in before showing it.
     pub struct NoteDetail {
         index: u32,
@@ -274,7 +274,7 @@ twinui::screen! {
 
     impl NoteDetail {
         fn back(&mut self) {
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
 
         fn has_others(&self) -> bool {
@@ -285,7 +285,7 @@ twinui::screen! {
         fn delete(&mut self) {
             let index = self.index;
             NotesModel::shared().update(|notes| notes.remove(index));
-            twinui::navigation::back();
+            ferrotwin::navigation::back();
         }
     }
 
