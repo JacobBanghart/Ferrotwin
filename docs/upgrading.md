@@ -88,6 +88,25 @@ on the same version, `uniffi = "=0.33.0"`. `twinui doctor` names both when they 
   hand-written app beside it may have) follows UniFFI's CHANGELOG: `disable_java_cleaner` is
   `java_8_compatible`, and the library-mode API is `BindgenLoader`.
 
+### JNI bindings by default
+
+An app without `[android] bindings` in twinui.toml now builds with UniFFI's JNI bindings
+(docs/reference/android-bindings.md). The app's Rust and Swift don't change, and the generated
+Kotlin keeps its packages and the names of its types and functions, with two exceptions that
+matter only to Kotlin of the app's own (android/kotlin/, its tests): `Disposable`, `use` and
+`NoHandle` are in the package `uniffi` rather than each crate's, and a record or enum that holds
+an object no longer implements `Disposable` (its objects free themselves). What JNI asks of the
+crates:
+
+- every UniFFI crate the app uses is a direct dependency of the app crate (the build names any
+  that isn't);
+- every `#[uniffi::export]` is written out in the crate's sources and `pub`: one a macro or a
+  build script writes isn't seen (a build script writes its file into `src/` instead).
+
+An app that can't do that yet keeps JNA with `[android] bindings = "jna"`, or tries JNI first
+with `TWINUI_ANDROID_BINDINGS=jni` before the upgrade. Run the app's UI tests on the JNI build:
+a capability that answers from a Rust thread is the case most worth seeing work.
+
 ## twinui, to new platform versions
 
 The pins are constants at the top of `crates/twinui-cli/src/android.rs` (AGP, Kotlin, Compose

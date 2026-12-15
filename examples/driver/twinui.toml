@@ -13,9 +13,6 @@ root = "Driver"
 start = "start"
 links = ["driver"]
 
-[android]
-bindings = "jni"
-
 [accessibility]
 # The only app it may read: VMA's Fixture Chat, a stand-in chat app.
 packages = "com.jacobbanghart.vma.fixturechat"

@@ -6,22 +6,26 @@ kinds, per app:
 ```toml
 # twinui.toml
 [android]
-bindings = "jni"   # or "jna", the default
+bindings = "jna"   # or "jni", the default
 ```
 
 `TWINUI_ANDROID_BINDINGS=jna|jni` in the environment overrides it for one command (to try an app,
 or every example, on the other kind without editing it). iOS is the same either way.
 
-| | `jna` (default) | `jni` |
+| | `jni` (default) | `jna` |
 |---|---|---|
-| Generator | UniFFI's Kotlin bindings, from the built library's metadata | `uniffi-bindgen-kotlin-jni` (experimental upstream), from the crates' Rust sources |
-| A call into Rust | through JNA: a `Native.register` of every function of a component the first time the app uses it | an `external` function bound by `System.loadLibrary`, nothing registered at launch |
-| Rust calling Kotlin (a capability's platform, an observer) | JNA callbacks; a Rust thread is attached and detached on every call | JNI, with the class and method found once and kept |
-| What the APK carries | JNA (`libjnidispatch.so` and its classes), R8 rules for its reflection | neither; R8 keeps the classes Rust finds by name |
-| The app's library | the app crate's cdylib | the same cdylib, with the JNI scaffolding (`Java_…` functions) compiled into it |
+| Generator | `uniffi-bindgen-kotlin-jni` (experimental upstream), from the crates' Rust sources | UniFFI's Kotlin bindings, from the built library's metadata |
+| A call into Rust | an `external` function bound by `System.loadLibrary`, nothing registered at launch | through JNA: a `Native.register` of every function of a component the first time the app uses it |
+| Rust calling Kotlin (a capability's platform, an observer) | JNI, with the class and method found once and kept | JNA callbacks; a Rust thread is attached and detached on every call |
+| What the APK carries | no JNA; R8 keeps the classes Rust finds by name | JNA (`libjnidispatch.so` and its classes), R8 rules for its reflection |
+| The app's library | the app crate's cdylib, with the JNI scaffolding (`Java_…` functions) compiled into it | the app crate's cdylib |
 
 docs/spikes/uniffi-jni.md has what each costs (per call, startup, size, memory) and how they
-compare with a hand-written Kotlin app.
+compare with a hand-written Kotlin app. JNI is the default: a call is 5–9× cheaper, one carrying a
+String 30–100×, a callback 50–150×; the app starts sooner with less memory, and in one app's flows
+its stores spent a third of JNA's time on the main thread (the batched-crossings spike, #8). What it costs: the APK is ~350 KB bigger (UniFFI's C
+scaffolding stays in beside the JNI one), and a list of 100 or more records lifts 20–30% slower.
+JNA is there for an app JNI can't build yet (below).
 
 ## What JNI asks of an app
 

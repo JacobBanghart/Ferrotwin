@@ -83,7 +83,7 @@ examples/notes/src/lib.rs ── screen! { struct, impl, view }
         │        each change (every one: Notes has a canvas)
         │      • NotesCanvas0: a UniFFI object wrapping twinui::canvas::ShaderCanvas (wgpu)
         │
-        └─ twinui (the CLI) ── UniFFI's Kotlin (JNA) and Swift bindings for every crate, then
+        └─ twinui (the CLI) ── UniFFI's Kotlin (JNI) and Swift bindings for every crate, then
                the same checker, then:
                • NotesScreen.kt: a NotesStore (Compose snapshot state) + @Composable NotesScreen
                • NotesScreen.swift: an @Observable NotesStore + SwiftUI NotesScreen
