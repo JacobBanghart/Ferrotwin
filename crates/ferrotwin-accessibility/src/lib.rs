@@ -233,6 +233,9 @@ pub enum A11yAction {
     ScrollBackward,
     /// Input focus.
     Focus,
+    /// The keyboard's Enter (search, go, send, next) on a focused text box. Android 11 and
+    /// later; [`A11yError::Refused`] on older phones and when the box takes no Enter.
+    ImeEnter,
 }
 
 /// Android's global actions.

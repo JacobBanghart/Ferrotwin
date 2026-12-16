@@ -194,6 +194,8 @@ object TwinAccessibility {
                     A11yAction.ScrollForward -> live.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     A11yAction.ScrollBackward -> live.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
                     A11yAction.Focus -> live.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    A11yAction.ImeEnter -> Build.VERSION.SDK_INT >= 30 &&
+                        live.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                 }
                 if (done) null else A11yError.Refused
             }.getOrElse { A11yError.Failed(it.toString()) }
