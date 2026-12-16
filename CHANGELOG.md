@@ -14,10 +14,6 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 - A capability's `ios-packages` takes `exact = "…"`, which pins the Swift package (XcodeGen's `exactVersion`); `from` keeps working and still lets SwiftPM take a later version before the next major. A package with both, or neither, is an error that says so.
 - `ferrotwin run desktop` (and `generate`, `build`): a spike that runs an app's screens in a window on the desktop, drawn with GPUI. Each `screen!` also expands to its view as GPUI elements, kept only with ferrotwin's `unstable-gpui` feature, so nothing is translated and nothing crosses a boundary. examples/notes and examples/navigation run unchanged. Canvas, Native, Photo, Modal, components with children, and the Picker, Segmented and DatePicker inputs show placeholders. The runtime is ferrotwin's `unstable-gpui` feature, and GPUI needs Rust 1.100 or later. docs/spikes/desktop.md has what works and what's missing.
 
-### Changed
-
-- ferrotwin-posthog's iOS SDK is pinned exactly: PostHog 3.56.0 (it was 3.56.0 or any later 3.x).
-
 ### Generated code
 
 - Each screen's desktop view is a golden too: `tests/golden/examples/<app>/<Screen>Screen.desktop.rs`. Every `screen!` now also writes its GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only with ferrotwin's `unstable-gpui` feature: without the feature (an Android or iOS build) nothing of it is compiled.

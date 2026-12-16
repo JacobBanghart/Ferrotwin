@@ -16,4 +16,6 @@ android-namespace = "dev.ferrotwin.posthog"
 android-install = "dev.ferrotwin.posthog.TwinPostHog.install"
 android-dependencies = ["com.posthog:posthog-android:3.72.1"]
 ios-install = "TwinPostHog.install"
-ios-packages = [{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", exact = "3.56.0" }]
+# `from`, not `exact`, until a Mac builds the adapter against the release apps resolve today
+# (3.98.x): pinning 3.56.0 would move them back 42 releases.
+ios-packages = [{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", from = "3.56.0" }]

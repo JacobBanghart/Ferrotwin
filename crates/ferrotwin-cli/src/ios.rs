@@ -365,9 +365,11 @@ fn privacy_manifest(project: &Project, shape: &Shape) -> String {
 /// A Swift package in project.yml: `exactVersion` pins it, `from` lets SwiftPM take a later one
 /// before the next major.
 fn package_yml(package: &crate::project::SwiftPackage) -> Result<String, String> {
+    // A YAML double-quoted string: its backslashes and quotes escaped.
+    let quoted = |v: &str| format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\""));
     let version = match package.version()? {
-        crate::project::SwiftVersion::Exact(v) => format!("exactVersion: \"{v}\""),
-        crate::project::SwiftVersion::From(v) => format!("from: \"{v}\""),
+        crate::project::SwiftVersion::Exact(v) => format!("exactVersion: {}", quoted(v)),
+        crate::project::SwiftVersion::From(v) => format!("from: {}", quoted(v)),
     };
     Ok(format!("  {}:\n    url: {}\n    {version}\n", package.name, package.url))
 }
