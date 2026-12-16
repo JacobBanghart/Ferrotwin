@@ -407,7 +407,7 @@ pub struct CapabilityMeta {
     #[serde(default)]
     pub ios_frameworks: Vec<String>,
     #[serde(default)]
-    pub ios_entitlements: Vec<String>,
+    pub ios_entitlements: crate::entitlements::IosEntitlements,
     /// Info.plist key → key in the capability's ferrotwin.toml section (a usage description).
     #[serde(default)]
     pub ios_info: BTreeMap<String, String>,

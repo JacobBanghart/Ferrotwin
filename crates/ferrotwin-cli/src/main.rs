@@ -33,6 +33,7 @@ mod android;
 mod bench;
 mod desktop;
 mod doctor;
+mod entitlements;
 mod ios;
 mod ios_ship;
 mod jni;

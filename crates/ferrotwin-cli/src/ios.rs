@@ -24,7 +24,8 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
     project.check_natives(&crate::project::IOS_NATIVES, ferrotwin_dsl::swift::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
     let bench = Bench::load(&project.config.sections)?;
-    let signing = crate::ios_ship::Signing::load(&project.config.sections)?.settings();
+    let signing_config = crate::ios_ship::Signing::load(&project.config.sections)?;
+    let signing = signing_config.settings();
     let shape = Shape::load(project)?;
     let out = project.out_dir("ios");
     let app = &project.config.app;
@@ -89,14 +90,25 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
     // XcodeGen sets AppIcon either way, which a catalog of images alone fails on.
     let icon_setting = if has_icon { "        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n" } else { "        ASSETCATALOG_COMPILER_APPICON_NAME: \"\"\n" };
 
-    let entitlements: Vec<&String> = project.capabilities.iter().flat_map(|c| &c.meta.ios_entitlements).collect();
-    if !entitlements.is_empty() {
-        let keys: String = entitlements.iter().map(|k| format!("    <key>{}</key>\n    <true/>\n", xml(k))).collect();
-        write(&out.join(format!("{product}.entitlements")), format!(
+    // The capabilities' entitlements: Debug's, and the Release configuration's (an archive) in a
+    // second file when they differ (`aps-environment`).
+    let entitlements = crate::entitlements::Entitlements::of(project, &signing_config)?;
+    let entitlements_file = |name: String, dict: &crate::plist::Dict| {
+        write(&out.join(name), format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- {} -->\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-             <plist version=\"1.0\">\n<dict>\n{keys}</dict>\n</plist>\n",
-            HEADER.trim_start_matches("// ").trim()
-        ))?;
+             <plist version=\"1.0\">\n<dict>\n{}</dict>\n</plist>\n",
+            HEADER.trim_start_matches("// ").trim(),
+            crate::plist::write(dict)
+        ))
+    };
+    if !entitlements.is_empty() {
+        entitlements_file(format!("{product}.entitlements"), &entitlements.debug)?;
+    }
+    let release_entitlements = entitlements.release != entitlements.debug;
+    if release_entitlements {
+        entitlements_file(format!("{product}.release.entitlements"), &entitlements.release)?;
+    } else {
+        let _ = std::fs::remove_file(out.join(format!("{product}.release.entitlements")));
     }
 
     let mut frameworks = vec!["Metal".to_string(), "QuartzCore".to_string()];
@@ -160,7 +172,8 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         ))?;
         info_plist_setting.push_str("        INFOPLIST_FILE: App-Info.plist\n");
     }
-    let (development_language, release_settings) = localizations(project, &out)?;
+    let (development_language, release_lines) = localizations(project, &out)?;
+    let release_settings = release_configs(release_lines, release_entitlements.then(|| format!("{product}.release.entitlements")));
     let entitlements_setting = if entitlements.is_empty() {
         String::new()
     } else {
@@ -599,7 +612,7 @@ fn app_swift(project: &Project) -> String {
 /// with the app's name and the permission prompts in it (Settings › the app › Language offers
 /// the languages with an .lproj, and the per-app language is read back through them). A
 /// Release build leaves out the ones not shipped. Returns XcodeGen's `developmentLanguage` and
-/// the Release settings.
+/// the Release configuration's settings (its lines under `configs: Release:`).
 fn localizations(project: &Project, out: &Path) -> Result<(String, String), String> {
     let sources = out.join("Sources");
     for entry in std::fs::read_dir(&sources).into_iter().flatten().flatten() {
@@ -625,9 +638,18 @@ fn localizations(project: &Project, out: &Path) -> Result<(String, String), Stri
     let release = if unshipped.is_empty() {
         String::new()
     } else {
-        format!("      configs:\n        Release:\n          EXCLUDED_SOURCE_FILE_NAMES: [{}]\n", unshipped.join(", "))
+        format!("          EXCLUDED_SOURCE_FILE_NAMES: [{}]\n", unshipped.join(", "))
     };
     Ok((format!("  developmentLanguage: {}\n", catalog.source), release))
+}
+
+/// The app target's `configs: Release:` block: the localizations' lines, and the Release
+/// entitlements file when it has one of its own; nothing when neither.
+fn release_configs(mut lines: String, entitlements: Option<String>) -> String {
+    if let Some(file) = entitlements {
+        lines.push_str(&format!("          CODE_SIGN_ENTITLEMENTS: {file}\n"));
+    }
+    if lines.is_empty() { String::new() } else { format!("      configs:\n        Release:\n{lines}") }
 }
 
 /// The static libraries for device and simulator, the project, and a simulator build: Debug, or
@@ -1023,7 +1045,7 @@ mod tests {
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
     }
 
-    use super::{app_swift, header_keywords, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
+    use super::{app_swift, header_keywords, release_configs, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
     use crate::project::Project;
     use crate::util::write;
 
@@ -1459,5 +1481,19 @@ mod tests {
         }
         assert_eq!(info_fragments(&ios), [("Info.background.plist".to_string(), Some("background".to_string())), ("Info.plist".to_string(), None)]);
         std::fs::remove_dir_all(&ios).unwrap();
+    }
+
+    /// Release's own entitlements join the localizations' Release settings, or stand alone.
+    #[test]
+    fn release_entitlements_go_in_the_release_configuration() {
+        assert_eq!(release_configs(String::new(), None), "");
+        assert_eq!(
+            release_configs(String::new(), Some("Notes.release.entitlements".into())),
+            "      configs:\n        Release:\n          CODE_SIGN_ENTITLEMENTS: Notes.release.entitlements\n"
+        );
+        assert_eq!(
+            release_configs("          EXCLUDED_SOURCE_FILE_NAMES: ['*/fr.lproj/*']\n".into(), Some("N.release.entitlements".into())),
+            "      configs:\n        Release:\n          EXCLUDED_SOURCE_FILE_NAMES: ['*/fr.lproj/*']\n          CODE_SIGN_ENTITLEMENTS: N.release.entitlements\n"
+        );
     }
 }

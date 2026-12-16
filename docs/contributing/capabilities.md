@@ -85,7 +85,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 | `android-features.<feature>` | dependencies, repositories, network-security and `permissions` (`<uses-permission>` in the app's own manifest) only when the app turns that Cargo feature on (ferrotwin-http's `platform-verifier`, ferrotwin-contacts' `address-book`). A permission only some of a capability's API needs goes here, not in its module's manifest, which every app would merge | — |
 | `ios-install` | — | `<that>()` in `TwinApp.init` |
 | `ios-frameworks` | — | `-framework` linker flags |
-| `ios-entitlements` | — | each key as `<true/>` in `<App>.entitlements` |
+| `ios-entitlements` | — | `<App>.entitlements` (`entitlements.rs`). A list of keys, each `<true/>`; or a table of key → value: `true`, a string, a list of strings, `{ setting = "key" }` (the capability's ferrotwin.toml value: a string, a list or a boolean, required), or `{ debug = …, release = … }` when Debug and an archive differ (`"aps-environment" = { debug = "development", release = "production" }`). The Release configuration (`build ios --archive`) takes `release` in a second file, `<App>.release.entitlements`, only when a distribution profile signs the archive: `[ios] profile` named and `export` not `development`. Automatic signing archives with the team's development profile and takes Debug's (exporting for distribution re-signs it with the distribution profile's values), as does a development export. Two capabilities giving one key two values is an error naming both. `ferrotwin doctor` checks the profile grants each with its value (a profile's value ending in `*` grants what it starts; a value with an Xcode `$(…)` is checked by key): the one named in `[ios] profile` against Release's, automatic signing's development profile against Debug's |
 | `ios-info` | — | `INFOPLIST_KEY_<key>` build settings from ferrotwin.toml, and `InfoPlist.strings` per language when the value is `{ t = "ns:key" }` |
 | `ios-packages` | — | XcodeGen `packages`, linked to the app: `{ name, url, exact = "…" }` pins a version (`exactVersion`); `from = "…"` lets SwiftPM take a later one before the next major. Pin exactly, as `android-dependencies` does. `ferrotwin doctor` lists both for each capability. |
 | `ios-features.<feature>` | — | `info`: `ios-info` keys only when the app turns that Cargo feature on (ferrotwin-contacts' `address-book` needs `contacts-reason`) |
@@ -501,7 +501,7 @@ own commit before the capability that needs it.
 | ID | Gap | Today | Needed by |
 |---|---|---|---|
 | **G1** | **Done** (#26): a capability's `ios/Info.plist` fragment is merged into the app's partial Info.plist, with `$(ferrotwin:<key>)` values from ferrotwin.toml (the table above). | — | — |
-| **G2** | **Entitlements with values.** `ios-entitlements` writes each key as `<true/>`. | `ios.rs`, the `entitlements` block | remote push (`aps-environment` = `development`/`production`), sign-in (`com.apple.developer.applesignin` = `["Default"]`), any associated domains |
+| **G2** | **Done** (#27): `ios-entitlements` takes values, settings and one per configuration (the table above). | — | — |
 | **G3** | **The iOS application delegate.** The generated `TwinApp` has no `UIApplicationDelegate`, so nothing receives `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` or `didReceiveRemoteNotification:fetchCompletionHandler:`. | `ios.rs`, `app_swift` | remote push |
 | **G4** | **Done** (#29): `android-views = ["TwinMap"]` and `ios-views = ["TwinMap"]` in the metadata (table above). `Native("TwinMap", …)` is found in the capability, and the generated Kotlin imports it from the capability's namespace. A name shipped twice, or by a capability and the app, is an error naming both; so is a listed view its sources don't declare. | — | — |
 | **G5** | **Native arguments with values back** (C3: "callbacks with values"). A Native takes values, `bind(field)`, string and number literals, and actions without arguments (a row's index bound in). | `check.rs`, `NativeArg` | maps and web view, unless they use the controller pattern (below) |
@@ -511,10 +511,6 @@ own commit before the capability that needs it.
 
 Recommended shapes, for whoever builds them:
 
-- **G2:** `ios-entitlements` also takes a table, `{ "aps-environment" = "development" }` or
-  `{ "com.apple.developer.applesignin" = ["Default"] }`, with a ferrotwin.toml setting allowed as a
-  value. A release build may need a different value from a debug one, so fit the shape to the
-  `[ios]` signing settings and `build ios --archive`.
 - **G3:** a generated `TwinAppDelegate` (`@UIApplicationDelegateAdaptor`) that forwards the
   delegate calls to a list capabilities register with (`ios-delegate = "TwinPush.delegate"`).
 - **G4:** done, as `android-views` and `ios-views` (the metadata table).

@@ -481,8 +481,8 @@ impl Profile {
     }
 
     /// What's wrong with it for this app: the team, the app id, the kind, its age, and the
-    /// entitlements the app's capabilities ask for that it doesn't hold.
-    fn problems(&self, team: &str, bundle_id: &str, export: Export, now: &str, entitlements: &[&String]) -> Vec<String> {
+    /// entitlements the app's capabilities ask for (with their values) that it doesn't grant.
+    fn problems(&self, team: &str, bundle_id: &str, export: Export, now: &str, entitlements: &crate::plist::Dict) -> Vec<String> {
         let mut problems = Vec::new();
         if self.team != team {
             problems.push(format!("it's team {}'s, not {team}'s", self.team));
@@ -496,7 +496,8 @@ impl Profile {
         if !now.is_empty() && self.expires.as_str() < now {
             problems.push(format!("it expired {}", self.expires));
         }
-        let missing: Vec<_> = entitlements.iter().filter(|e| !self.entitlements.contains(&format!("<key>{e}</key>"))).map(|e| e.as_str()).collect();
+        let granted = self.entitlements.split_once("<dict>").map_or("", |(_, keys)| keys);
+        let missing = crate::entitlements::lacking(granted, entitlements);
         if !missing.is_empty() {
             problems.push(format!("it lacks {} (turn the capability on for the app id at developer.apple.com, then download the profile again)", missing.join(", ")));
         }
@@ -579,7 +580,13 @@ pub(crate) fn doctor(project: &Project) -> usize {
         }
     }
     let bundle_id = &project.config.app.id;
-    let entitlements: Vec<&String> = project.capabilities.iter().flat_map(|c| &c.meta.ios_entitlements).collect();
+    // An archive's (the profile named signs it), and a Debug build's (automatic signing's
+    // development profile).
+    let entitlements = crate::entitlements::Entitlements::of(project, &signing).unwrap_or_else(|e| {
+        println!("  FAIL    {e}");
+        problems += 1;
+        crate::entitlements::Entitlements::default()
+    });
     let now = Command::new("date").args(["-u", "+%Y-%m-%dT%H:%M:%SZ"]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let profiles = profiles();
     match &signing.profile {
@@ -588,7 +595,7 @@ pub(crate) fn doctor(project: &Project) -> usize {
                 println!("  FAIL    no provisioning profile \"{wanted}\" on this Mac: download it (Xcode › Settings › Accounts › Download Manual Profiles, or developer.apple.com)");
                 problems += 1;
             }
-            Some(profile) => match profile.problems(team, bundle_id, signing.export, &now, &entitlements)[..] {
+            Some(profile) => match profile.problems(team, bundle_id, signing.export, &now, &entitlements.release)[..] {
                 [] => println!("  ok      profile \"{}\" ({}), {} for {}, until {}", profile.name, profile.uuid, profile.kind.name(), profile.app_id, profile.expires),
                 ref problems_found => {
                     println!("  FAIL    profile \"{}\": {}", profile.name, problems_found.join("; "));
@@ -597,14 +604,14 @@ pub(crate) fn doctor(project: &Project) -> usize {
             },
         },
         None => {
-            let usable = profiles.iter().find(|p| p.problems(team, bundle_id, Export::Development, &now, &entitlements).is_empty());
+            let usable = profiles.iter().find(|p| p.problems(team, bundle_id, Export::Development, &now, &entitlements.debug).is_empty());
             match (usable, signing.provisioning_updates) {
                 (Some(profile), _) => println!("  ok      automatic signing has \"{}\" for {bundle_id}", profile.name),
                 (None, true) => println!("  note    no profile for {bundle_id} on this Mac yet: the first archive registers the app id and makes one"),
                 (None, false) => {
                     println!(
                         "  FAIL    no development profile for {bundle_id} on this Mac{}, and provisioning-updates = false keeps automatic signing from making one",
-                        if entitlements.is_empty() { String::new() } else { format!(" holding {}", entitlements.iter().map(|e| e.as_str()).collect::<Vec<_>>().join(", ")) }
+                        if entitlements.debug.is_empty() { String::new() } else { format!(" holding {}", entitlements.debug.iter().map(|(e, _)| e.as_str()).collect::<Vec<_>>().join(", ")) }
                     );
                     problems += 1;
                 }
@@ -781,10 +788,10 @@ mod tests {
         assert_eq!(store.kind, Export::AppStore);
 
         let now = "2026-11-08T00:00:00Z";
-        assert!(store.problems("Q1W2E3R4T5", "com.example.app", Export::AppStore, now, &[]).is_empty());
-        let time_sensitive = "com.apple.developer.usernotifications.time-sensitive".to_string();
+        assert!(store.problems("Q1W2E3R4T5", "com.example.app", Export::AppStore, now, &Vec::new()).is_empty());
+        let time_sensitive = vec![("com.apple.developer.usernotifications.time-sensitive".to_string(), crate::plist::Value::Bool(true))];
         assert_eq!(
-            store.problems("ABCDE12345", "dev.ferrotwin.notes", Export::Development, "2028-01-01T00:00:00Z", &[&time_sensitive]),
+            store.problems("ABCDE12345", "dev.ferrotwin.notes", Export::Development, "2028-01-01T00:00:00Z", &time_sensitive),
             [
                 "it's team Q1W2E3R4T5's, not ABCDE12345's",
                 "it's for Q1W2E3R4T5.com.example.app, not dev.ferrotwin.notes",
