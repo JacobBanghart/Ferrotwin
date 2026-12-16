@@ -553,7 +553,7 @@ internal object Screenshots {
             // A display shot would have the edge glow in it (and a secure window's black framed by
             // it, so not all black): hidden while the shot is taken.
             service.withoutGlow { shown ->
-                // On the main thread now, past take()'s caller: a throw answers here.
+                // On the main thread, or the caller's when no glow is up: a throw answers here.
                 runCatching { service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
                         shown()
