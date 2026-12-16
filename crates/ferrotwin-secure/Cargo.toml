@@ -6,7 +6,6 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
-log = "0.4"
 uniffi.workspace = true
 
 [package.metadata.ferrotwin]

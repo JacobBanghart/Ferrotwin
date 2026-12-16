@@ -1,6 +1,7 @@
 package dev.ferrotwin.secure
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -35,16 +36,47 @@ object TwinSecure {
     private const val KEYSTORE = "AndroidKeyStore"
 
     private lateinit var dir: File
+    private lateinit var keyguard: KeyguardManager
     private val lock = Any()
     /** The keys found or made, by access level: a Keystore lookup costs a few binder calls. */
     private val keys = HashMap<SecureAccess, SecretKey>()
 
     fun install(application: Application) {
         dir = File(application.noBackupFilesDir, "ferrotwin-secure")
+        keyguard = application.getSystemService(KeyguardManager::class.java)
         installSecurePlatform(Adapter)
         // Creating a Keystore key can take tens of milliseconds: not on the main thread at launch.
         // A call that comes first waits on the lock and creates it itself.
-        Thread({ synchronized(lock) { runCatching { SecureAccess.entries.forEach { key(it, create = true) } } } }, "ferrotwin-secure").start()
+        Thread({ synchronized(lock) { listOf(SecureAccess.AFTER_FIRST_UNLOCK, SecureAccess.WHEN_UNLOCKED).forEach { runCatching { key(it, create = true) } } } }, "ferrotwin-secure").start()
+    }
+
+    /** The access level's byte in a file: fixed here, not the generated enum's ordinal. */
+    private fun byte(access: SecureAccess): Byte = when (access) {
+        SecureAccess.AFTER_FIRST_UNLOCK -> 0
+        SecureAccess.WHEN_UNLOCKED -> 1
+    }
+
+    private fun access(byte: Byte): SecureAccess? = when (byte.toInt()) {
+        0 -> SecureAccess.AFTER_FIRST_UNLOCK
+        1 -> SecureAccess.WHEN_UNLOCKED
+        else -> null
+    }
+
+    /**
+     * What a Keystore failure means. A WhenUnlocked key used while the phone is locked fails with
+     * UserNotAuthenticatedException on Android 9–11, but from Android 12 with a plain
+     * InvalidKeyException (KM_ERROR_DEVICE_LOCKED isn't mapped): ask the keyguard instead.
+     */
+    private fun error(e: Exception, access: SecureAccess): SecureError = when {
+        e is UserNotAuthenticatedException -> SecureError.Locked
+        access == SecureAccess.WHEN_UNLOCKED && keyguard.isDeviceLocked -> SecureError.Locked
+        else -> failed(e)
+    }
+
+    /** Forgets a key the Keystore no longer has, so the next use finds or makes it again. */
+    private fun forget(access: SecureAccess) {
+        keys.remove(access)
+        runCatching { KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(alias(access)) }
     }
 
     private fun alias(access: SecureAccess) = when (access) {
@@ -80,17 +112,18 @@ object TwinSecure {
     private object Adapter : SecurePlatform {
         override fun store(key: String, value: ByteArray, access: SecureAccess): SecureError? = synchronized(lock) {
             try {
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.ENCRYPT_MODE, key(access, create = true))
-                cipher.updateAAD(key.toByteArray())
-                val sealed = cipher.doFinal(value)
-                val iv = cipher.iv
-                check(iv.size == IV_BYTES) { "IV of ${iv.size} bytes" }
+                val (iv, sealed) = try {
+                    seal(key, value, access)
+                } catch (e: KeyPermanentlyInvalidatedException) {
+                    // The key is gone (deleted, or a Keystore reset): make a new one and seal again.
+                    forget(access)
+                    seal(key, value, access)
+                }
                 dir.mkdirs()
                 val out = file(key)
                 val stream = out.startWrite()
                 try {
-                    stream.write(byteArrayOf(VERSION, access.ordinal.toByte()))
+                    stream.write(byteArrayOf(VERSION, byte(access)))
                     stream.write(iv)
                     stream.write(sealed)
                     out.finishWrite(stream)
@@ -99,11 +132,19 @@ object TwinSecure {
                     throw e
                 }
                 null
-            } catch (e: UserNotAuthenticatedException) {
-                SecureError.Locked
             } catch (e: Exception) {
-                failed(e)
+                error(e, access)
             }
+        }
+
+        /** The IV and the ciphertext with its tag. */
+        private fun seal(key: String, value: ByteArray, access: SecureAccess): Pair<ByteArray, ByteArray> {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key(access, create = true))
+            cipher.updateAAD(key.toByteArray())
+            val sealed = cipher.doFinal(value)
+            check(cipher.iv.size == IV_BYTES) { "IV of ${cipher.iv.size} bytes" }
+            return cipher.iv to sealed
         }
 
         override fun load(key: String): SecureRead = synchronized(lock) {
@@ -121,22 +162,20 @@ object TwinSecure {
                 return SecureRead(null, SecureError.Lost)
             }
             if (bytes.size < 2 + IV_BYTES + 16 || bytes[0] != VERSION) return lost()
-            val access = SecureAccess.entries.getOrNull(bytes[1].toInt()) ?: return lost()
+            val access = access(bytes[1]) ?: return lost()
             try {
                 val secret = key(access, create = false) ?: return lost()
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 cipher.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, bytes, 2, IV_BYTES))
                 cipher.updateAAD(key.toByteArray())
                 SecureRead(cipher.doFinal(bytes, 2 + IV_BYTES, bytes.size - 2 - IV_BYTES), null)
-            } catch (e: UserNotAuthenticatedException) {
-                SecureRead(null, SecureError.Locked)
             } catch (e: KeyPermanentlyInvalidatedException) {
-                keys.remove(access)
+                forget(access)
                 lost()
             } catch (e: AEADBadTagException) {
                 lost()
             } catch (e: Exception) {
-                SecureRead(null, failed(e))
+                SecureRead(null, error(e, access))
             }
         }
 

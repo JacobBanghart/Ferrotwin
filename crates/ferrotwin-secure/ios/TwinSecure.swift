@@ -1,6 +1,7 @@
 // ferrotwin-secure on iOS: Keychain generic passwords under the service "<bundle id>.ferrotwin",
 // one item per key, `…ThisDeviceOnly` so never in a backup or on a new phone. Keychain calls are
-// safe from any thread; each runs on the caller's.
+// safe from any thread; each runs on the caller's, one at a time (a store's add-then-update
+// mustn't interleave with a delete).
 
 import Foundation
 import Security
@@ -44,6 +45,8 @@ final class TwinSecure: SecurePlatform, @unchecked Sendable {
     }
 
     func load(key: String) -> SecureRead {
+        lock.lock()
+        defer { lock.unlock() }
         var query = item(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -57,11 +60,15 @@ final class TwinSecure: SecurePlatform, @unchecked Sendable {
     }
 
     func delete(key: String) -> SecureError? {
+        lock.lock()
+        defer { lock.unlock() }
         let status = SecItemDelete(item(key) as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound ? nil : error(status)
     }
 
     func deleteAll() -> SecureError? {
+        lock.lock()
+        defer { lock.unlock() }
         let all: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         let status = SecItemDelete(all as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound ? nil : error(status)
