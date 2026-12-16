@@ -38,6 +38,7 @@ mod ios_ship;
 mod jni;
 mod new;
 mod pins;
+mod plist;
 mod project;
 mod util;
 

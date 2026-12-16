@@ -17,6 +17,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 syn.workspace = true
 toml = "0.9"
+# A capability's Info.plist fragment, read to merge it into the app's (src/plist.rs).
+roxmltree = "0.21"
 # The Android icon, at the size Android draws it: decoded, scaled and encoded when generating.
 image = { version = "0.25", default-features = false, features = ["png"] }
 webp = { version = "0.3", default-features = false }

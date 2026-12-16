@@ -56,6 +56,8 @@ crates/ferrotwin-<name>/
     network-security.xml          optional, only with a feature that sets `network-security`
   ios/
     Twin<Name>.swift              `Twin<Name>.install()`, and the adapter
+    Info.plist                    optional: keys merged into the app's Info.plist (arrays, dictionaries)
+    Info.<feature>.plist          optional: the same, only with that Cargo feature on
 docs/reference/ferrotwin-<name>.md   the reference page (none of the seven has one yet; new ones do)
 examples/<app>/                   an example screen that uses it, its model tests and flows/
 ```
@@ -68,6 +70,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 | `android/AndroidManifest.xml` | that module's manifest; Gradle's manifest merger puts its permissions, services and receivers into the app's | — |
 | `android/proguard-rules.pro` | the module's `consumerProguardFiles`, kept by the app's R8 | — |
 | `ios/*.swift` | — | copied to `Sources/ferrotwin-<name>/`, compiled into the app's one Swift module (`ios.rs`, `generate`) |
+| `ios/Info.plist`, `ios/Info.<feature>.plist` | — | plists whose top-level `<dict>` is merged into the app's partial Info.plist (`App-Info.plist`; `ios.rs`, `with_fragments`; `plist.rs`); `Info.<feature>.plist` only when the app turns that Cargo feature on (phase 2 of location: `UIBackgroundModes` only with background location). Capabilities merge by package name, after the app's own keys: an array gains the entries it lacks, once each (two capabilities' `UIBackgroundModes`, the app's `CFBundleURLTypes` and one more), a dictionary merges key by key, and one key with two different values is an error naming who gave each. In a string value, `$(ferrotwin:<key>)` is the text of the capability's ferrotwin.toml setting, required (not `{ t = "…" }`: a fragment isn't translated); in a `<string>` of an `<array>`, `$(ferrotwin-each:<key>)` makes one entry per item of a list setting (`jobs = ["sync", "cleanup"]`, or words, `"sync cleanup"`). Keys aren't substituted; Xcode's own `$(…)` stay for Xcode. A key ferrotwin writes as a build setting (a capability's `ios-info`, the app's version, id, name, orientation, device family) is an error: usage strings stay in `ios-info`, which translates them. Not copied into Sources |
 | `name` | its section in the app's ferrotwin.toml | the same |
 | `android-namespace` | the module's namespace (default `dev.ferrotwin.<crate_name>`) | — |
 | `android-install` | `<that>(this)` in `TwinApplication.onCreate` | — |
@@ -497,7 +500,7 @@ own commit before the capability that needs it.
 
 | ID | Gap | Today | Needed by |
 |---|---|---|---|
-| **G1** | **Info.plist keys that aren't usage strings.** `ios-info` writes only `INFOPLIST_KEY_<key>` build settings with a string from ferrotwin.toml, and as we understand Xcode's generated Info.plist, those work only for keys Xcode knows (the usage descriptions are among them). Arrays and dictionaries (`UIBackgroundModes`, `BGTaskSchedulerPermittedIdentifiers`, `NSLocationTemporaryUsageDescriptionDictionary`, `CFBundleURLTypes` entries, `LSApplicationQueriesSchemes`) can't be expressed. | `ios.rs` writes a partial Info.plist for the app's own keys (`CFBundleURLTypes` for `links`, `NSPinnedDomains`) | background work, remote push, location (background), sign-in (Google on iOS) |
+| **G1** | **Done** (#26): a capability's `ios/Info.plist` fragment is merged into the app's partial Info.plist, with `$(ferrotwin:<key>)` values from ferrotwin.toml (the table above). | — | — |
 | **G2** | **Entitlements with values.** `ios-entitlements` writes each key as `<true/>`. | `ios.rs`, the `entitlements` block | remote push (`aps-environment` = `development`/`production`), sign-in (`com.apple.developer.applesignin` = `["Default"]`), any associated domains |
 | **G3** | **The iOS application delegate.** The generated `TwinApp` has no `UIApplicationDelegate`, so nothing receives `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` or `didReceiveRemoteNotification:fetchCompletionHandler:`. | `ios.rs`, `app_swift` | remote push |
 | **G4** | **Done** (#29): `android-views = ["TwinMap"]` and `ios-views = ["TwinMap"]` in the metadata (table above). `Native("TwinMap", …)` is found in the capability, and the generated Kotlin imports it from the capability's namespace. A name shipped twice, or by a capability and the app, is an error naming both; so is a listed view its sources don't declare. | — | — |
@@ -508,9 +511,6 @@ own commit before the capability that needs it.
 
 Recommended shapes, for whoever builds them:
 
-- **G1:** a capability's `ios/Info.plist` fragment, merged into the partial Info.plist the way
-  `android/AndroidManifest.xml` is merged by Gradle. Values written `$(ferrotwin:<key>)` come from
-  the capability's ferrotwin.toml section, required, as `ios-info` does.
 - **G2:** `ios-entitlements` also takes a table, `{ "aps-environment" = "development" }` or
   `{ "com.apple.developer.applesignin" = ["Default"] }`, with a ferrotwin.toml setting allowed as a
   value. A release build may need a different value from a debug one, so fit the shape to the

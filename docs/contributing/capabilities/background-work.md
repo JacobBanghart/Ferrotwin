@@ -135,10 +135,10 @@ screen's model exists in this process.
 
 ## Permissions, manifest, entitlements, store review
 
-- ferrotwin.toml `[background] jobs = "sync cleanup"`. A space-separated string fits today's
-  placeholders; a TOML array needs G1's list support. The CLI checks the names: lower-case, digits,
-  `-`.
-- iOS (**G1**): `BGTaskSchedulerPermittedIdentifiers` = each `<bundle id>.<name>`, and
+- ferrotwin.toml `[background] jobs = ["sync", "cleanup"]` (or words, `"sync cleanup"`, which
+  Android's placeholders take too). The CLI checks the names: lower-case, digits, `-`.
+- iOS (**G1**): `BGTaskSchedulerPermittedIdentifiers` = each `<bundle id>.<name>` (in the
+  capability's `ios/Info.plist`, `<string>$(PRODUCT_BUNDLE_IDENTIFIER).$(ferrotwin-each:jobs)</string>`), and
   `UIBackgroundModes` with `fetch` (short jobs) and `processing` (long ones).
 - Android: nothing beyond WorkManager's own manifest (it merges `RECEIVE_BOOT_COMPLETED`,
   `WAKE_LOCK` and its services).
