@@ -264,6 +264,123 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                 children
                     .push(
                         div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8f32))
+                            .children({
+                                let mut children: ::std::vec::Vec<
+                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                > = ::std::vec::Vec::new();
+                                children
+                                    .push(
+                                        {
+                                            let model = model.clone();
+                                            ui.button(
+                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                    "caps-share-text",
+                                                ),
+                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                    ::std::string::String::from("Share text"),
+                                                ),
+                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                &button_look,
+                                                move |_| {
+                                                    model.share_text();
+                                                },
+                                            )
+                                        }
+                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        {
+                                            let model = model.clone();
+                                            ui.button(
+                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                    "caps-share-file",
+                                                ),
+                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                    ::std::string::String::from("Share a file"),
+                                                ),
+                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                &button_look,
+                                                move |_| {
+                                                    model.share_file();
+                                                },
+                                            )
+                                        }
+                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        {
+                                            let model = model.clone();
+                                            ui.button(
+                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                    "caps-share-files",
+                                                ),
+                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                    ::std::string::String::from("Three files"),
+                                                ),
+                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                &button_look,
+                                                move |_| {
+                                                    model.share_files();
+                                                },
+                                            )
+                                        }
+                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                            })
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        div()
+                            .child(
+                                ::ferrotwin::__private::ViewText::view_text(&model.share()),
+                            )
+                            .text_size(px(16f32))
+                            .line_height(px(22f32))
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        {
+                            let set = {
+                                let model = model.clone();
+                                move |value: ::std::string::String| model.set_pasted(value)
+                            };
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    ui
+                                        .text_field(
+                                            &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                "caps-paste",
+                                            ),
+                                            model.pasted(),
+                                            &::std::string::String::from("Paste here"),
+                                            set,
+                                            None,
+                                            &field_look,
+                                            window,
+                                            cx,
+                                        ),
+                                )
+                        }
+                            .w_full()
+                            .into_any_element(),
+                    );
+                children
+                    .push(
+                        div()
                             .child(
                                 ::ferrotwin::__private::ViewText::view_text(
                                     &model.version_line(),

@@ -11,6 +11,7 @@ struct TwinApp: App {
         TwinHaptics.install()
         TwinPhotos.install()
         TwinPostHog.install()
+        TwinShare.install()
         start()
         TwinSaved.restore(); TwinNavigation.shared.start(root: "Capabilities")
     }

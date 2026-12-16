@@ -8,6 +8,7 @@ use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
 use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
+use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
 #[derive(Default)]
@@ -17,6 +18,8 @@ struct Phone {
     photo_options: Mutex<Vec<ferrotwin_photos::PickOptions>>,
     haptics: Mutex<Vec<Haptic>>,
     analytics: Mutex<Vec<String>>,
+    /// Each sheet shown: its id and what it shares.
+    sheets: Mutex<Vec<(u64, ShareItem)>>,
 }
 
 impl ContactsPlatform for Phone {
@@ -69,6 +72,15 @@ impl PostHogPlatform for Phone {
     }
 }
 
+impl SharePlatform for Phone {
+    fn show_share_sheet(&self, id: u64, item: ShareItem) {
+        self.sheets.lock().unwrap().push((id, item));
+    }
+    fn cache_dir(&self) -> String {
+        std::env::temp_dir().join("capabilities-model-cache").to_string_lossy().into_owned()
+    }
+}
+
 /// The installed platforms and the UI thread's queue are the process's: one test at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -78,6 +90,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_photos::install_photos_platform(phone.clone());
     ferrotwin_haptics::install_haptics_platform(phone.clone());
     ferrotwin_posthog::install_posthog_platform(phone.clone());
+    ferrotwin_share::install_share_platform(phone.clone());
     phone
 }
 
@@ -155,4 +168,39 @@ fn a_buzz_plays_and_analytics_without_a_key_sends_nothing() {
     assert_eq!(model.haptic(), "Played a warning");
     assert!(phone.analytics.lock().unwrap().is_empty(), "{:?}", phone.analytics.lock().unwrap());
     assert_eq!(model.analytics(), "Sent nothing: no PostHog key");
+}
+
+/// Text and a file from the data directory reach the sheet; the screen shows how each ended.
+#[test]
+fn a_share_shows_how_it_ended() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let data = std::env::temp_dir().join(format!("capabilities-model-data-{}", std::process::id()));
+    std::fs::create_dir_all(&data).unwrap();
+    ferrotwin::platform::platform_started(data.to_string_lossy().into_owned(), "en".into(), false, 0, true);
+    let model = CapabilitiesModel::shared();
+
+    model.share_text();
+    let (id, item) = phone.sheets.lock().unwrap()[0].clone();
+    assert_eq!(item.text.as_deref(), Some(capabilities::SHARED_TEXT));
+    ferrotwin_share::share_failed(id, ferrotwin_share::ShareError::Cancelled);
+    ferrotwin::task::settle();
+    assert_eq!(model.share(), "Cancelled");
+
+    model.share_file();
+    let (id, item) = phone.sheets.lock().unwrap()[1].clone();
+    assert_eq!(item.files.len(), 1);
+    assert_eq!(std::fs::read_to_string(&item.files[0].path).unwrap(), capabilities::SHARED_TEXT, "written before the sheet");
+    assert_eq!(item.files[0].mime_type, "text/plain");
+    ferrotwin_share::share_finished(id, ShareOutcome::Shared { target: Some("com.example.files".into()) });
+    ferrotwin::task::settle();
+    assert_eq!(model.share(), "Shared to com.example.files");
+
+    model.share_files();
+    let (id, item) = phone.sheets.lock().unwrap()[2].clone();
+    assert_eq!(item.files.len(), 3);
+    assert_eq!(item.url.as_deref(), Some(capabilities::SHARED_URL));
+    ferrotwin_share::share_finished(id, ShareOutcome::HandedOff);
+    ferrotwin::task::settle();
+    assert_eq!(model.share(), "HandedOff");
 }

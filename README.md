@@ -80,6 +80,7 @@ maestro test flows/
   | `ferrotwin-contacts` | pick a phone number or a contact with the platform's picker; look people up by name |
   | `ferrotwin-photos` | a photo from the camera or the library |
   | `ferrotwin-haptics` | tap, warning, error and alarm haptics |
+  | `ferrotwin-share` | the share sheet: text, a link or files, to what the user picks |
   | `ferrotwin-http` | HTTP through the platform's client, with certificate pins |
   | `ferrotwin-posthog` | PostHog analytics |
   | `ferrotwin-accessibility` | Android: an accessibility service that reads and drives other apps' screens |

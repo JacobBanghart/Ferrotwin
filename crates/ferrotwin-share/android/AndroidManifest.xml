@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No permission: the chooser needs none. -->
+    <application>
+        <!-- Files shared from the app's filesDir and cacheDir (res/xml/ferrotwin_share_paths.xml),
+             as content: URIs the chosen app may read, granted per share. Not exported. -->
+        <provider
+            android:name="dev.ferrotwin.share.ShareFileProvider"
+            android:authorities="${applicationId}.ferrotwin.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ferrotwin_share_paths" />
+        </provider>
+        <!-- Where the chooser reports the app the user picked. Not exported: only the share's own
+             PendingIntent reaches it. -->
+        <receiver
+            android:name="dev.ferrotwin.share.ChoiceReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

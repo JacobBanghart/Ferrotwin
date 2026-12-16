@@ -1,5 +1,10 @@
 # Share sheet: `ferrotwin-share`
 
+**Built** as ferrotwin-share (#16); docs/reference/ferrotwin-share.md is what it does. Where it
+differs from this spec: `SharePlatform` also has `cache_dir()` (Rust has no cache directory of its
+own to check files against), and from Android 15 the chooser reports its own Copy and Edit
+(`EXTRA_CHOOSER_RESULT`), which answer `Shared { target: Some("copy") }` and `Some("edit")`.
+
 **Size:** S. **Depends on:** nothing. **Suggested first:** the smallest one, with no permission, no
 SDK and no CLI change. It's a good first capability for learning the layout
 ([../capabilities.md](../capabilities.md)).
