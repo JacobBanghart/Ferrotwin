@@ -21,7 +21,7 @@ pub(crate) const DEPLOYMENT_TARGET: &str = "17.0";
 pub(crate) const TARGETS: [&str; 2] = ["aarch64-apple-ios", "aarch64-apple-ios-sim"];
 
 pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
-    project.check_natives("ios", "struct", |m| &m.ios_views, ferrotwin_dsl::swift::native_stubs)?;
+    project.check_natives(&crate::project::IOS_NATIVES, ferrotwin_dsl::swift::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
     let bench = Bench::load(&project.config.sections)?;
     let signing = crate::ios_ship::Signing::load(&project.config.sections)?.settings();
