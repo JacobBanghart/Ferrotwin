@@ -14,6 +14,7 @@ struct TwinApp: App {
         TwinPostHog.install()
         TwinSecure.install()
         TwinShare.install()
+        TwinWeb.install()
         start()
         TwinSaved.restore(); TwinNavigation.shared.start(root: "Capabilities")
     }

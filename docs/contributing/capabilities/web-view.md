@@ -1,5 +1,11 @@
 # Web view: `ferrotwin-web`
 
+**Part 1 built** as ferrotwin-web (#21); docs/reference/ferrotwin-web.md is what it does. Where it
+differs from this spec: Android's toolbar follows the system's light or dark scheme rather than the
+theme's `primary` (a capability's Kotlin can't read the app's theme), and `<queries>` lists
+`https:` VIEW intents beside the Custom Tabs service, so the default browser is seen and preferred
+when it has Custom Tabs. Part 2 is not built.
+
 **Size:** S for part 1 (the in-app browser), M for part 2 (an embedded web view, after G4).
 **Depends on:** part 2 needs G4 (views a capability ships). The JS bridge needs nothing more: it
 uses the controller pattern ([../capabilities.md](../capabilities.md), "Capabilities that are

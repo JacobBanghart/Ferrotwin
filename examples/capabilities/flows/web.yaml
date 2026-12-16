@@ -1,0 +1,64 @@
+# The in-app browser, from Rust (ferrotwin-web): a page in a Custom Tab (Android) or
+# SFSafariViewController (iOS), and back. Android answers as the tab opens (HandedOff: Custom Tabs
+# report no closing); iOS when Done closes it (Closed). A file: URL is refused in Rust, with no
+# browser. The page is ferrotwin's repository: its host shows in the toolbar even without a network.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: web-not-web
+- tapOn:
+    id: web-not-web
+- assertVisible:
+    id: web-status
+    text: "Not shown: not an https: or http: URL"
+
+- tapOn:
+    id: web-browse
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # A fresh phone's Chrome asks about an account first, once.
+      - extendedWaitUntil:
+          visible: "github.com.*|Use without an account"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible: Use without an account
+          commands:
+            - tapOn: Use without an account
+      - runFlow:
+          when:
+            visible: No thanks
+          commands:
+            - tapOn: No thanks
+      - extendedWaitUntil:
+          visible: "github.com.*"
+          timeout: 15000
+      - takeScreenshot: ${OUT}-web
+      # Back closes the tab (a first run can leave one more behind it).
+      - repeat:
+          times: 3
+          while:
+            notVisible:
+              id: web-browse
+          commands:
+            - back
+      - assertVisible:
+          id: web-status
+          text: HandedOff
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: Done
+          timeout: 15000
+      - takeScreenshot: ${OUT}-web
+      - tapOn: Done
+      - assertVisible:
+          id: web-status
+          text: Closed

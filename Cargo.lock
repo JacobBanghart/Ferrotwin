@@ -875,6 +875,7 @@ dependencies = [
  "ferrotwin-posthog",
  "ferrotwin-secure",
  "ferrotwin-share",
+ "ferrotwin-web",
  "serde_json",
  "uniffi",
 ]
@@ -1888,6 +1889,15 @@ dependencies = [
 
 [[package]]
 name = "ferrotwin-speech"
+version = "0.5.0"
+dependencies = [
+ "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-web"
 version = "0.5.0"
 dependencies = [
  "ferrotwin",

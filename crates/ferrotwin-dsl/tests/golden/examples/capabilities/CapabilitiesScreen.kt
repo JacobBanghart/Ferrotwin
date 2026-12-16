@@ -153,6 +153,8 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var locationPermission: String by mutableStateOf(model.locationPermission())
         private set
+    var web: String by mutableStateOf(model.web())
+        private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
         private set
     var versionLine: String by mutableStateOf(model.versionLine())
@@ -188,6 +190,7 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "secure_timing" -> this.secureTiming = model.secureTiming()
                 "location_fix" -> this.locationFix = model.locationFix()
                 "location_permission" -> this.locationPermission = model.locationPermission()
+                "web" -> this.web = model.web()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
@@ -422,6 +425,29 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
             text = store.locationFix,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.testTag("location-fix"),
+        )
+        Row(
+            modifier = Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { store.model.openPage() },
+                modifier = Modifier.testTag("web-browse"),
+            ) {
+                Text("Open a page")
+            }
+            TextButton(
+                onClick = { store.model.openFileUrl() },
+                modifier = Modifier.testTag("web-not-web"),
+            ) {
+                Text("Open a file")
+            }
+        }
+        Text(
+            text = store.web,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("web-status"),
         )
         Text(
             text = store.locationCountLine,

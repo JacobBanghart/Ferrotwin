@@ -1,5 +1,5 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics, the share sheet, secure storage and location, from Rust, one button each, with
+//! analytics, the share sheet, secure storage, location and the in-app browser, from Rust, one button each, with
 //! what each answered. It's here so that `scripts/verify` compiles every capability's adapters
 //! (one no example installs is compiled by nothing), and so flows/ can drive the real ones on a
 //! phone.
@@ -9,6 +9,7 @@ use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationR
 use ferrotwin_photos::{Photo, PickOptions, Source};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
+use ferrotwin_web::{WebClosed, WebError};
 use std::sync::Mutex;
 
 /// The running location watch, while "Follow" is on: dropping it stops the updates.
@@ -50,6 +51,18 @@ pub fn share_answer(result: Result<ShareOutcome, ShareError>) -> String {
         Ok(ShareOutcome::HandedOff) => "HandedOff".into(),
         Err(ShareError::Cancelled) => "Cancelled".into(),
         Err(e) => format!("Not shared: {e}"),
+    }
+}
+
+/// The page "Open a page" shows in the in-app browser.
+pub const WEB_PAGE: &str = SHARED_URL;
+
+/// How the in-app browser ended, on the screen.
+pub fn web_answer(result: Result<WebClosed, WebError>) -> String {
+    match result {
+        Ok(WebClosed::Closed) => "Closed".into(),
+        Ok(WebClosed::HandedOff) => "HandedOff".into(),
+        Err(e) => format!("Not shown: {e}"),
     }
 }
 
@@ -107,6 +120,8 @@ ferrotwin::screen! {
         /// when the prompt answers. A field, not a computed value: the screen re-reads a
         /// computed value only when a field changes, and the OS's permission isn't one.
         location_permission: String,
+        /// How the in-app browser ended.
+        web: String,
     }
 
     impl Capabilities {
@@ -277,6 +292,21 @@ ferrotwin::screen! {
             format!("{} fixes", self.location_count)
         }
 
+        fn open_page(&mut self) {
+            Self::browse(WEB_PAGE);
+        }
+
+        /// A URL the in-app browser can't show: refused in Rust, with no browser.
+        fn open_file_url(&mut self) {
+            Self::browse("file:///etc/hosts");
+        }
+
+        fn browse(url: &str) {
+            ferrotwin_web::browse(url, |result| {
+                CapabilitiesModel::shared().update(|s| s.web = web_answer(result));
+            });
+        }
+
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
             ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
@@ -328,6 +358,11 @@ ferrotwin::screen! {
                 Button("Stop", action: stop_following, style: plain, id: "location-stop")
             }
             Text(location_fix, id: "location-fix")
+            Row(gap: 8) {
+                Button("Open a page", action: open_page, id: "web-browse")
+                Button("Open a file", action: open_file_url, style: plain, id: "web-not-web")
+            }
+            Text(web, id: "web-status")
             Text(location_count_line, id: "location-count")
             Text(version_line, style: caption, id: "caps-version")
         }

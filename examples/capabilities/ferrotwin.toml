@@ -1,5 +1,5 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
-# ferrotwin-share, ferrotwin-secure and ferrotwin-location, one button each, and what each answered. flows/
+# ferrotwin-share, ferrotwin-secure, ferrotwin-location and ferrotwin-web, one button each, and what each answered. flows/
 # drives the real adapters on a phone.
 
 [app]
