@@ -141,6 +141,14 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var pasted: String by mutableStateOf(model.pasted())
         private set
+    var secureKey: String by mutableStateOf(model.secureKey())
+        private set
+    var secureValue: String by mutableStateOf(model.secureValue())
+        private set
+    var secureStatus: String by mutableStateOf(model.secureStatus())
+        private set
+    var secureTiming: String by mutableStateOf(model.secureTiming())
+        private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
         private set
     var versionLine: String by mutableStateOf(model.versionLine())
@@ -168,6 +176,10 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "analytics" -> this.analytics = model.analytics()
                 "share" -> this.share = model.share()
                 "pasted" -> this.pasted = model.pasted()
+                "secure_key" -> this.secureKey = model.secureKey()
+                "secure_value" -> this.secureValue = model.secureValue()
+                "secure_status" -> this.secureStatus = model.secureStatus()
+                "secure_timing" -> this.secureTiming = model.secureTiming()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
@@ -184,10 +196,20 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore = CapabilitiesStore.shared) {
-    @Suppress("NAME_SHADOWING")
-    val modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CapabilitiesPart1(store)
+    }
+}
+
+/** CapabilitiesScreen's piece with `caps-pick-contact`. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
+    Column(
+        modifier = Modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -305,12 +327,60 @@ fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore =
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("caps-paste"),
         )
+        OutlinedTextField(
+            value = store.secureKey,
+            onValueChange = { store.model.setSecureKey(it) },
+            placeholder = { Text("Key (token)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("secure-key"),
+        )
+        OutlinedTextField(
+            value = store.secureValue,
+            onValueChange = { store.model.setSecureValue(it) },
+            placeholder = { Text("Secret value") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("secure-value"),
+        )
+        Row(
+            modifier = Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { store.model.saveSecret() },
+                modifier = Modifier.testTag("secure-save"),
+            ) {
+                Text("Save")
+            }
+            TextButton(
+                onClick = { store.model.loadSecret() },
+                modifier = Modifier.testTag("secure-load"),
+            ) {
+                Text("Load")
+            }
+            TextButton(
+                onClick = { store.model.deleteSecret() },
+                modifier = Modifier.testTag("secure-delete"),
+            ) {
+                Text("Delete")
+            }
+        }
+        Text(
+            text = store.secureStatus,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("secure-status"),
+        )
+        Text(
+            text = store.secureTiming,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("secure-timing"),
+        )
         Text(
             text = store.versionLine,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("caps-version"),
         )
-        Spacer(Modifier.weight(1f))
     }
 }

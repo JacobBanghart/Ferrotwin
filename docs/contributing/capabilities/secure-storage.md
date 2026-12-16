@@ -1,5 +1,12 @@
 # Secure storage: `ferrotwin-secure`
 
+**Built** as ferrotwin-secure (#17); docs/reference/ferrotwin-secure.md is what it does. Where it
+differs from this spec: the trait answers with values (`Option<SecureError>`, a `SecureRead`
+record) rather than throwing, the fallback this spec allows, so nothing depends on how UniFFI maps
+a foreign exception; each Android file also records its access level (a byte after the version),
+so a read knows which Keystore key to use; and the adapter keeps the Keystore key handles once
+found. A warm read takes 3.5–4.8 ms on an API 36 emulator, inside the 5 ms criterion.
+
 **Size:** M. **Depends on:** nothing. **Needed by:** sign-in (refresh tokens), and any app that
 keeps a secret (an API token, a database key).
 

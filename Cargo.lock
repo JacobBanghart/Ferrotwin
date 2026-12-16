@@ -872,6 +872,7 @@ dependencies = [
  "ferrotwin-haptics",
  "ferrotwin-photos",
  "ferrotwin-posthog",
+ "ferrotwin-secure",
  "ferrotwin-share",
  "serde_json",
  "uniffi",
@@ -1847,6 +1848,13 @@ version = "0.5.0"
 dependencies = [
  "log",
  "serde_json",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-secure"
+version = "0.5.0"
+dependencies = [
  "uniffi",
 ]
 

@@ -1,0 +1,17 @@
+[package]
+name = "ferrotwin-secure"
+description = "Small secrets kept encrypted on the phone from Rust: the iOS Keychain, the Android Keystore"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "secure"
+android-namespace = "dev.ferrotwin.secure"
+android-install = "dev.ferrotwin.secure.TwinSecure.install"
+ios-install = "TwinSecure.install"
+# Keychain Services.
+ios-frameworks = ["Security"]
