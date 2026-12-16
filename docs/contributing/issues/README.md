@@ -9,7 +9,7 @@ spec, what blocks it, and an acceptance checklist taken from the spec.
 |---|---|---|---|
 | [share.md](share.md) | S | capability, good first issue | nothing |
 | [secure-storage.md](secure-storage.md) | M | capability | nothing |
-| [g6-doctor-capability-pins.md](g6-doctor-capability-pins.md) | S | cli, good first issue | nothing |
+| [g6-doctor-capability-pins.md](g6-doctor-capability-pins.md) (done, #30) | S | cli, good first issue | nothing |
 | [biometrics.md](biometrics.md) | S–M | capability, needs decision | the Android prompt decision; maybe G7 |
 | [location.md](location.md) | M | capability | nothing (phase 1) |
 | [sign-in.md](sign-in.md) | L | capability, needs decision | G2 for Apple; secure storage recommended |

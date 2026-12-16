@@ -291,13 +291,57 @@ pub struct AndroidFeature {
     pub permissions: Vec<String>,
 }
 
-/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", from = "3.0.0" }`; the
-/// product linked is the package's name.
+/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", exact = "3.56.0" }`; the
+/// product linked is the package's name. `exact` pins that version; `from` takes it or any later
+/// one before the next major (SwiftPM's "up to next major"), so the SDK an app gets can move.
+///
+/// Unknown keys are ignored, as they were before `exact` (a capability that carried one still
+/// loads); a misspelled `exact` or `from` leaves neither, which [`SwiftPackage::version`] refuses.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub struct SwiftPackage {
     pub name: String,
     pub url: String,
-    pub from: String,
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub exact: Option<String>,
+}
+
+/// A capability's `[package.metadata.ferrotwin]`, read and checked; errors name its Cargo.toml.
+fn capability_meta(manifest: &str, value: &serde_json::Value) -> Result<CapabilityMeta, String> {
+    let meta: CapabilityMeta = serde_json::from_value(value.clone()).map_err(|e| format!("{manifest}: [package.metadata.ferrotwin]: {e}"))?;
+    for swift in &meta.ios_packages {
+        swift.version().map_err(|e| format!("{manifest}: [package.metadata.ferrotwin] {e}"))?;
+    }
+    Ok(meta)
+}
+
+/// How a Swift package's version is pinned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SwiftVersion<'a> {
+    Exact(&'a str),
+    From(&'a str),
+}
+
+impl SwiftPackage {
+    /// Its version: one of `exact` and `from`.
+    pub fn version(&self) -> Result<SwiftVersion<'_>, String> {
+        match (&self.exact, &self.from) {
+            (Some(exact), None) => Ok(SwiftVersion::Exact(exact)),
+            (None, Some(from)) => Ok(SwiftVersion::From(from)),
+            (Some(_), Some(_)) => Err(format!("ios-packages {}: `exact` and `from`; give one", self.name)),
+            (None, None) => Err(format!("ios-packages {}: no version; give `exact = \"…\"` (or `from`)", self.name)),
+        }
+    }
+}
+
+impl std::fmt::Display for SwiftVersion<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            SwiftVersion::Exact(v) => write!(f, "{v} (exact)"),
+            SwiftVersion::From(v) => write!(f, "{v} or later before the next major"),
+        }
+    }
 }
 
 impl Capability {
@@ -404,8 +448,7 @@ impl Project {
                 return Err(format!("{}: [package.metadata.twinui] is [package.metadata.ferrotwin] now (docs/upgrading.md, \"twinui is now ferrotwin\")", package.manifest_path));
             }
             let Some(ferrotwin) = package.metadata.as_ref().and_then(|m| m.get("ferrotwin")) else { continue };
-            let meta: CapabilityMeta = serde_json::from_value(ferrotwin.clone())
-                .map_err(|e| format!("{}: [package.metadata.ferrotwin]: {e}", package.manifest_path))?;
+            let meta = capability_meta(package.manifest_path.as_str(), ferrotwin)?;
             capabilities.push(Capability {
                 package: package.name.clone(),
                 crate_name: package.name.replace('-', "_"),
@@ -926,6 +969,37 @@ mod tests {
         assert!(capability.adds_network_security());
         assert_eq!(capability.android_dependencies().collect::<Vec<_>>(), ["always:a:1", "only:b:1"]);
         assert_eq!(capability.android_repositories().collect::<Vec<_>>(), ["https://always", "https://only"]);
+    }
+
+    /// A Swift package is pinned one way: `exact` or `from`, never both or neither.
+    #[test]
+    fn a_swift_package_has_one_version() {
+        let package = |json: serde_json::Value| serde_json::from_value::<SwiftPackage>(json).unwrap();
+        let base = |extra: serde_json::Value| {
+            let mut json = serde_json::json!({ "name": "Sdk", "url": "https://example.com/sdk" });
+            json.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            package(json)
+        };
+        assert_eq!(base(serde_json::json!({ "exact": "1.0.0" })).version(), Ok(SwiftVersion::Exact("1.0.0")));
+        assert_eq!(base(serde_json::json!({ "from": "1.0.0" })).version(), Ok(SwiftVersion::From("1.0.0")));
+        assert!(base(serde_json::json!({ "exact": "1.0.0", "from": "1.0.0" })).version().unwrap_err().contains("`exact` and `from`"));
+        assert!(base(serde_json::json!({})).version().unwrap_err().contains("no version"));
+        // A misspelled key is ignored, as before `exact`, and leaves no version.
+        assert!(base(serde_json::json!({ "exactly": "1.0.0" })).version().unwrap_err().contains("no version"));
+    }
+
+    /// The check runs where a capability is loaded, and names its Cargo.toml.
+    #[test]
+    fn a_capability_with_two_versions_or_none_does_not_load() {
+        let meta = |packages: serde_json::Value| capability_meta("/x/sdk/Cargo.toml", &serde_json::json!({ "name": "sdk", "ios-packages": packages }));
+        assert!(meta(serde_json::json!([{ "name": "Sdk", "url": "https://example.com/sdk", "exact": "1.0.0" }])).is_ok());
+        for packages in [
+            serde_json::json!([{ "name": "Sdk", "url": "https://example.com/sdk", "exact": "1.0.0", "from": "1.0.0" }]),
+            serde_json::json!([{ "name": "Sdk", "url": "https://example.com/sdk" }]),
+        ] {
+            let error = meta(packages).err().expect("refused");
+            assert!(error.starts_with("/x/sdk/Cargo.toml: [package.metadata.ferrotwin] ios-packages Sdk:"), "{error}");
+        }
     }
 
     #[test]
