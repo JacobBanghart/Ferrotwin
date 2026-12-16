@@ -39,6 +39,8 @@ pub enum SecureAccess {
     /// Only while the phone is unlocked. iOS's `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`;
     /// Android's `setUnlockedDeviceRequired` from Android 9 (API 28). Before Android 9 it isn't
     /// enforced, and behaves as [`SecureAccess::AfterFirstUnlock`].
+    /// Reading one while locked is `Locked` everywhere; storing one while locked is `Locked` too,
+    /// except on Android 9–11, whose Keystore lets it encrypt.
     WhenUnlocked,
 }
 
@@ -49,8 +51,8 @@ pub enum SecureError {
     /// unlocked since it started.
     Locked,
     /// The value was there but can't be read any more: its key is gone (a Keystore reset) or the
-    /// data is damaged. It has been deleted, so the
-    /// next `get` answers `None`; the app starts over (signs in again).
+    /// data is damaged. It has been deleted, so the next `get` answers `None`; the app starts
+    /// over (signs in again).
     Lost,
     /// A key that isn't 1–128 of `A-Z a-z 0-9 . _ -`.
     BadKey { key: String },

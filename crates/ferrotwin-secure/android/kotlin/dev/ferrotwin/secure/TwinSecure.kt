@@ -111,14 +111,19 @@ object TwinSecure {
 
     private object Adapter : SecurePlatform {
         override fun store(key: String, value: ByteArray, access: SecureAccess): SecureError? = synchronized(lock) {
-            try {
-                val (iv, sealed) = try {
+            val (iv, sealed) = try {
+                try {
                     seal(key, value, access)
                 } catch (e: KeyPermanentlyInvalidatedException) {
                     // The key is gone (deleted, or a Keystore reset): make a new one and seal again.
                     forget(access)
                     seal(key, value, access)
                 }
+            } catch (e: Exception) {
+                return error(e, access)
+            }
+            // Writing the file: its failures are I/O, never the lock.
+            try {
                 dir.mkdirs()
                 val out = file(key)
                 val stream = out.startWrite()
@@ -133,7 +138,7 @@ object TwinSecure {
                 }
                 null
             } catch (e: Exception) {
-                error(e, access)
+                failed(e)
             }
         }
 
