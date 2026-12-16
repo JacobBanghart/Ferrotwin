@@ -2,7 +2,7 @@
 
 Web pages without leaving the app: the system's in-app browser, for terms, a help article or a
 receipt. iOS's `SFSafariViewController`; Android's Custom Tabs (`androidx.browser`) in the user's
-browser, or that browser itself where none has Custom Tabs.
+default browser if it has them, else in one that does, or the browser itself where none has them.
 
 An embedded web view inside a screen, with a bridge to Rust, is planned
 (docs/contributing/capabilities/web-view.md, part 2); this is part 1.
@@ -15,8 +15,9 @@ ferrotwin-web = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.
 ```
 
 No ferrotwin.toml keys, no permission on either platform. The crate's Android manifest declares
-`<queries>` for the browsers that have Custom Tabs and those that open `https:` links, which
-Android 11 and later need for the app to see them. It depends on `androidx.browser`.
+`<queries>` for the browsers that have Custom Tabs (it picks one of them) and for those that open
+`https:` links (so it can tell whether the default browser is one), which Android 11 and later need
+for the app to see them. It depends on `androidx.browser`.
 
 ## The API
 
@@ -43,12 +44,15 @@ How it ends, by platform:
 
 Errors:
 - `NotWeb`: not an `https:` or `http:` URL with a host.
-- `Busy`: a browser from an earlier call is up (iOS). It keeps its answer.
-- `Unavailable`: no platform installed, no screen in front to show it from, or no browser on the phone.
+- `Busy`: a browser from an earlier call is up (iOS), or on Android not yet opened (two calls in one
+  action). It keeps its answer. Android's slot frees as the tab opens, so a double tap whose taps
+  both land opens two tabs, one over the other.
+- `Unavailable`: no platform installed, no screen in front to show it from (on Android, the app in
+  the background too: Android starts nothing from there), or no browser on the phone.
 - `Failed { message }`: anything else.
 
 What Rust checks (the URL, a platform, one browser at a time) is answered at once, without a
-browser. The URL is trimmed first.
+browser. The URL is trimmed first, and its scheme lower-cased.
 
 ## Which to use: `browse` or ferrotwin-links' `open`
 

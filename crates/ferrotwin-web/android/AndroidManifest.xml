@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- No permission. From Android 11 an app sees only the apps it declares: the browsers that
-         have Custom Tabs, and those that open web pages at all (where none has them). -->
+         have Custom Tabs, which it picks one from, and those that open https: links, so it can
+         tell whether the default browser is one of them. -->
     <queries>
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />

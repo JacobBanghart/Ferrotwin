@@ -21,61 +21,70 @@ final class TwinWeb: WebPlatform, @unchecked Sendable {
     }
 }
 
-/// The browser that's up, and its delegate: UIKit's, so the main actor's.
+/// The browsers' delegate: UIKit's, so the main actor's.
 @MainActor
 private final class Presenter: NSObject, SFSafariViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     static let shared = Presenter()
 
-    /// The browser that's up, and its id.
-    private var showing: (id: UInt64, controller: SFSafariViewController)?
+    /// Where each browser keeps its [Answer], which goes (and answers) when the browser does.
+    private static var answerKey: UInt8 = 0
 
     func show(id: UInt64, url: String) {
         // Rust checked it's http(s); SFSafariViewController raises on any other scheme.
-        guard let target = URL(string: url), let scheme = target.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+        guard let target = URL(string: url), let scheme = target.scheme, scheme == "https" || scheme == "http" else {
             return browseFailed(id: id, error: .notWeb)
         }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
         while let presented = top?.presentedViewController { top = presented }
-        // A controller on its way out, or not in a window, presents nothing and calls nothing.
+        // UIKit refuses to present from a controller that's going away or off screen, with only a
+        // log line and no delegate call. (presentedViewController isn't set at once for a browser,
+        // which runs out of process, so it can't tell afterwards: the Answer's deinit does.)
         guard let top, !top.isBeingDismissed, !top.isBeingPresented, top.viewIfLoaded?.window != nil else {
             return browseFailed(id: id, error: .unavailable)
         }
         let browser = SFSafariViewController(url: target)
         browser.delegate = self
         browser.dismissButtonStyle = .done
-        showing = (id, browser)
-        // Swiped away: not a Done tap, and safariViewControllerDidFinish isn't called.
+        objc_setAssociatedObject(browser, &Self.answerKey, Answer(id: id), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        // Swiped away as a sheet: not a Done tap.
         browser.presentationController?.delegate = self
         top.present(browser, animated: true)
-        // UIKit refused it with only a log line, and no delegate call will come: answer now, not never.
-        if top.presentedViewController !== browser { finish(browser, .failed(.unavailable)) }
     }
 
     /// Done.
     func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
-        finish(controller, .closed)
+        Self.answer(of: controller)?.send(.closed)
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
         if let browser = presentationController.presentedViewController as? SFSafariViewController {
-            finish(browser, .closed)
+            Self.answer(of: browser)?.send(.closed)
         }
     }
 
-    private enum End {
-        case closed
-        case failed(WebError)
+    private static func answer(of browser: SFSafariViewController) -> Answer? {
+        objc_getAssociatedObject(browser, &answerKey) as? Answer
+    }
+}
+
+/// The answer to one browser, sent once. If the browser goes without a delegate call (a `present`
+/// UIKit refused, a presenter dismissed under it), this goes with it and answers Closed: Rust's
+/// one-browser slot is never left taken.
+private final class Answer: @unchecked Sendable {
+    private let id: UInt64
+    private var sent = false
+    private let lock = NSLock()
+
+    init(id: UInt64) { self.id = id }
+
+    func send(_ closed: WebClosed) {
+        lock.lock()
+        let first = !sent
+        sent = true
+        lock.unlock()
+        if first { browseFinished(id: id, closed: closed) }
     }
 
-    /// Answers the browser `controller`, once: a second end for it, or one for a browser that
-    /// isn't up, does nothing.
-    private func finish(_ controller: SFSafariViewController, _ end: End) {
-        guard let (id, up) = showing, up === controller else { return }
-        showing = nil
-        switch end {
-        case .closed: browseFinished(id: id, closed: .closed)
-        case let .failed(error): browseFailed(id: id, error: error)
-        }
-    }
+    deinit { send(.closed) }
 }

@@ -22,7 +22,8 @@
 //! | Closed (Done, or swiped away) | — | `Ok(Closed)` |
 //!
 //! One browser at a time from here: a second [`browse`] while iOS's is up answers
-//! [`WebError::Busy`]. Android's answers as it opens, so it's never busy.
+//! [`WebError::Busy`]. Android's answers as it opens, so only calls made before it has (two in
+//! one action) are busy; a double tap that lands twice opens two tabs, one over the other.
 
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -101,10 +102,9 @@ pub fn browse(url: &str, answer: impl FnOnce(Result<WebClosed, WebError>) + Send
         ferrotwin::task::on_main(move || answer(Err(error)));
     };
     let answer: Answer = Box::new(answer);
-    let url = url.trim();
-    if !is_web(url) {
+    let Some(url) = web_url(url) else {
         return refuse(WebError::NotWeb, answer);
-    }
+    };
     let platform = PLATFORM.read().unwrap_or_else(PoisonError::into_inner).clone();
     let Some(platform) = platform else {
         return refuse(WebError::Unavailable, answer);
@@ -118,21 +118,24 @@ pub fn browse(url: &str, answer: impl FnOnce(Result<WebClosed, WebError>) + Send
         }
         *showing = Some((id, answer));
     }
-    platform.browse(id, url.to_owned());
+    platform.browse(id, url);
 }
 
-/// Whether `url` is `https://host…` or `http://host…` (the scheme in any case), with nothing a
-/// URL can't hold: no whitespace or control characters.
-fn is_web(url: &str) -> bool {
-    let Some((scheme, rest)) = url.split_once("://") else { return false };
-    if !scheme.eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("http") {
-        return false;
+/// `url` trimmed, if it's `https://host…` or `http://host…` with nothing a URL can't hold (no
+/// whitespace or control characters), with its scheme in lower case: Android matches a scheme
+/// case by case, and iOS's browser refuses any but these two.
+fn web_url(url: &str) -> Option<String> {
+    let url = url.trim();
+    let (scheme, rest) = url.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "https" && scheme != "http" {
+        return None;
     }
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    // The host, after any user info and before any port.
+    // The host, after any user info and before any port: an IPv6 address in brackets, closed.
     let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
-    let host = if host.starts_with('[') { host.split_inclusive(']').next().unwrap_or("") } else { host.split(':').next().unwrap_or("") };
-    !host.is_empty() && host != "[]" && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+    let host = if host.starts_with('[') { host.find(']').map(|end| &host[..=end])? } else { host.split(':').next().unwrap_or("") };
+    (!host.is_empty() && host != "[]" && !url.chars().any(|c| c.is_whitespace() || c.is_control())).then(|| format!("{scheme}://{rest}"))
 }
 
 /// The native adapter, when the browser with `id` closed (iOS) or opened (Android).
@@ -234,6 +237,7 @@ mod tests {
             "https://exa mple.com",
             "https://example.com/\npath",
             "intent://example.com#Intent;end",
+            "https://[::1/x",
         ] {
             let got = ask(url);
             assert!(got.lock().unwrap().is_empty(), "{url:?}: the refusal waits for the action to end too");
@@ -242,9 +246,16 @@ mod tests {
         }
         assert!(phone.shown.lock().unwrap().is_empty());
 
-        for url in ["https://example.com", "HTTP://example.com:8080/a", "https://user:pw@example.com/", "https://[::1]:8443/x", "http://10.0.2.2/"] {
+        for (url, shown) in [
+            ("https://example.com", "https://example.com"),
+            ("HTTP://example.com:8080/a", "http://example.com:8080/a"),
+            ("https://user:pw@example.com/", "https://user:pw@example.com/"),
+            ("https://[::1]:8443/x", "https://[::1]:8443/x"),
+            ("http://10.0.2.2/", "http://10.0.2.2/"),
+        ] {
             let got = ask(url);
-            let id = phone.shown.lock().unwrap().last().unwrap().0;
+            let (id, given) = phone.shown.lock().unwrap().last().unwrap().clone();
+            assert_eq!(given, shown, "the scheme in lower case");
             browse_finished(id, WebClosed::HandedOff);
             ferrotwin::task::settle();
             assert_eq!(*got.lock().unwrap(), [Ok(WebClosed::HandedOff)], "{url}");
