@@ -157,6 +157,8 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var backgroundStatus: String by mutableStateOf(model.backgroundStatus())
         private set
+    var webViewStatus: String by mutableStateOf(model.webViewStatus())
+        private set
     var backgroundRuns: String by mutableStateOf(model.backgroundRuns())
         private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
@@ -166,6 +168,10 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
     var hasPhoto: Boolean by mutableStateOf(model.hasPhoto())
         private set
     var locationCountLine: String by mutableStateOf(model.locationCountLine())
+        private set
+    var webViewMessagesLine: String by mutableStateOf(model.webViewMessagesLine())
+        private set
+    var webViewLoadsLine: String by mutableStateOf(model.webViewLoadsLine())
         private set
 
     /** What changed off the main thread since the last refresh posted. */
@@ -196,11 +202,14 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "location_permission" -> this.locationPermission = model.locationPermission()
                 "web" -> this.web = model.web()
                 "background_status" -> this.backgroundStatus = model.backgroundStatus()
+                "web_view_status" -> this.webViewStatus = model.webViewStatus()
                 "background_runs" -> this.backgroundRuns = model.backgroundRuns()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
                 "location_count_line" -> this.locationCountLine = model.locationCountLine()
+                "web_view_messages_line" -> this.webViewMessagesLine = model.webViewMessagesLine()
+                "web_view_loads_line" -> this.webViewLoadsLine = model.webViewLoadsLine()
             }
         }
     }
@@ -508,4 +517,42 @@ private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag("caps-version"),
     )
+    TwinWebView(
+        web = "demo",
+        height = 220.0,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        text = store.webViewStatus,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("webview-status"),
+    )
+    Text(
+        text = store.webViewMessagesLine,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("webview-messages"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = store.webViewLoadsLine,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("webview-loads"),
+        )
+        TextButton(
+            onClick = { store.model.askPage() },
+            modifier = Modifier.testTag("webview-ask"),
+        ) {
+            Text("Ask the page")
+        }
+        TextButton(
+            onClick = { store.model.reloadPage() },
+            modifier = Modifier.testTag("webview-reload"),
+        ) {
+            Text("Reload")
+        }
+    }
 }

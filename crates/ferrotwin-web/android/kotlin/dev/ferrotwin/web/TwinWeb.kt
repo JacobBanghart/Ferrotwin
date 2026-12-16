@@ -13,8 +13,10 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
 import dev.ferrotwin.runtime.TwinRuntime
 import uniffi.ferrotwin_web.WebClosed
+import uniffi.ferrotwin_web.WebContent
 import uniffi.ferrotwin_web.WebError
 import uniffi.ferrotwin_web.WebPlatform
+import uniffi.ferrotwin_web.WebSettings
 import uniffi.ferrotwin_web.browseFailed
 import uniffi.ferrotwin_web.browseFinished
 import uniffi.ferrotwin_web.installWebPlatform
@@ -24,6 +26,8 @@ import uniffi.ferrotwin_web.installWebPlatform
  * if it has Custom Tabs, else in one that has them (Chrome, Firefox, Samsung Internet, Edge).
  * Where none has them, the browser itself (ACTION_VIEW). Either way it answers HandedOff as it
  * opens: Custom Tabs report no closing. Everything here runs on the main thread.
+ *
+ * The embedded view (TwinWebView) is in TwinWebView.kt; its calls from Rust go there.
  */
 object TwinWeb {
     private val main = Handler(Looper.getMainLooper())
@@ -33,6 +37,13 @@ object TwinWeb {
     }
 
     private object Adapter : WebPlatform {
+        override fun configure(web: String, settings: WebSettings) = TwinWebViews.configure(web, settings)
+        override fun load(web: String, content: WebContent) = TwinWebViews.load(web, content)
+        override fun reload(web: String) = TwinWebViews.reload(web)
+        override fun goBack(web: String): Boolean = TwinWebViews.goBack(web)
+        override fun postMessage(web: String, message: String) = TwinWebViews.postMessage(web, message)
+        override fun release(web: String) = TwinWebViews.release(web)
+
         override fun browse(id: ULong, url: String) {
             main.post {
                 val error = try {

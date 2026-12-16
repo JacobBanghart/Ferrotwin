@@ -23,11 +23,14 @@ final class CapabilitiesStore {
     private(set) var locationPermission: String
     private(set) var web: String
     private(set) var backgroundStatus: String
+    private(set) var webViewStatus: String
     private(set) var backgroundRuns: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
     private(set) var locationCountLine: String
+    private(set) var webViewMessagesLine: String
+    private(set) var webViewLoadsLine: String
 
     init(model: CapabilitiesModel = CapabilitiesModel.shared()) {
         self.model = model
@@ -45,11 +48,14 @@ final class CapabilitiesStore {
         locationPermission = model.locationPermission()
         web = model.web()
         backgroundStatus = model.backgroundStatus()
+        webViewStatus = model.webViewStatus()
         backgroundRuns = model.backgroundRuns()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
         locationCountLine = model.locationCountLine()
+        webViewMessagesLine = model.webViewMessagesLine()
+        webViewLoadsLine = model.webViewLoadsLine()
         model.observe(observer: CapabilitiesObserverRelay { [weak self] names in self?.refresh(names) })
     }
 
@@ -98,6 +104,9 @@ final class CapabilitiesStore {
             case "background_status":
                 let backgroundStatus = model.backgroundStatus()
                 if backgroundStatus != self.backgroundStatus { self.backgroundStatus = backgroundStatus }
+            case "web_view_status":
+                let webViewStatus = model.webViewStatus()
+                if webViewStatus != self.webViewStatus { self.webViewStatus = webViewStatus }
             case "background_runs":
                 let backgroundRuns = model.backgroundRuns()
                 if backgroundRuns != self.backgroundRuns { self.backgroundRuns = backgroundRuns }
@@ -113,6 +122,12 @@ final class CapabilitiesStore {
             case "location_count_line":
                 let locationCountLine = model.locationCountLine()
                 if locationCountLine != self.locationCountLine { self.locationCountLine = locationCountLine }
+            case "web_view_messages_line":
+                let webViewMessagesLine = model.webViewMessagesLine()
+                if webViewMessagesLine != self.webViewMessagesLine { self.webViewMessagesLine = webViewMessagesLine }
+            case "web_view_loads_line":
+                let webViewLoadsLine = model.webViewLoadsLine()
+                if webViewLoadsLine != self.webViewLoadsLine { self.webViewLoadsLine = webViewLoadsLine }
             default:
                 break
             }
@@ -365,6 +380,33 @@ private struct CapabilitiesPart1: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("caps-version")
+            TwinWebView(web: "demo", height: 220)
+            Text(store.webViewStatus)
+                .accessibilityIdentifier("webview-status")
+            Text(store.webViewMessagesLine)
+                .accessibilityIdentifier("webview-messages")
+            HStack(spacing: 8) {
+                Text(store.webViewLoadsLine)
+                    .accessibilityIdentifier("webview-loads")
+                Button {
+                    store.model.askPage()
+                } label: {
+                    Text("Ask the page")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("webview-ask")
+                Button {
+                    store.model.reloadPage()
+                } label: {
+                    Text("Reload")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("webview-reload")
+            }
         }
             .padding(16)
     }

@@ -12,7 +12,7 @@ use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
 use ferrotwin_secure::{SecureAccess, SecureError, SecurePlatform, SecureRead};
-use ferrotwin_web::{WebClosed, WebPlatform};
+use ferrotwin_web::{WebClosed, WebContent, WebEvent, WebPlatform, WebSettings};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
 #[derive(Default)]
@@ -34,6 +34,8 @@ struct Phone {
     location_stopped: Mutex<Vec<u64>>,
     /// Each in-app browser shown: its id and its URL.
     browsers: Mutex<Vec<(u64, String)>>,
+    /// What the web view was told, in order.
+    web_views: Mutex<Vec<String>>,
     /// The jobs scheduled, the names cancelled, and each run's end.
     jobs: Mutex<Vec<BackgroundJob>>,
     cancelled: Mutex<Vec<String>>,
@@ -43,6 +45,28 @@ struct Phone {
 impl WebPlatform for Phone {
     fn browse(&self, id: u64, url: String) {
         self.browsers.lock().unwrap().push((id, url));
+    }
+    fn configure(&self, web: String, settings: WebSettings) {
+        self.web_views.lock().unwrap().push(format!("{web}: bridge {}", settings.bridge_origins.join(" ")));
+    }
+    fn load(&self, web: String, content: WebContent) {
+        let what = match content {
+            WebContent::Url { url } => url,
+            WebContent::Html { base_url, .. } => format!("html at {base_url}"),
+        };
+        self.web_views.lock().unwrap().push(format!("{web}: load {what}"));
+    }
+    fn reload(&self, web: String) {
+        self.web_views.lock().unwrap().push(format!("{web}: reload"));
+    }
+    fn go_back(&self, _: String) -> bool {
+        false
+    }
+    fn post_message(&self, web: String, message: String) {
+        self.web_views.lock().unwrap().push(format!("{web}: post {message}"));
+    }
+    fn release(&self, web: String) {
+        self.web_views.lock().unwrap().push(format!("{web}: release"));
     }
 }
 
@@ -384,6 +408,34 @@ fn a_page_shows_in_the_in_app_browser_and_a_file_url_does_not() {
     ferrotwin::task::settle();
     assert_eq!(model.web(), "Not shown: not an https: or http: URL");
     assert_eq!(phone.browsers.lock().unwrap().len(), 1, "no browser for it");
+}
+
+/// The web view's page waits for the view; a ping from the page is answered once the page has
+/// finished, and the screen shows the messages and the loads.
+#[test]
+fn the_web_view_loads_its_page_and_answers_a_ping() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    capabilities::start();
+    assert!(phone.web_views.lock().unwrap().is_empty(), "nothing before the view shows");
+
+    // The adapter made the view (its screen showed).
+    ferrotwin_web::web_attached(capabilities::WEB_VIEW.into());
+    assert_eq!(*phone.web_views.lock().unwrap(), ["demo: bridge https://example.invalid", "demo: load html at https://example.invalid/"]);
+    let page = format!("{}/", capabilities::WEB_ORIGIN);
+    ferrotwin_web::web_event("demo".into(), WebEvent::Started { url: page.clone() });
+    ferrotwin_web::web_event("demo".into(), WebEvent::Finished { url: page, title: Some("Demo page".into()) });
+    ferrotwin_web::web_event("demo".into(), WebEvent::Message { origin: capabilities::WEB_ORIGIN.into(), message: "ping".into() });
+    ferrotwin::task::settle();
+    assert_eq!(phone.web_views.lock().unwrap().last().map(String::as_str), Some("demo: post pong"));
+    let model = CapabilitiesModel::shared();
+    assert_eq!(model.web_view_status(), "Showing Demo page");
+    assert!(model.web_view_messages_line().ends_with("ping"), "{}", model.web_view_messages_line());
+    assert_ne!(model.web_view_loads_line(), "Loaded ×0");
+
+    model.reload_page();
+    assert_eq!(phone.web_views.lock().unwrap().last().map(String::as_str), Some("demo: reload"));
+    ferrotwin_web::release("demo");
 }
 
 /// The buttons schedule and cancel; a run the system starts writes the runs file, which the

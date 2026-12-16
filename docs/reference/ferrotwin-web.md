@@ -1,11 +1,16 @@
 # ferrotwin-web
 
-Web pages without leaving the app: the system's in-app browser, for terms, a help article or a
-receipt. iOS's `SFSafariViewController`; Android's Custom Tabs (`androidx.browser`) in the user's
-default browser if it has them, else in one that does, or the browser itself where none has them.
+Web pages without leaving the app, two ways:
 
-An embedded web view inside a screen, with a bridge to Rust, is planned
-(docs/contributing/capabilities/web-view.md, part 2); this is part 1.
+- **The in-app browser** (`browse`), for terms, a help article or a receipt: iOS's
+  `SFSafariViewController`; Android's Custom Tabs (`androidx.browser`) in the user's default
+  browser if it has them, else in one that does, or the browser itself where none has them.
+- **A web view in a screen** (`Native("TwinWebView", …)`), for web content that's part of a
+  screen: an article, a widget, a web feature the app hosts. Android's `WebView`, iOS's
+  `WKWebView`, with an origin-checked bridge between the page and Rust. [The web view](#the-web-view)
+  below.
+
+Use the browser unless the page has to sit inside the screen or talk to the app.
 
 ## Setting it up
 
@@ -14,10 +19,12 @@ An embedded web view inside a screen, with a bridge to Rust, is planned
 ferrotwin-web = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
 ```
 
-No ferrotwin.toml keys, no permission on either platform. The crate's Android manifest declares
-`<queries>` for the browsers that have Custom Tabs (it picks one of them) and for those that open
-`https:` links (so it can tell whether the default browser is one), which Android 11 and later need
-for the app to see them. It depends on `androidx.browser`.
+No ferrotwin.toml keys. The crate's Android manifest declares `INTERNET` (the web view loads pages
+itself; a normal permission, granted at install), and `<queries>` for the browsers that have Custom
+Tabs (it picks one of them) and for those that open `https:` links (so it can tell whether the
+default browser is one), which Android 11 and later need for the app to see them. It depends on
+`androidx.browser` and `androidx.webkit`, and on iOS links SafariServices and WebKit. Nothing to
+ask the user on either platform.
 
 ## The API
 
@@ -54,6 +61,108 @@ Errors:
 What Rust checks (the URL, a platform, one browser at a time) is answered at once, without a
 browser. The URL is trimmed first, and its scheme lower-cased.
 
+## The web view
+
+A screen shows one by name; everything else goes through Rust, keyed by that name:
+
+```rust
+use ferrotwin_web::{WebContent, WebEvent, WebSettings};
+
+// In `start`, or before the screen shows: what the view named "article" shows and may do.
+ferrotwin_web::configure("article", WebSettings {
+    bridge_origins: vec!["https://help.example.com".into()],
+    ..WebSettings::default()
+});
+ferrotwin_web::on_event("article", |event| match event {
+    WebEvent::Message { message, .. } if message == "close" => ArticleModel::shared().update(|s| s.open = false),
+    WebEvent::Failed { message, .. } => ArticleModel::shared().update(|s| s.error = message),
+    _ => {}
+});
+let page = WebContent::Url { url: "https://help.example.com/a/42".into() };
+if let Err(e) = ferrotwin_web::load("article", page) {
+    log::warn!("the article: {e}"); // NotWeb: not an https: or http: URL
+}
+```
+
+```rust
+view {
+    Column {
+        Native("TwinWebView", web: "article", height: 480)
+    }
+}
+```
+
+`TwinWebView` takes `web:` (the name) and `height:` (points; default 320) and fills the width. It
+has no label of its own: the screen reader reads the page, which its `<title>` names.
+
+| | |
+|---|---|
+| `configure(web, settings)` | how the view behaves from now on (a page already showing keeps its JavaScript setting until it loads again) |
+| `load(web, content)` | shows `WebContent::Url { url }` or `WebContent::Html { html, base_url }` (HTML the app has, running as if it came from `base_url`: its relative links, its origin for the bridge; nothing is fetched for it). Now if the view is on screen, else when it appears. `Err(NotWeb)` for a URL that isn't `https:` or `http:` |
+| `reload(web)` | loads the page again |
+| `go_back(web) -> bool` | back within the view's history; `false` at its start or with no view, so a screen's `on_back` can go back itself then. On the UI thread (an action) |
+| `post_message(web, message) -> bool` | sends a string to the page's `window.ferrotwin.onmessage`, if the page's origin is in `bridge_origins`; `false` (and logged) if not. A message for a page still loading waits until it finishes, and is dropped if it finishes somewhere not listed |
+| `on_event(web, handler)` | the view's events, on the UI thread, outside any action; replaces an earlier handler |
+| `release(web)` | drops the platform's view and its page (a screen's `on_exit`); the next one starts from what `load` gives it. The settings and the handler stay |
+
+`WebSettings`:
+- `javascript` (default `true`).
+- `bridge_origins`: origins (`https://example.com`: scheme, host, and a port other than the
+  scheme's own) whose pages, in the view's main frame, get `window.ferrotwin`. Empty: no bridge.
+- `allowed_hosts`: hosts the view may go to. A link to any other host, or to another scheme
+  (`tel:`, `mailto:`), is handed to the system (the browser for a web page) and reported as
+  `LeftForBrowser`. Empty: the loaded content's host. What `load` asks for always loads.
+
+`WebEvent`: `Started { url }`, `Finished { url, title }`, `Failed { url, message }` (the main
+frame only), `Message { origin, message }`, `LeftForBrowser { url }`.
+
+### The bridge, in the page
+
+The same on both platforms:
+
+```js
+window.ferrotwin.postMessage("ping");            // a string; JSON by convention
+window.ferrotwin.onmessage = (message) => { … }; // what the app's post_message sends
+```
+
+`window.ferrotwin` exists only in the main frame of a page whose origin is in `bridge_origins`,
+from before the page's own scripts run. Frames don't get it, and a message from one is dropped
+even when it's the page's origin; so is one from a page that isn't listed. Android uses
+`WebViewCompat.addWebMessageListener` (never `addJavascriptInterface`, which every frame and origin
+sees), iOS a script message handler that checks the frame and its security origin. Android needs
+a WebView with the web message listener and document-start scripts (androidx.webkit's
+`WebViewFeature`), which current ones have; with an older one there's no bridge, and it's logged.
+
+### What survives what
+
+- **A configuration change** (rotation, dark mode, a new window size): the activity is recreated
+  on Android, and the view with it would be. The adapter keeps one view per name, so the new
+  screen gets the same page, its history, scroll and script state, without loading it again.
+- **The screen going and coming back** (without `release`): the same, on both platforms.
+- **The app in the background:** the page stays while the process lives.
+- **The process ended:** the page and its history go. Rust's `load` in `start` (or the screen's
+  `on_enter`) loads it again when the view next shows.
+
+### Safety
+
+- No file or content access, no mixed content (an `http:` image on an `https:` page isn't
+  loaded), Safe Browsing on (Android's default). iOS's App Transport Security applies: `http:`
+  pages load only if the app's Info.plist allows them.
+- The bridge is for origins the app lists. Treat what the page sends like user input.
+- **App Store review 4.2:** an app that's mostly a web view is rejected. The view is for parts of
+  an app, not for wrapping a website. The app's privacy labels must cover what its pages collect.
+
+### What differs
+
+- The engines: Android's WebView updates with Chrome, iOS's WebKit with the OS. Web features
+  differ ([Chrome's WebView notes](https://developer.android.com/develop/ui/views/layout/webapps),
+  [WebKit's](https://developer.apple.com/documentation/webkit)).
+- `target="_blank"` links to an allowed host open in the view on iOS (it has no windows); on
+  Android the WebView ignores the target and follows the link.
+- Two `TwinWebView`s with the same name on one screen share one view: only one shows it.
+- iOS's adapter is typechecked, not run: the iOS build is off in CI, and it hasn't been on a
+  simulator.
+
 ## Which to use: `browse` or ferrotwin-links' `open`
 
 - `browse` keeps the user in the app: the page sits over the screen, and Done (iOS) or Back
@@ -89,18 +198,37 @@ privacy labels cover what they do.
 ## Testing an app that uses it
 
 Install a fake platform in the model tests: it records each browser and answers with
-`browse_finished(id, closed)` or `browse_failed(id, error)`.
+`browse_finished(id, closed)` or `browse_failed(id, error)`. For the web view it records what it's
+told, and plays the adapter: `web_attached(web)` when the view shows (it's sent the settings and
+the content then), and `web_event(web, event)` for what the page does.
 
 ```rust
-struct Phone { browsers: Mutex<Vec<(u64, String)>> }
+struct Phone { browsers: Mutex<Vec<(u64, String)>>, posted: Mutex<Vec<String>> }
 
 impl ferrotwin_web::WebPlatform for Phone {
     fn browse(&self, id: u64, url: String) {
         self.browsers.lock().unwrap().push((id, url));
     }
+    fn configure(&self, _: String, _: WebSettings) {}
+    fn load(&self, _: String, _: WebContent) {}
+    fn reload(&self, _: String) {}
+    fn go_back(&self, _: String) -> bool { false }
+    fn post_message(&self, _: String, message: String) {
+        self.posted.lock().unwrap().push(message);
+    }
+    fn release(&self, _: String) {}
 }
 ```
 
 examples/capabilities has "Open a page" and "Open a file" (a `file:` URL, refused in Rust), in its
 model tests (`tests/model.rs`) and in a Maestro flow (`flows/web.yaml`). The flow opens the page,
 waits for the toolbar's address, goes back and checks the answer.
+
+Its web view shows HTML from the app, as `https://example.invalid` (no network): a Ping the app
+answers with pong, a link to another host, and two frames that try the bridge. `flows/web-view.sh`
+runs it on an Android emulator: `web-view.yaml` pings, checks a sandboxed frame has no
+`window.ferrotwin` and a same-origin frame is never heard, and follows the link to the browser;
+then dark mode recreates the activity, and `web-view-kept.yaml` checks the page wasn't loaded again
+(it still answers with its reply) and that Reload loads it. Maestro reads a web view's content only
+if the view was made during its session, so the second half asks the page through the bridge
+rather than reading it.

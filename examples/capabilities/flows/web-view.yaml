@@ -1,0 +1,64 @@
+# The web view in the screen (ferrotwin-web's TwinWebView), first half: the page the app loaded
+# shows, its Ping reaches Rust, which answers pong. A sandboxed frame, an origin of its own, has
+# no window.ferrotwin; a same-origin frame that isn't the main frame is never heard. A link to
+# another host goes to the browser, outside the view. web-view.sh runs this, changes the
+# configuration (night mode, which recreates the activity) and runs web-view-kept.yaml.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: webview-reload
+- extendedWaitUntil:
+    visible:
+      id: webview-loads
+      text: "Loaded ×1"
+    timeout: 15000
+- assertVisible:
+    id: webview-status
+    text: Showing Demo page
+- extendedWaitUntil:
+    visible:
+      id: webview-messages
+      text: "sandboxed frame: undefined"
+    timeout: 10000
+- tapOn: Ping the app
+- extendedWaitUntil:
+    visible:
+      id: webview-messages
+      text: "sandboxed frame: undefined · ping · got pong"
+    timeout: 10000
+- assertVisible: The app said pong
+- takeScreenshot: ${OUT}-web-view
+# A link to another host: the browser, outside the view.
+- tapOn: An outside link
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # Chrome; a fresh phone's asks about an account, and notifications, first.
+      - extendedWaitUntil:
+          visible: "github.com.*|Use without an account|No thanks"
+          timeout: 15000
+      - runFlow:
+          when:
+            visible: Use without an account
+          commands:
+            - tapOn: Use without an account
+      - runFlow:
+          when:
+            visible: No thanks
+          commands:
+            - tapOn: No thanks
+      - takeScreenshot: ${OUT}-web-view-left
+      - repeat:
+          times: 3
+          while:
+            notVisible:
+              id: webview-status
+          commands:
+            - back
+- assertVisible:
+    id: webview-status
+    text: "Left for https://github.com/"

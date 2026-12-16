@@ -1,5 +1,9 @@
-//! Web pages without leaving the app: the system's in-app browser, with the browser's autofill and
-//! saved passwords and a way back to the app. iOS's `SFSafariViewController` (its cookies its own,
+//! Web pages without leaving the app. [`browse`]: the system's in-app browser, with the browser's
+//! autofill and saved passwords and a way back to the app. [`load`] and the rest: a web view
+//! embedded in a screen (`Native("TwinWebView", web: "name", height: 480)`), with a bridge to the
+//! page's script for origins the app lists (the [`view`] module).
+//!
+//! The in-app browser: iOS's `SFSafariViewController` (its cookies its own,
 //! apart from Safari's), Android's Custom Tabs (`androidx.browser`, the browser's cookies and
 //! sign-ins), or the browser itself where no browser has Custom Tabs.
 //!
@@ -28,6 +32,9 @@
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
+
+pub mod view;
+pub use view::{configure, go_back, load, on_event, post_message, release, reload, web_attached, web_event, WebContent, WebEvent, WebSettings};
 
 uniffi::setup_scaffolding!();
 
@@ -74,6 +81,25 @@ pub trait WebPlatform: Send + Sync {
     /// Shows `url` (an http or https URL, checked) in the in-app browser; the answer comes back
     /// through [`browse_finished`] or [`browse_failed`] with `id`, exactly once.
     fn browse(&self, id: u64, url: String);
+
+    // The embedded view named `web`, on the main thread (the adapter posts there). Each is sent
+    // only while the adapter has a view for the name (after [`web_attached`]).
+
+    /// The view's settings (`allowed_hosts` filled in, `bridge_origins` normalized).
+    fn configure(&self, web: String, settings: WebSettings);
+    /// Shows `content` (URLs checked).
+    fn load(&self, web: String, content: WebContent);
+    fn reload(&self, web: String);
+    /// Back in the view's history: false at its start. Called on the UI thread, answered there.
+    fn go_back(&self, web: String) -> bool;
+    /// To the page's `window.ferrotwin.onmessage`, its origin checked here first.
+    fn post_message(&self, web: String, message: String);
+    /// The view and its page go.
+    fn release(&self, web: String);
+}
+
+fn platform() -> Option<Arc<dyn WebPlatform>> {
+    PLATFORM.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 type Answer = Box<dyn FnOnce(Result<WebClosed, WebError>) + Send>;
@@ -105,8 +131,7 @@ pub fn browse(url: &str, answer: impl FnOnce(Result<WebClosed, WebError>) + Send
     let Some(url) = web_url(url) else {
         return refuse(WebError::NotWeb, answer);
     };
-    let platform = PLATFORM.read().unwrap_or_else(PoisonError::into_inner).clone();
-    let Some(platform) = platform else {
+    let Some(platform) = platform() else {
         return refuse(WebError::Unavailable, answer);
     };
     let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
@@ -168,11 +193,11 @@ fn answer(id: u64, result: Result<WebClosed, WebError>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    /// The platform is global: one test at a time.
-    static SERIAL: Mutex<()> = Mutex::new(());
+    /// The platform is global: one test at a time (the view's tests too).
+    pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
 
     /// A phone whose browser stays up until the test answers, as a person reading does.
     #[derive(Default)]
@@ -184,6 +209,14 @@ mod tests {
         fn browse(&self, id: u64, url: String) {
             self.shown.lock().unwrap().push((id, url));
         }
+        fn configure(&self, _: String, _: WebSettings) {}
+        fn load(&self, _: String, _: WebContent) {}
+        fn reload(&self, _: String) {}
+        fn go_back(&self, _: String) -> bool {
+            false
+        }
+        fn post_message(&self, _: String, _: String) {}
+        fn release(&self, _: String) {}
     }
 
     fn phone() -> Arc<Phone> {

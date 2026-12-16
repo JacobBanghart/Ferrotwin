@@ -1,0 +1,34 @@
+# The web view, second half (after web-view.yaml and a configuration change): the same page, not
+# loaded again, and its bridge still up: asked, it answers with the reply it showed. Reload loads
+# it again. (The page is asked rather than read: a WebView made before Maestro's accessibility
+# session started isn't in the tree it reads.)
+appId: dev.ferrotwin.capabilities
+---
+- scrollUntilVisible:
+    element:
+      id: webview-reload
+- assertVisible:
+    id: webview-loads
+    text: "Loaded ×1"
+- tapOn:
+    id: webview-ask
+- extendedWaitUntil:
+    visible:
+      id: webview-messages
+      text: "sandboxed frame: undefined · ping · got pong · page: The app said pong"
+    timeout: 10000
+- takeScreenshot: ${OUT}-web-view-kept
+- tapOn:
+    id: webview-reload
+- extendedWaitUntil:
+    visible:
+      id: webview-loads
+      text: "Loaded ×2"
+    timeout: 15000
+- tapOn:
+    id: webview-ask
+- extendedWaitUntil:
+    visible:
+      id: webview-messages
+      text: ".*page: The app said pong · sandboxed frame: undefined · page: No reply yet"
+    timeout: 10000
