@@ -9,6 +9,7 @@ struct TwinApp: App {
         TwinDialogs.install()
         TwinContacts.install()
         TwinHaptics.install()
+        TwinLocation.install()
         TwinPhotos.install()
         TwinPostHog.install()
         TwinSecure.install()

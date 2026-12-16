@@ -561,6 +561,120 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                         div()
                                             .child(
                                                 ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.location_permission(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "location-current",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Where am I?"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.where_am_i();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "location-follow",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Follow"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.follow();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "location-stop",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Stop"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.stop_following();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.location_fix(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.location_count_line(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
                                                     &model.version_line(),
                                                 ),
                                             )

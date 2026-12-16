@@ -1,12 +1,23 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics, the share sheet and secure storage, from Rust, one button each, with what each
-//! answered. It's here so that `scripts/verify` compiles every capability's adapters (one no
-//! example installs is compiled by nothing), and so flows/ can drive the real ones on a phone.
+//! analytics, the share sheet, secure storage and location, from Rust, one button each, with
+//! what each answered. It's here so that `scripts/verify` compiles every capability's adapters
+//! (one no example installs is compiled by nothing), and so flows/ can drive the real ones on a
+//! phone.
 
 use ferrotwin_contacts::Pick;
+use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationRequest, LocationUpdates, LocationWatch};
 use ferrotwin_photos::{Photo, PickOptions, Source};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
+use std::sync::Mutex;
+
+/// The running location watch, while "Follow" is on: dropping it stops the updates.
+static FOLLOWING: Mutex<Option<LocationUpdates>> = Mutex::new(None);
+
+/// A fix as the screen shows it.
+pub fn fix_line(fix: &LocationFix) -> String {
+    format!("{:.4}, {:.4} (±{:.0} m)", fix.latitude, fix.longitude, fix.accuracy_m)
+}
 
 /// The longest side of a picked photo: the seeded 640 x 480 photo's square crop is 480 px, so the
 /// flow sees the cap at work.
@@ -88,6 +99,14 @@ ferrotwin::screen! {
         secure_value: String,
         secure_status: String,
         secure_timing: String,
+        /// The last fix, or why there's none.
+        location_fix: String,
+        /// Fixes the watch delivered since "Follow".
+        location_count: u32,
+        /// What the user allowed: read when the screen starts (back from settings, too) and
+        /// when the prompt answers. A field, not a computed value: the screen re-reads a
+        /// computed value only when a field changes, and the OS's permission isn't one.
+        location_permission: String,
     }
 
     impl Capabilities {
@@ -208,6 +227,56 @@ ferrotwin::screen! {
             };
         }
 
+        /// At launch and each time the app comes back (from settings, say).
+        fn read_permission(&mut self) {
+            self.location_permission = format!("Location: {:?}", ferrotwin_location::permission());
+        }
+
+        /// Asks first (the system prompts until the user has answered, and on Android again for
+        /// precise after approximate), then one fix.
+        fn where_am_i(&mut self) {
+            ferrotwin_location::request_permission(LocationAccuracy::Precise, |permission| {
+                CapabilitiesModel::shared().update(|s| s.location_permission = format!("Location: {permission:?}"));
+                if !permission.allowed() {
+                    return CapabilitiesModel::shared().update(|s| s.location_fix = format!("Not allowed: {permission:?}"));
+                }
+                ferrotwin_location::current(LocationRequest { max_age_ms: 0, ..LocationRequest::default() }, |fix| {
+                    CapabilitiesModel::shared().update(|s| {
+                        s.location_fix = match fix {
+                            Ok(fix) => fix_line(&fix),
+                            Err(e) => format!("No fix: {e}"),
+                        }
+                    });
+                });
+            });
+        }
+
+        fn follow(&mut self) {
+            self.location_count = 0;
+            let updates = ferrotwin_location::watch(LocationWatch { min_distance_m: 0.0, interval_ms: 1_000, ..LocationWatch::default() }, |fix| {
+                CapabilitiesModel::shared().update(|s| match fix {
+                    Ok(fix) => {
+                        s.location_count += 1;
+                        s.location_fix = fix_line(&fix);
+                    }
+                    // Denied, location off or no provider end the watch; the rest don't.
+                    Err(e @ (LocationError::Denied | LocationError::ServicesOff | LocationError::Unavailable)) => {
+                        s.location_fix = format!("Stopped: {e}")
+                    }
+                    Err(e) => s.location_fix = format!("No fix: {e}"),
+                });
+            });
+            *FOLLOWING.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(updates);
+        }
+
+        fn stop_following(&mut self) {
+            FOLLOWING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        }
+
+        fn location_count_line(&self) -> String {
+            format!("{} fixes", self.location_count)
+        }
+
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
             ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
@@ -215,7 +284,7 @@ ferrotwin::screen! {
         }
     }
 
-    view {
+    view(on_start: read_permission) {
         Scroll {
         Column(gap: 12, padding: 16) {
             Text("Capabilities", style: title)
@@ -252,6 +321,14 @@ ferrotwin::screen! {
             }
             Text(secure_status, id: "secure-status")
             Text(secure_timing, style: caption, id: "secure-timing")
+            Text(location_permission, id: "location-permission")
+            Row(gap: 8) {
+                Button("Where am I?", action: where_am_i, id: "location-current")
+                Button("Follow", action: follow, style: plain, id: "location-follow")
+                Button("Stop", action: stop_following, style: plain, id: "location-stop")
+            }
+            Text(location_fix, id: "location-fix")
+            Text(location_count_line, id: "location-count")
             Text(version_line, style: caption, id: "caps-version")
         }
         }

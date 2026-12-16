@@ -1,6 +1,6 @@
 [package]
 name = "capabilities"
-description = "The capabilities example: the address book, photos, haptics, analytics, sharing and secure storage from Rust, one button each"
+description = "The capabilities example: the address book, photos, haptics, analytics, sharing, secure storage and location from Rust, one button each"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -17,6 +17,7 @@ ferrotwin.workspace = true
 # Kotlin and Swift adapters, and flows/ drives them on a phone.
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }
 ferrotwin-haptics = { path = "../../crates/ferrotwin-haptics" }
+ferrotwin-location = { path = "../../crates/ferrotwin-location" }
 ferrotwin-photos = { path = "../../crates/ferrotwin-photos" }
 ferrotwin-posthog = { path = "../../crates/ferrotwin-posthog" }
 ferrotwin-share = { path = "../../crates/ferrotwin-share" }

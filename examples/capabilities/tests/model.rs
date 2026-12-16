@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use capabilities::CapabilitiesModel;
 use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
+use ferrotwin_location::{LocationFix, LocationPermission, LocationPlatform, LocationRequest, LocationWatch};
 use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
@@ -23,6 +24,12 @@ struct Phone {
     sheets: Mutex<Vec<(u64, ShareItem)>>,
     /// The phone's secure store.
     secrets: Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    /// What the user allowed, the prompts shown, and the location requests and watches.
+    location: Mutex<Option<LocationPermission>>,
+    location_prompts: Mutex<u32>,
+    location_current: Mutex<Vec<u64>>,
+    location_watches: Mutex<Vec<u64>>,
+    location_stopped: Mutex<Vec<u64>>,
 }
 
 impl ContactsPlatform for Phone {
@@ -102,6 +109,30 @@ impl SecurePlatform for Phone {
     }
 }
 
+impl LocationPlatform for Phone {
+    fn services_enabled(&self) -> bool {
+        true
+    }
+    fn permission(&self) -> LocationPermission {
+        self.location.lock().unwrap().unwrap_or(LocationPermission::NotAsked)
+    }
+    fn request_permission(&self, _precise: bool) {
+        *self.location_prompts.lock().unwrap() += 1;
+    }
+    fn open_settings(&self) -> bool {
+        true
+    }
+    fn current(&self, id: u64, _: LocationRequest) {
+        self.location_current.lock().unwrap().push(id);
+    }
+    fn start_updates(&self, id: u64, _: LocationWatch) {
+        self.location_watches.lock().unwrap().push(id);
+    }
+    fn stop_updates(&self, id: u64) {
+        self.location_stopped.lock().unwrap().push(id);
+    }
+}
+
 /// The installed platforms and the UI thread's queue are the process's: one test at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -113,6 +144,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_posthog::install_posthog_platform(phone.clone());
     ferrotwin_share::install_share_platform(phone.clone());
     ferrotwin_secure::install_secure_platform(phone.clone());
+    ferrotwin_location::install_location_platform(phone.clone());
     phone
 }
 
@@ -252,4 +284,55 @@ fn a_secret_saves_loads_and_deletes() {
     model.set_secure_key("not a key".into());
     model.save_secret();
     assert!(model.secure_status().starts_with("Not saved: "), "{}", model.secure_status());
+}
+
+fn here(latitude: f64) -> LocationFix {
+    LocationFix { latitude, longitude: -122.0841, accuracy_m: 5.0, altitude_m: None, speed_mps: None, heading_deg: None, at_ms: 1 }
+}
+
+/// "Where am I?" asks first; once allowed, one fix reaches the screen.
+#[test]
+fn where_am_i_asks_then_shows_the_fix() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let model = CapabilitiesModel::shared();
+    model.read_permission();
+    assert_eq!(model.location_permission(), "Location: NotAsked");
+    model.where_am_i();
+    assert_eq!(*phone.location_prompts.lock().unwrap(), 1);
+    let allowed = LocationPermission::WhileUsing { precise: true };
+    *phone.location.lock().unwrap() = Some(allowed);
+    ferrotwin_location::location_permission_answered(allowed);
+    ferrotwin::task::settle();
+    let id = phone.location_current.lock().unwrap()[0];
+    ferrotwin_location::location_fixed(id, here(37.422));
+    ferrotwin::task::settle();
+    assert_eq!(model.location_fix(), "37.4220, -122.0841 (±5 m)");
+    assert!(model.location_permission().starts_with("Location: WhileUsing"));
+
+    // Refused: the screen says so, and no fix is asked for.
+    *phone.location.lock().unwrap() = Some(LocationPermission::Denied);
+    model.where_am_i();
+    ferrotwin_location::location_permission_answered(LocationPermission::Denied);
+    ferrotwin::task::settle();
+    assert_eq!(model.location_fix(), "Not allowed: Denied");
+    assert_eq!(model.location_permission(), "Location: Denied");
+    assert_eq!(phone.location_current.lock().unwrap().len(), 1);
+}
+
+/// Follow counts fixes; Stop ends the platform's updates.
+#[test]
+fn follow_counts_fixes_until_stopped() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    *phone.location.lock().unwrap() = Some(LocationPermission::WhileUsing { precise: true });
+    let model = CapabilitiesModel::shared();
+    model.follow();
+    let id = phone.location_watches.lock().unwrap()[0];
+    ferrotwin_location::location_fixed(id, here(1.0));
+    ferrotwin_location::location_fixed(id, here(2.0));
+    ferrotwin::task::settle();
+    assert_eq!(model.location_count_line(), "2 fixes");
+    model.stop_following();
+    assert_eq!(*phone.location_stopped.lock().unwrap(), [id]);
 }
