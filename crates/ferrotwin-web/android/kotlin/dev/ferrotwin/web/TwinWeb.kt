@@ -75,11 +75,11 @@ object TwinWeb {
             return null
         }
 
-        /** Whether the app is in the foreground, which TwinRuntime's activity alone doesn't say. */
+        /** Whether the app is on screen (in front, or visible beside another), which TwinRuntime's activity alone doesn't say. */
         private fun inFront(): Boolean {
             val state = ActivityManager.RunningAppProcessInfo()
             ActivityManager.getMyMemoryState(state)
-            return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
         }
     }
 }

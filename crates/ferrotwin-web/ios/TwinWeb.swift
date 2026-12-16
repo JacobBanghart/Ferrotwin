@@ -46,10 +46,11 @@ private final class Presenter: NSObject, SFSafariViewControllerDelegate, UIAdapt
         let browser = SFSafariViewController(url: target)
         browser.delegate = self
         browser.dismissButtonStyle = .done
-        objc_setAssociatedObject(browser, &Self.answerKey, Answer(id: id), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        let answer = Answer(id: id)
+        objc_setAssociatedObject(browser, &Self.answerKey, answer, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         // Swiped away as a sheet: not a Done tap.
         browser.presentationController?.delegate = self
-        top.present(browser, animated: true)
+        top.present(browser, animated: true) { answer.shown() }
     }
 
     /// Done.
@@ -68,23 +69,43 @@ private final class Presenter: NSObject, SFSafariViewControllerDelegate, UIAdapt
     }
 }
 
-/// The answer to one browser, sent once. If the browser goes without a delegate call (a `present`
-/// UIKit refused, a presenter dismissed under it), this goes with it and answers Closed: Rust's
-/// one-browser slot is never left taken.
+/// The answer to one browser, sent once. If the browser goes without a delegate call, this goes
+/// with it and answers: Closed if it was shown (a presenter dismissed under it), Unavailable if it
+/// never was (a `present` UIKit refused). Rust's one-browser slot is never left taken.
 private final class Answer: @unchecked Sendable {
     private let id: UInt64
     private var sent = false
+    private var wasShown = false
     private let lock = NSLock()
 
     init(id: UInt64) { self.id = id }
 
-    func send(_ closed: WebClosed) {
+    /// The browser is on screen: its presentation finished.
+    func shown() {
         lock.lock()
-        let first = !sent
-        sent = true
+        wasShown = true
         lock.unlock()
-        if first { browseFinished(id: id, closed: closed) }
     }
 
-    deinit { send(.closed) }
+    func send(_ closed: WebClosed) {
+        guard take() else { return }
+        browseFinished(id: id, closed: closed)
+    }
+
+    /// Whether this is the first answer.
+    private func take() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let first = !sent
+        sent = true
+        return first
+    }
+
+    deinit {
+        lock.lock()
+        let showed = wasShown
+        lock.unlock()
+        guard take() else { return }
+        if showed { browseFinished(id: id, closed: .closed) } else { browseFailed(id: id, error: .unavailable) }
+    }
 }
