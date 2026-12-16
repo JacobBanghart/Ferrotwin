@@ -77,7 +77,7 @@ fn ndk_dir() -> Option<PathBuf> {
 
 /// Builds the Rust libraries and writes the Gradle project; returns its directory.
 pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String> {
-    project.check_natives("android/kotlin", "fun", ferrotwin_dsl::kotlin::native_stubs)?;
+    project.check_natives(&crate::project::ANDROID_NATIVES, ferrotwin_dsl::kotlin::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
     let out = project.out_dir("android");
     let package = project.package.as_str();
@@ -152,7 +152,7 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
         mirror(&native.join("res"), &module.join("src/main/res"))?;
         let manifest = std::fs::read(native.join("AndroidManifest.xml")).unwrap_or_else(|_| b"<manifest />\n".to_vec());
         write(&module.join("src/main/AndroidManifest.xml"), manifest)?;
-        let namespace = capability.meta.android_namespace.clone().unwrap_or_else(|| format!("dev.ferrotwin.{}", capability.crate_name));
+        let namespace = capability.android_namespace();
         let mut deps = vec![
             "api(project(\":bindings\"))".to_string(),
             format!("implementation(\"androidx.core:core-ktx:{CORE_KTX}\")"),
@@ -346,6 +346,7 @@ fn app_module(project: &Project, options: &Options, pins: &[crate::pins::Pins], 
         package: app.id.clone(),
         bindings_package: format!("uniffi.{}", project.lib),
         library: project.lib.clone(),
+        views: project.android_views(),
     };
     let mut generated = Vec::new();
     for screen in &project.screens {
@@ -1056,6 +1057,43 @@ mod tests {
         let options = Options { abis: vec!["x86_64".into()], release: false };
         app_module(&project, &options, &[], None, &dir).unwrap();
         move |file: &str| std::fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
+    }
+
+    /// A capability's view, end to end in the generated project: the screen that shows it finds it
+    /// on both platforms and imports it from the capability's package; a screen that doesn't
+    /// show it imports nothing; listed for Android only, the iOS check says which capability has it.
+    #[test]
+    fn a_capability_view_is_found_and_imported() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-capability-view-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let map = || {
+            let map = crate::project::view_tests::capability(&root, "ferrotwin-map", &["TwinMap"], "package test.ferrotwin_map\n\n@Composable\nfun TwinMap(zoom: Double) {}\n");
+            std::fs::create_dir_all(map.dir.join("ios")).unwrap();
+            std::fs::write(map.dir.join("ios/TwinMap.swift"), "import SwiftUI\n\nstruct TwinMap: View {\n    let zoom: Double\n    var body: some View { Text(\"\\(zoom)\") }\n}\n").unwrap();
+            map
+        };
+        let screen = || ferrotwin_dsl::parse_screen(quote::quote! { pub struct Atlas { zoom: f64 } view { Column { Native("TwinMap", zoom: zoom) } } }, None).unwrap();
+        let read = generated_as("notes", "notes-capability-view", |project| {
+            project.capabilities.push(map());
+            project.screens.push(screen());
+            project.check_natives(&crate::project::ANDROID_NATIVES, ferrotwin_dsl::kotlin::native_stubs).unwrap();
+            project.check_natives(&crate::project::IOS_NATIVES, ferrotwin_dsl::swift::native_stubs).unwrap();
+        });
+        let package = "src/main/kotlin/dev/ferrotwin/notes";
+        let atlas = read(&format!("{package}/AtlasScreen.kt"));
+        assert!(atlas.contains("\nimport test.ferrotwin_map.TwinMap\n") && atlas.contains("TwinMap("), "{atlas}");
+        let notes = read(&format!("{package}/NotesScreen.kt"));
+        assert!(!notes.contains("TwinMap"), "{notes}");
+
+        let mut android_only = map();
+        android_only.meta.ios_views.clear();
+        let mut project = Project::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/notes")).unwrap();
+        project.capabilities.push(android_only);
+        project.screens.push(screen());
+        project.check_natives(&crate::project::ANDROID_NATIVES, ferrotwin_dsl::kotlin::native_stubs).unwrap();
+        let error = project.check_natives(&crate::project::IOS_NATIVES, ferrotwin_dsl::swift::native_stubs).unwrap_err();
+        assert!(error.contains("Native(\"TwinMap\") in Atlas") && error.contains("no capability lists it in ios-views (ferrotwin-map ships it, but not in its ios-views)"), "{error}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// An app with an icon: the launcher's, on the color a theme with no `background` leaves

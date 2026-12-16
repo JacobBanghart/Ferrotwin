@@ -391,7 +391,9 @@ What ferrotwin doesn't have, you can write once per platform with `Native("Name"
 @Composable in `android/kotlin/` and SwiftUI View in `ios/` in the app crate, with the state
 staying in Rust; what the view needs can sit beside it, in the same file or another. The CLI says
 the signature it calls when one is missing ([how-it-works.md](how-it-works.md), "The app holds
-only Rust").
+only Rust"). A capability can ship such views too (its `android-views` and `ios-views`): the
+screen names them the same way, and two views of one name (the app's and a capability's, or two
+capabilities') are an error.
 
 ## Capabilities
 

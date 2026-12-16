@@ -34,7 +34,152 @@ pub struct Project {
     pub uniffi: Vec<String>,
 }
 
-/// Kotlin or Swift without its comments, so a comment naming a view doesn't declare it.
+/// Where a platform's native views are, and how its code declares one.
+pub struct Natives {
+    /// The folder, in the app crate and in a capability: `android/kotlin` or `ios`.
+    pub dir: &'static str,
+    /// The keyword a view is declared with: `fun` (a `@Composable`) or `struct` (a SwiftUI view).
+    pub declares: &'static str,
+    /// The capability metadata key listing the views it ships.
+    pub key: &'static str,
+    pub views: fn(&CapabilityMeta) -> &[String],
+    /// The package a capability's view must be in, where the generated code imports it.
+    pub package: fn(&Capability) -> Option<String>,
+    /// The modifiers that keep a view from another module, as an error names them.
+    pub hidden: &'static str,
+}
+
+pub const ANDROID_NATIVES: Natives =
+    Natives { dir: "android/kotlin", declares: "fun", key: "android-views", views: |m| &m.android_views, package: |c| Some(c.android_namespace()), hidden: "private or internal" };
+pub const IOS_NATIVES: Natives =
+    Natives { dir: "ios", declares: "struct", key: "ios-views", views: |m| &m.ios_views, package: |_| None, hidden: "private or fileprivate" };
+
+/// The native views capabilities ship, each by name with the capability, checked: each is
+/// declared in the capability's folder, public, in the package it's imported from, and no name is
+/// shipped twice or declared by the app too (in `app_root`). With the app's declarations.
+fn shipped_views<'a>(app_root: &Path, side: &Natives, capabilities: &'a [Capability]) -> Result<(Declarations, BTreeMap<&'a str, &'a Capability>), String> {
+    let (key, declares) = (side.key, side.declares);
+    let app = Declarations::read(app_root)?;
+    let mut shipped: BTreeMap<&str, &Capability> = BTreeMap::new();
+    for capability in capabilities {
+        let names = (side.views)(&capability.meta);
+        if names.is_empty() {
+            continue;
+        }
+        let root = capability.dir.join(side.dir);
+        let own = Declarations::read(&root)?;
+        for name in names {
+            if let Some(other) = shipped.insert(name, capability) {
+                return Err(if other.package == capability.package {
+                    format!("{}: {key} lists {name} twice", capability.package)
+                } else {
+                    format!("native view {name}: {} and {} both ship it ({key}); one name, one view", other.package, capability.package)
+                });
+            }
+            if app.find(declares, name) != Declared::No {
+                return Err(format!(
+                    "native view {name}: the app declares `{declares} {name}` in {} and {} ships it ({key}); rename the app's",
+                    app_root.display(),
+                    capability.package
+                ));
+            }
+            match own.find(declares, name) {
+                Declared::No => return Err(format!("{}: {key} names {name}, and nothing in {} declares `{declares} {name}`", capability.package, root.display())),
+                Declared::Hidden => {
+                    return Err(format!("{}: {key} names {name}, and its `{declares} {name}` in {} is {}; make it public", capability.package, root.display(), side.hidden))
+                }
+                Declared::Public { package } => {
+                    let wanted = (side.package)(capability);
+                    if wanted.is_some() && package != wanted {
+                        return Err(format!(
+                            "{}: {key} names {name}, declared in package {} and imported from {}: its file's package must be the capability's android-namespace",
+                            capability.package,
+                            package.as_deref().unwrap_or("(none)"),
+                            wanted.as_deref().unwrap_or_default()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok((app, shipped))
+}
+
+/// Whether, and how, a folder declares a view.
+#[derive(Debug, PartialEq)]
+enum Declared {
+    No,
+    /// `private`, `internal` (Kotlin) or `fileprivate` (Swift): another module can't call it.
+    Hidden,
+    /// Callable, from the file with this `package` line (Kotlin's; None in Swift).
+    Public { package: Option<String> },
+}
+
+/// Every file of a native source folder: its code (comments left out, so a comment naming a view
+/// doesn't declare it) and its Kotlin `package`.
+struct Declarations(Vec<(Option<String>, String)>);
+
+impl Declarations {
+    fn read(root: &Path) -> Result<Self, String> {
+        let mut files = Vec::new();
+        if root.is_dir() {
+            crate::util::files(root, &mut files).map_err(|e| format!("{}: {e}", root.display()))?;
+        }
+        Ok(Self(
+            files
+                .iter()
+                .map(|file| {
+                    let code = code_of(&std::fs::read_to_string(file).unwrap_or_default());
+                    let package = code.lines().map(str::trim).find_map(|l| l.strip_prefix("package ")).map(|p| p.trim_end_matches(';').trim().to_string());
+                    (package, code)
+                })
+                .collect(),
+        ))
+    }
+
+    /// Whether it has `{declares} {name}` (`fun TwinMap(`, `fun <T> TwinMap(`, `struct TwinMap<Content>`),
+    /// the name whole, and whether a modifier before it hides it from other modules.
+    fn find(&self, declares: &str, name: &str) -> Declared {
+        let mut found = Declared::No;
+        for (package, code) in &self.0 {
+            for (at, m) in code.match_indices(&format!("{declares} ")) {
+                // The keyword whole: not the end of `nofun `.
+                if code[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+                    continue;
+                }
+                let mut rest = &code[at + m.len()..];
+                if rest.starts_with('<') {
+                    let mut depth = 0;
+                    let mut previous = ' ';
+                    let Some(end) = rest.char_indices().find_map(|(i, c)| {
+                        // `->` in a function type's bound isn't a closing bracket.
+                        depth += match (previous, c) { (_, '<') => 1, ('-', '>') => 0, (_, '>') => -1, _ => 0 };
+                        previous = c;
+                        (depth == 0).then_some(i)
+                    }) else { continue };
+                    rest = rest[end + 1..].trim_start();
+                }
+                if !rest.starts_with(name) || rest[name.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_') {
+                    continue;
+                }
+                // Top level only: a member (`object Maps { fun TwinMap() }`) isn't imported by its name.
+                if code[..at].matches('{').count() != code[..at].matches('}').count() {
+                    continue;
+                }
+                // The modifiers before it, back to the end of the last declaration or statement.
+                let before = code[..at].rsplit(['\n', ';', '{', '}']).next().unwrap_or("");
+                if before.split_whitespace().any(|w| matches!(w, "private" | "internal" | "fileprivate")) {
+                    found = Declared::Hidden;
+                } else {
+                    return Declared::Public { package: package.clone() };
+                }
+            }
+        }
+        found
+    }
+}
+
+/// Kotlin or Swift without its comments.
 fn code_of(source: &str) -> String {
     let (mut code, mut rest) = (String::new(), source);
     while let Some(at) = rest.find("//").into_iter().chain(rest.find("/*")).min() {
@@ -217,6 +362,13 @@ pub struct CapabilityMeta {
     pub android_namespace: Option<String>,
     #[serde(default)]
     pub android_compose: bool,
+    /// `@Composable` functions it ships in its namespace's package, for a screen's
+    /// `Native("Name", …)`; they need `android-compose = true`.
+    #[serde(default)]
+    pub android_views: Vec<String>,
+    /// SwiftUI views (`struct Name: View`) it ships in its `ios/`, for a screen's `Native("Name", …)`.
+    #[serde(default)]
+    pub ios_views: Vec<String>,
     /// Its native code links the NDK's shared C++ runtime (whisper.cpp, built by CMake): the
     /// app ships `libc++_shared.so` beside its library.
     #[serde(default)]
@@ -313,6 +465,17 @@ fn capability_meta(manifest: &str, value: &serde_json::Value) -> Result<Capabili
     for swift in &meta.ios_packages {
         swift.version().map_err(|e| format!("{manifest}: [package.metadata.ferrotwin] {e}"))?;
     }
+    for (key, view) in meta.android_views.iter().map(|v| ("android-views", v)).chain(meta.ios_views.iter().map(|v| ("ios-views", v))) {
+        if syn::parse_str::<syn::Ident>(view).is_err() {
+            return Err(format!("{manifest}: [package.metadata.ferrotwin] {key}: \"{view}\" isn't a name a screen's Native(\"…\") can give"));
+        }
+    }
+    if !meta.android_views.is_empty() && !meta.android_compose {
+        return Err(format!(
+            "{manifest}: [package.metadata.ferrotwin] android-views = {:?}: views are Compose, so its module needs android-compose = true; add it",
+            meta.android_views
+        ));
+    }
     Ok(meta)
 }
 
@@ -345,6 +508,11 @@ impl std::fmt::Display for SwiftVersion<'_> {
 }
 
 impl Capability {
+    /// Its Android namespace: its Gradle module's, and the Kotlin package its views are in.
+    pub fn android_namespace(&self) -> String {
+        self.meta.android_namespace.clone().unwrap_or_else(|| format!("dev.ferrotwin.{}", self.crate_name))
+    }
+
     /// Its Gradle module (`:ferrotwin-notifications`).
     pub fn module(&self) -> &str {
         &self.package
@@ -551,32 +719,44 @@ impl Project {
         self.target_dir.join("ferrotwin").join(&self.package).join(platform)
     }
 
-    /// The app's own native views (`Native("Name", …)` in a screen): each must be in its crate's
-    /// `android/kotlin/` (`fun Name(`) or `ios/` (`struct Name`), as `dir` names. A missing one is
-    /// an error with the stub the screen calls, rather than a compiler's later.
-    pub fn check_natives(&self, dir: &str, declares: &str, stubs: impl Fn(&ferrotwin_dsl::Screen) -> Vec<(String, String)>) -> Result<(), String> {
-        let mut sources = String::new();
-        let mut files = Vec::new();
-        let root = self.dir.join(dir);
-        if root.is_dir() {
-            crate::util::files(&root, &mut files).map_err(|e| format!("{}: {e}", root.display()))?;
-        }
-        for file in files {
-            sources.push_str(&code_of(&std::fs::read_to_string(&file).unwrap_or_default()));
-        }
-        let declared = |name: &str| {
-            sources.match_indices(&format!("{declares} {name}")).any(|(at, m)| {
-                sources[at + m.len()..].starts_with(|c: char| !c.is_alphanumeric() && c != '_')
-            })
-        };
+    /// The native views a screen can name, `Native("Name", …)`: the app's own, each in its crate's
+    /// `android/kotlin/` (`fun Name(`) or `ios/` (`struct Name`), as `side` says, and the ones
+    /// capabilities ship (android-views or ios-views), each in the capability's folder. A missing
+    /// one is an error with the stub the screen calls, rather than a compiler's later; so is a
+    /// name two of them declare.
+    pub fn check_natives(&self, side: &Natives, stubs: impl Fn(&ferrotwin_dsl::Screen) -> Vec<(String, String)>) -> Result<(), String> {
+        let root = self.dir.join(side.dir);
+        let (app, shipped) = shipped_views(&root, side, &self.capabilities)?;
+        let declares = side.declares;
         let missing: Vec<String> = self
             .screens
             .iter()
             .flat_map(|screen| stubs(screen).into_iter().map(move |stub| (screen.name.to_string(), stub)))
-            .filter(|(_, (name, _))| !declared(name))
-            .map(|(screen, (name, stub))| format!("Native(\"{name}\") in {screen}: nothing in {} declares `{declares} {name}`; {screen} calls\n\n{stub}", root.display()))
+            .filter(|(_, (name, _))| app.find(declares, name) == Declared::No && !shipped.contains_key(name.as_str()))
+            .map(|(screen, (name, stub))| {
+                // A capability with it for the other platform only.
+                let elsewhere = self
+                    .capabilities
+                    .iter()
+                    .find(|c| c.meta.android_views.contains(&name) || c.meta.ios_views.contains(&name))
+                    .map(|c| format!(" ({} ships it, but not in its {})", c.package, side.key))
+                    .unwrap_or_default();
+                format!(
+                    "Native(\"{name}\") in {screen}: nothing in {} declares `{declares} {name}`, and no capability lists it in {}{elsewhere}; {screen} calls\n\n{stub}",
+                    root.display(),
+                    side.key
+                )
+            })
             .collect();
         if missing.is_empty() { Ok(()) } else { Err(missing.join("\n\n")) }
+    }
+
+    /// The views capabilities ship for Android, each with the Kotlin package it's in.
+    pub fn android_views(&self) -> BTreeMap<String, String> {
+        self.capabilities
+            .iter()
+            .flat_map(|c| c.meta.android_views.iter().map(move |view| (view.clone(), c.android_namespace())))
+            .collect()
     }
 
     /// The app's icon (assets/icon.png in the crate): square, 1024 px, no transparency.
@@ -1079,5 +1259,105 @@ mod code_of_tests {
         let code = super::code_of("// fun Old(\n/* fun Older(\n */ fun New(a: Int) {} // end\nfun Last(");
         assert!(!code.contains("Old"), "{code}");
         assert!(code.contains("fun New(a: Int)") && code.contains("fun Last("), "{code}");
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod view_tests {
+    use super::*;
+
+    /// A capability at `root/<package>` shipping `views` (android-views and ios-views) in the
+    /// namespace `test.<crate>`, with `kotlin` in its android/kotlin.
+    pub(crate) fn capability(root: &Path, package: &str, views: &[&str], kotlin: &str) -> Capability {
+        let dir = root.join(package);
+        std::fs::create_dir_all(dir.join("android/kotlin")).unwrap();
+        std::fs::write(dir.join("android/kotlin/Views.kt"), kotlin).unwrap();
+        let crate_name = package.replace('-', "_");
+        let meta = serde_json::json!({
+            "name": package,
+            "android-namespace": format!("test.{crate_name}"),
+            "android-compose": true,
+            "android-views": views,
+            "ios-views": views,
+        });
+        Capability { package: package.into(), crate_name, dir, meta: capability_meta("Cargo.toml", &meta).unwrap(), features: HashSet::new() }
+    }
+
+    #[test]
+    fn a_capability_ships_views_by_name_and_one_name_is_one_view() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-views-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let app = root.join("app/android/kotlin");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("Mine.kt"), "package app\n\n@Composable fun Chart(value: Double) {}\n").unwrap();
+        let shipped = |capabilities: &[Capability]| {
+            shipped_views(&app, &ANDROID_NATIVES, capabilities).map(|(_, views)| views.keys().map(|k| k.to_string()).collect::<Vec<_>>())
+        };
+        let error = |capability: Capability| shipped(&[capability]).unwrap_err();
+
+        let map = capability(&root, "ferrotwin-map", &["TwinMap"], "package test.ferrotwin_map\n\n@Composable\nfun TwinMap(zoom: Double) {}\n");
+        assert_eq!(shipped(std::slice::from_ref(&map)).unwrap(), ["TwinMap"]);
+        // Generic, and public said out loud.
+        let generic = capability(&root, "ferrotwin-list", &["TwinList"], "package test.ferrotwin_list\n@Composable public fun <T : Any> TwinList(items: List<T>) {}\n");
+        assert_eq!(shipped(&[generic]).unwrap(), ["TwinList"]);
+
+        let again = capability(&root, "ferrotwin-atlas", &["TwinMap"], "package test.ferrotwin_atlas\n@Composable fun TwinMap() {}\n");
+        let e = shipped(&[map, again]).unwrap_err();
+        assert!(e.contains("ferrotwin-map and ferrotwin-atlas both ship it (android-views)"), "{e}");
+        let e = error(capability(&root, "ferrotwin-twice", &["TwinTwice", "TwinTwice"], "package test.ferrotwin_twice\nfun TwinTwice() {}\n"));
+        assert!(e.contains("ferrotwin-twice: android-views lists TwinTwice twice"), "{e}");
+
+        let e = error(capability(&root, "ferrotwin-chart", &["Chart"], "package test.ferrotwin_chart\n@Composable fun Chart() {}\n"));
+        assert!(e.contains("the app declares `fun Chart`") && e.contains("ferrotwin-chart ships it"), "{e}");
+
+        // Named, and declared nowhere: a comment isn't a declaration, nor a longer name.
+        let e = error(capability(&root, "ferrotwin-ghost", &["TwinGhost"], "package test.ferrotwin_ghost\n// fun TwinGhost()\nfun TwinGhostly() {}\n"));
+        assert!(e.contains("ferrotwin-ghost: android-views names TwinGhost, and nothing in"), "{e}");
+
+        // Another module can't call it.
+        // A member isn't a top-level view, and a function type's `->` doesn't end the generics.
+        let e = error(capability(&root, "ferrotwin-member", &["TwinMember"], "package test.ferrotwin_member\nobject Maps {\n    fun TwinMember() {}\n}\n"));
+        assert!(e.contains("nothing in"), "{e}");
+        let arrow = capability(&root, "ferrotwin-arrow", &["TwinArrow"], "package test.ferrotwin_arrow\nfun <T : () -> Unit> TwinArrow(f: T) {}\n");
+        assert_eq!(shipped(&[arrow]).unwrap(), ["TwinArrow"]);
+        for hidden in ["internal fun TwinHidden() {}", "@Composable private fun TwinHidden() {}"] {
+            let e = error(capability(&root, "ferrotwin-hidden", &["TwinHidden"], &format!("package test.ferrotwin_hidden\n{hidden}\n")));
+            assert!(e.contains("is private or internal; make it public"), "{hidden}: {e}");
+        }
+
+        // Imported from the namespace, so it has to be there.
+        let e = error(capability(&root, "ferrotwin-moved", &["TwinMoved"], "package test.elsewhere\nfun TwinMoved() {}\n"));
+        assert!(e.contains("declared in package test.elsewhere and imported from test.ferrotwin_moved"), "{e}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn swift_views_are_found_with_their_generics_and_hidden_ones_are_not() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-swift-views-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let swift = |code: &str| {
+            std::fs::write(root.join("Views.swift"), code).unwrap();
+            Declarations::read(&root).unwrap().find("struct", "TwinMap")
+        };
+        assert_eq!(swift("struct TwinMap<Content: View>: View {}"), Declared::Public { package: None });
+        assert_eq!(swift("public struct TwinMap: View {}"), Declared::Public { package: None });
+        assert_eq!(swift("fileprivate struct TwinMap: View {}"), Declared::Hidden);
+        assert_eq!(swift("private struct TwinMap: View {}"), Declared::Hidden);
+        assert_eq!(swift("struct TwinMapView: View {}\n/* struct TwinMap */"), Declared::No);
+        assert_eq!(swift("enum Maps {\n    struct TwinMap: View {}\n}"), Declared::No, "nested");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn view_names_are_names_and_android_views_need_compose() {
+        let meta = serde_json::json!({ "name": "map", "android-views": ["TwinMap"] });
+        let error = capability_meta("crates/ferrotwin-map/Cargo.toml", &meta).err().unwrap();
+        assert!(error.contains("android-views = [\"TwinMap\"]") && error.contains("add it") && error.contains("android-compose = true"), "{error}");
+        let ios = serde_json::json!({ "name": "map", "ios-views": ["TwinMap"] });
+        assert!(capability_meta("Cargo.toml", &ios).is_ok());
+        let dashed = serde_json::json!({ "name": "map", "ios-views": ["Twin-Map"] });
+        let error = capability_meta("Cargo.toml", &dashed).err().unwrap();
+        assert!(error.contains("ios-views: \"Twin-Map\" isn't a name"), "{error}");
     }
 }
