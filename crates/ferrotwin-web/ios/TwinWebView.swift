@@ -22,14 +22,34 @@ struct TwinWebView: View {
 private struct Host: UIViewRepresentable {
     let web: String
 
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
+    func makeUIView(context: Context) -> Container {
+        let container = Container(web: web)
         WebViews.shared.show(web, in: container)
         return container
     }
 
-    func updateUIView(_ container: UIView, context: Context) {
+    func updateUIView(_ container: Container, context: Context) {
+        container.web = web
         WebViews.shared.show(web, in: container)
+    }
+}
+
+/// Back on screen (a covered screen uncovered, whose on_exit may have released its view): the
+/// view again, a new one if it was released.
+private final class Container: UIView {
+    var web: String
+
+    init(web: String) {
+        self.web = web
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { WebViews.shared.show(web, in: self) }
     }
 }
 
@@ -81,8 +101,9 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
     final class Held {
         let view: WKWebView
         var settings = WebSettings(javascript: true, bridgeOrigins: [], allowedHosts: [])
-        /// What load asked for, which goes whatever allowed_hosts says.
-        var expected: URL?
+        /// A navigation is under way, not yet showing: a navigation that comes now is its
+        /// server's redirect.
+        var provisional = false
 
         init(view: WKWebView) { self.view = view }
     }
@@ -106,6 +127,8 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
             webAttached(web: web)
         }
         guard held.view.superview !== container else { return }
+        // Another screen's container that's on screen keeps it: one view, one place.
+        if let other = held.view.superview, other !== container, other.window != nil, container.window == nil { return }
         held.view.removeFromSuperview()
         held.view.frame = container.bounds
         held.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -127,12 +150,9 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         switch content {
         case let .url(url):
             guard let target = URL(string: url) else { return }
-            held.expected = target
             held.view.load(URLRequest(url: target))
         case let .html(html, baseUrl):
-            let base = URL(string: baseUrl)
-            held.expected = base
-            held.view.loadHTMLString(html, baseURL: base)
+            held.view.loadHTMLString(html, baseURL: URL(string: baseUrl))
         }
     }
 
@@ -169,19 +189,29 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         // A frame's own loads (an iframe's srcdoc, about:blank) stay in it.
         if let frame = action.targetFrame, !frame.isMainFrame { return decisionHandler(.allow, preferences) }
         guard let url = action.request.url else { return decisionHandler(.cancel, preferences) }
-        if url == held.expected {
-            held.expected = nil
+        // Pages the view has had.
+        if action.navigationType == .reload || action.navigationType == .backForward {
             return decisionHandler(.allow, preferences)
         }
         let scheme = url.scheme?.lowercased()
-        let allowed = (scheme == "https" || scheme == "http") && url.host.map { held.settings.allowedHosts.contains($0.lowercased()) } == true
-        if allowed {
+        let isWeb = scheme == "https" || scheme == "http"
+        // The content's host is always among them (Rust adds it): what load asks for loads.
+        if isWeb && url.host.map({ held.settings.allowedHosts.contains($0.lowercased()) }) == true {
             // target="_blank" (no frame): here, in this view, which has no windows.
             if action.targetFrame == nil {
                 webView.load(action.request)
                 return decisionHandler(.cancel, preferences)
             }
             return decisionHandler(.allow, preferences)
+        }
+        // A server's redirect of a page the view went to: followed here.
+        if isWeb && held.provisional && action.navigationType == .other {
+            return decisionHandler(.allow, preferences)
+        }
+        // Only a tap leaves the view: a page doesn't send the user to another app by itself.
+        guard action.navigationType == .linkActivated || action.navigationType == .formSubmitted else {
+            NSLog("ferrotwin: %@: not following %@, which no tap asked for", web, url.absoluteString)
+            return decisionHandler(.cancel, preferences)
         }
         // Elsewhere: the system's app for it (Safari for a web page), outside this view.
         UIApplication.shared.open(url)
@@ -191,6 +221,14 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         guard let web = name(of: webView) else { return }
+        views[web]?.provisional = true
+    }
+
+    /// The new page replaced the old one: Started, as Android's onPageStarted. (One that fails
+    /// before this leaves the old page showing, and sends only Failed.)
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard let web = name(of: webView) else { return }
+        views[web]?.provisional = false
         webEvent(web: web, event: .started(url: webView.url?.absoluteString ?? ""))
     }
 
@@ -216,8 +254,9 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
     private func failed(_ webView: WKWebView, _ error: Error) {
         // Cancelled: a link handed to the system, or a new load over this one; not a failure.
         let error = error as NSError
-        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
         guard let web = name(of: webView) else { return }
+        views[web]?.provisional = false
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
         let url = (error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? webView.url?.absoluteString ?? ""
         webEvent(web: web, event: .failed(url: url, message: error.localizedDescription))
     }

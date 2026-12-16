@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings as AndroidWebSettings
@@ -18,6 +19,8 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,10 +43,13 @@ import uniffi.ferrotwin_web.webEvent
  */
 @Composable
 fun TwinWebView(web: String, height: Double = 320.0, modifier: Modifier = Modifier) {
-    AndroidView(
-        factory = { context -> TwinWebViews.view(web, context) },
-        modifier = modifier.fillMaxWidth().height(height.dp),
-    )
+    // A new generation (the page's process died) is a new view.
+    key(web, TwinWebViews.generation(web)) {
+        AndroidView(
+            factory = { context -> TwinWebViews.view(web, context) },
+            modifier = modifier.fillMaxWidth().height(height.dp),
+        )
+    }
 }
 
 /**
@@ -54,30 +60,38 @@ fun TwinWebView(web: String, height: Double = 320.0, modifier: Modifier = Modifi
 internal object TwinWebViews {
     private val main = Handler(Looper.getMainLooper())
     private val views = HashMap<String, Held>()
+    private val generations = mutableStateMapOf<String, Int>()
 
     /** Name of the listener's object in the page, which the shim wraps as window.ferrotwin. */
     private const val BRIDGE = "ferrotwinBridge"
     /** The shim's first message, which gives the adapter the page's reply proxy. */
     private const val READY = "\u0000ferrotwin:ready"
+    /** Messages kept for a page whose shim hasn't said it's ready (one that has no bridge never will). */
+    private const val MAX_PENDING = 64
 
-    private class Held(val view: WebView, val wrapper: MutableContextWrapper) {
+    private class Held(val web: String, val view: WebView, val wrapper: MutableContextWrapper) {
         var settings: WebSettings = WebSettings(javascript = true, bridgeOrigins = emptyList(), allowedHosts = emptyList())
         var reply: JavaScriptReplyProxy? = null
         /** Messages for the page before its shim said it's ready. */
         val pending = ArrayList<String>()
         var shim: ScriptHandler? = null
         var bridged: Set<String> = emptySet()
+        /** The main frame failed since the page started: no Finished for it (iOS has none). */
+        var failed = false
     }
+
+    fun generation(web: String): Int = generations[web] ?: 0
 
     fun view(web: String, context: Context): WebView {
         views[web]?.let { held ->
-            held.wrapper.baseContext = context
+            // Out of the old parent first: that detaches it, which points the wrapper at the application.
             (held.view.parent as? ViewGroup)?.removeView(held.view)
+            held.wrapper.baseContext = context
             return held.view
         }
         val wrapper = MutableContextWrapper(context)
         val view = WebView(wrapper)
-        val held = Held(view, wrapper)
+        val held = Held(web, view, wrapper)
         views[web] = held
         view.settings.apply {
             allowFileAccess = false
@@ -85,11 +99,17 @@ internal object TwinWebViews {
             mixedContentMode = AndroidWebSettings.MIXED_CONTENT_NEVER_ALLOW
             domStorageEnabled = true
         }
-        view.webViewClient = Client(web, held)
-        // Off screen (the activity gone), the view holds the application, not the old activity.
+        view.webViewClient = Client(held)
         view.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: android.view.View) {}
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                (v.parent as? android.view.View)?.let { wrapper.baseContext = it.context }
+                view.onResume()
+            }
+
+            // Off screen: paused (no audio or video playing on), and holding the application,
+            // not an activity that may be gone.
             override fun onViewDetachedFromWindow(v: android.view.View) {
+                view.onPause()
                 wrapper.baseContext = wrapper.applicationContext
             }
         })
@@ -107,8 +127,9 @@ internal object TwinWebViews {
         val held = views[web] ?: return@post
         held.settings = settings
         held.view.settings.javaScriptEnabled = settings.javascript
-        // The bridge for the listed origins alone: the listener's object and the shim exist only in
-        // their frames (never addJavascriptInterface, which every frame and origin sees).
+        // The bridge for the listed origins alone (never addJavascriptInterface, which every frame
+        // and origin sees). A change applies to pages loaded after it: the page showing keeps the
+        // object it has, whose listener is gone.
         val origins = settings.bridgeOrigins.toSet()
         if (origins == held.bridged) return@post
         if (held.bridged.isNotEmpty()) {
@@ -118,6 +139,7 @@ internal object TwinWebViews {
             held.bridged = emptySet()
         }
         held.reply = null
+        held.pending.clear()
         if (origins.isEmpty()) return@post
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
@@ -125,19 +147,25 @@ internal object TwinWebViews {
             Log.w("ferrotwin", "This WebView has no web message listener: $web has no bridge")
             return@post
         }
-        WebViewCompat.addWebMessageListener(held.view, BRIDGE, origins) { _, message, origin, isMainFrame, reply ->
-            if (!isMainFrame) return@addWebMessageListener
-            val text = message.data ?: return@addWebMessageListener
-            if (text == READY) {
-                held.reply = reply
-                held.pending.forEach(reply::postMessage)
-                held.pending.clear()
-                return@addWebMessageListener
+        try {
+            WebViewCompat.addWebMessageListener(held.view, BRIDGE, origins) { _, message, origin, isMainFrame, reply ->
+                if (!isMainFrame) return@addWebMessageListener
+                val text = message.data ?: return@addWebMessageListener
+                if (text == READY) {
+                    held.reply = reply
+                    held.pending.forEach(reply::postMessage)
+                    held.pending.clear()
+                    return@addWebMessageListener
+                }
+                webEvent(web, WebEvent.Message(origin.toString().trimEnd('/'), text))
             }
-            webEvent(web, WebEvent.Message(origin.toString().trimEnd('/'), text))
+            held.shim = WebViewCompat.addDocumentStartJavaScript(held.view, SHIM, origins)
+            held.bridged = origins
+        } catch (e: IllegalArgumentException) {
+            // Rust checked each origin; a rule the WebView still refuses means no bridge, not a crash.
+            Log.w("ferrotwin", "$web's bridge_origins refused: no bridge", e)
+            WebViewCompat.removeWebMessageListener(held.view, BRIDGE)
         }
-        held.shim = WebViewCompat.addDocumentStartJavaScript(held.view, SHIM, origins)
-        held.bridged = origins
     }
 
     fun load(web: String, content: WebContent) = post {
@@ -165,8 +193,12 @@ internal object TwinWebViews {
     fun postMessage(web: String, message: String) = post {
         val held = views[web] ?: return@post
         val reply = held.reply
-        // Rust sends once the page has finished; the shim's hello may come a moment later.
-        if (reply == null) held.pending.add(message) else reply.postMessage(message)
+        when {
+            reply != null -> reply.postMessage(message)
+            // Rust sends once the page has finished; the shim's hello may come a moment later.
+            held.pending.size < MAX_PENDING -> held.pending.add(message)
+            else -> Log.w("ferrotwin", "A message for $web dropped: its page hasn't a bridge")
+        }
     }
 
     fun release(web: String) = post {
@@ -175,19 +207,30 @@ internal object TwinWebViews {
         held.view.destroy()
     }
 
-    private class Client(val web: String, val held: Held) : WebViewClient() {
+    private class Client(val held: Held) : WebViewClient() {
+        val web get() = held.web
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false
             val url = request.url
             val scheme = url.scheme?.lowercase()
-            val host = url.host?.lowercase()
-            if ((scheme == "https" || scheme == "http") && host != null && host in held.settings.allowedHosts) return false
+            val isWeb = scheme == "https" || scheme == "http"
+            if (isWeb && url.host?.lowercase() in held.settings.allowedHosts) return false
+            // A server's redirect of a page the view went to: followed here.
+            if (isWeb && request.isRedirect) return false
+            // Only a tap leaves the view: a page doesn't send the user to another app by itself.
+            if (!request.hasGesture()) {
+                Log.w("ferrotwin", "$web: not following $url, which no tap asked for")
+                return true
+            }
             // Elsewhere: the system's app for it (the browser for a web page), outside this view.
             try {
                 val context = TwinRuntime.activity ?: view.context
                 context.startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: ActivityNotFoundException) {
                 Log.w("ferrotwin", "Nothing opens $url", e)
+            } catch (e: RuntimeException) {
+                Log.w("ferrotwin", "Opening $url failed", e)
             }
             webEvent(web, WebEvent.LeftForBrowser(url.toString()))
             return true
@@ -196,27 +239,45 @@ internal object TwinWebViews {
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             held.reply = null
             held.pending.clear()
+            held.failed = false
             webEvent(web, WebEvent.Started(url))
         }
 
         override fun onPageFinished(view: WebView, url: String) {
+            if (held.failed) return
             webEvent(web, WebEvent.Finished(url, view.title?.takeIf { it.isNotEmpty() }))
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) webEvent(web, WebEvent.Failed(request.url.toString(), error.description.toString()))
+            if (!request.isForMainFrame) return
+            held.failed = true
+            webEvent(web, WebEvent.Failed(request.url.toString(), error.description.toString()))
+        }
+
+        /** The page's process died (memory, most often): a new view, which loads the page again. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            val url = view.url.orEmpty()
+            if (views[web] === held) {
+                views.remove(web)
+                generations[web] = generation(web) + 1
+            }
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.destroy()
+            webEvent(web, WebEvent.Failed(url, "The page's process ended"))
+            return true
         }
     }
 
     /**
      * window.ferrotwin over the listener's object, the same in the page on both platforms:
-     * postMessage(string), and onmessage(string) for what the app sends. Its first message hands the
-     * adapter the reply proxy.
+     * postMessage(string), and onmessage(string) for what the app sends. The main frame only (the
+     * listener's object is in a listed origin's frames too, and the adapter drops what they send).
+     * Its first message hands the adapter the reply proxy.
      */
     private val SHIM = """
         (function () {
           var bridge = window.$BRIDGE;
-          if (!bridge || window.ferrotwin) return;
+          if (window.top !== window || !bridge || window.ferrotwin) return;
           var api = { onmessage: null, postMessage: function (m) { bridge.postMessage(String(m)); } };
           bridge.onmessage = function (event) { if (typeof api.onmessage === 'function') api.onmessage(event.data); };
           Object.defineProperty(window, 'ferrotwin', { value: api });

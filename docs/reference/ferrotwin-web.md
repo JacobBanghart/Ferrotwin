@@ -97,8 +97,8 @@ has no label of its own: the screen reader reads the page, which its `<title>` n
 
 | | |
 |---|---|
-| `configure(web, settings)` | how the view behaves from now on (a page already showing keeps its JavaScript setting until it loads again) |
-| `load(web, content)` | shows `WebContent::Url { url }` or `WebContent::Html { html, base_url }` (HTML the app has, running as if it came from `base_url`: its relative links, its origin for the bridge; nothing is fetched for it). Now if the view is on screen, else when it appears. `Err(NotWeb)` for a URL that isn't `https:` or `http:` |
+| `configure(web, settings)` | how the view behaves from now on. A page already showing keeps its JavaScript setting, and its bridge, until it loads again: a change to `bridge_origins` applies to pages loaded after it (on Android the page showing loses its bridge) |
+| `load(web, content)` | a new page: shows `WebContent::Url { url }` or `WebContent::Html { html, base_url }` (HTML the app has, running as if it came from `base_url`: its relative links, its origin for the bridge; nothing is fetched for it). Now if the view is on screen, else when it appears. `Err(NotWeb)` for a URL that isn't `https:` or `http:` |
 | `reload(web)` | loads the page again |
 | `go_back(web) -> bool` | back within the view's history; `false` at its start or with no view, so a screen's `on_back` can go back itself then. On the UI thread (an action) |
 | `post_message(web, message) -> bool` | sends a string to the page's `window.ferrotwin.onmessage`, if the page's origin is in `bridge_origins`; `false` (and logged) if not. A message for a page still loading waits until it finishes, and is dropped if it finishes somewhere not listed |
@@ -109,12 +109,19 @@ has no label of its own: the screen reader reads the page, which its `<title>` n
 - `javascript` (default `true`).
 - `bridge_origins`: origins (`https://example.com`: scheme, host, and a port other than the
   scheme's own) whose pages, in the view's main frame, get `window.ferrotwin`. Empty: no bridge.
-- `allowed_hosts`: hosts the view may go to. A link to any other host, or to another scheme
-  (`tel:`, `mailto:`), is handed to the system (the browser for a web page) and reported as
-  `LeftForBrowser`. Empty: the loaded content's host. What `load` asks for always loads.
+- `allowed_hosts`: hosts the view may go to, besides the loaded content's, which is always
+  allowed. A tap on a link to any other host, or to another scheme (`tel:`, `mailto:`), hands it
+  to the system (the browser for a web page), reported as `LeftForBrowser`. A page going elsewhere
+  by itself (a script, a meta refresh) goes nowhere: only a tap leaves the view. A server's
+  redirect of a page the view went to is followed in the view (`example.com` to
+  `www.example.com`); the bridge still goes only to its listed origins.
 
-`WebEvent`: `Started { url }`, `Finished { url, title }`, `Failed { url, message }` (the main
-frame only), `Message { origin, message }`, `LeftForBrowser { url }`.
+`WebEvent`: `Started { url }` (the new page replaced the old), `Finished { url, title }`,
+`Failed { url, message }` (the main frame only), `Message { origin, message }`,
+`LeftForBrowser { url }`. A page loads as `Started` then `Finished`, or `Started` then `Failed`
+(no `Finished` after it). A link that fails before its page shows sends only `Failed`: the page
+before it is still there. Messages that waited for a page that failed go to it if it's showing
+and its origin is listed (it may have loaded its bridge before failing).
 
 ### The bridge, in the page
 
@@ -126,10 +133,11 @@ window.ferrotwin.onmessage = (message) => { … }; // what the app's post_messag
 ```
 
 `window.ferrotwin` exists only in the main frame of a page whose origin is in `bridge_origins`,
-from before the page's own scripts run. Frames don't get it, and a message from one is dropped
-even when it's the page's origin; so is one from a page that isn't listed. Android uses
-`WebViewCompat.addWebMessageListener` (never `addJavascriptInterface`, which every frame and origin
-sees), iOS a script message handler that checks the frame and its security origin. Android needs
+from before the page's own scripts run. Frames don't get it. What's under it is the platform's:
+Android's `WebViewCompat.addWebMessageListener` object (never `addJavascriptInterface`, which
+every frame and origin sees), which a listed origin's frames have too, and iOS's
+`window.webkit.messageHandlers.ferrotwinBridge`, which every frame has. Both adapters check each
+message's frame and origin: one from a frame, or from a page that isn't listed, is dropped. Android needs
 a WebView with the web message listener and document-start scripts (androidx.webkit's
 `WebViewFeature`), which current ones have; with an older one there's no bridge, and it's logged.
 
@@ -139,7 +147,13 @@ a WebView with the web message listener and document-start scripts (androidx.web
   on Android, and the view with it would be. The adapter keeps one view per name, so the new
   screen gets the same page, its history, scroll and script state, without loading it again.
 - **The screen going and coming back** (without `release`): the same, on both platforms.
+- **A covered screen** (another pushed over it, another tab): its `on_exit` runs. Without
+  `release` the page stays; with it, the view comes back empty and the screen's `on_enter` loads
+  again.
+- **The view off screen:** Android pauses it (no audio or video playing on).
 - **The app in the background:** the page stays while the process lives.
+- **The page's process ended** (memory, most often): a `Failed`, and the page loads again in a
+  new view (iOS: the same view).
 - **The process ended:** the page and its history go. Rust's `load` in `start` (or the screen's
   `on_enter`) loads it again when the view next shows.
 

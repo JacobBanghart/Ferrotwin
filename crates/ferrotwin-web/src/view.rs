@@ -77,20 +77,50 @@ fn with<R>(web: &str, f: impl FnOnce(&mut View) -> R) -> R {
     f(views.get_or_insert_with(HashMap::new).entry(web.to_owned()).or_default())
 }
 
-/// The view's settings, as the platform gets them: no allowed host means the content's.
+/// The view's settings, as the platform gets them: origins written one way (an entry that isn't
+/// one dropped, and logged), and the content's host always among the allowed hosts.
 fn effective(view: &View) -> WebSettings {
     let mut settings = view.settings.clone();
-    settings.bridge_origins = settings.bridge_origins.iter().filter_map(|o| origin(o)).collect();
+    settings.bridge_origins = settings
+        .bridge_origins
+        .iter()
+        .filter_map(|o| {
+            let normal = origin(o);
+            if normal.is_none() {
+                log::warn!("ferrotwin-web: {o:?} isn't an origin (https://host or https://host:port): no bridge for it");
+            }
+            normal
+        })
+        .collect();
     settings.allowed_hosts = settings.allowed_hosts.iter().map(|h| h.trim().to_ascii_lowercase()).filter(|h| !h.is_empty()).collect();
-    if settings.allowed_hosts.is_empty() {
-        let url = match &view.content {
-            Some(WebContent::Url { url }) => Some(url.as_str()),
-            Some(WebContent::Html { base_url, .. }) => Some(base_url.as_str()),
-            None => None,
-        };
-        settings.allowed_hosts.extend(url.and_then(host));
+    let url = match &view.content {
+        Some(WebContent::Url { url }) => Some(url.as_str()),
+        Some(WebContent::Html { base_url, .. }) => Some(base_url.as_str()),
+        None => None,
+    };
+    if let Some(content) = url.and_then(host)
+        && !settings.allowed_hosts.contains(&content)
+    {
+        settings.allowed_hosts.push(content);
     }
     settings
+}
+
+/// The page finished loading (or stopped, failing): what waited for it, if its origin is one the
+/// bridge may talk to, else nothing (and the rest dropped, logged).
+fn page_done(web: &str, view: &mut View, url: &str) -> Vec<String> {
+    view.url = Some(url.to_owned());
+    view.finished = true;
+    let allowed = effective(view).bridge_origins;
+    let waiting = std::mem::take(&mut view.waiting);
+    if origin(url).is_some_and(|o| allowed.contains(&o)) {
+        waiting
+    } else {
+        if !waiting.is_empty() {
+            log::warn!("ferrotwin-web: {} messages for {web} dropped: {url} isn't one of its bridge_origins", waiting.len());
+        }
+        Vec::new()
+    }
 }
 
 /// How the view named `web` behaves, from now on; the page it shows keeps its JavaScript setting
@@ -114,6 +144,9 @@ pub fn load(web: &str, content: WebContent) -> Result<(), WebError> {
     };
     let send = with(web, |view| {
         view.content = Some(content.clone());
+        // A new page: a message from now on is for it, once it has loaded.
+        view.url = None;
+        view.finished = false;
         view.attached.then(|| effective(view))
     });
     if let (Some(settings), Some(platform)) = (send, platform()) {
@@ -124,9 +157,11 @@ pub fn load(web: &str, content: WebContent) -> Result<(), WebError> {
 }
 
 pub fn reload(web: &str) {
-    if with(web, |view| view.attached)
-        && let Some(platform) = platform()
-    {
+    let attached = with(web, |view| {
+        view.finished = false;
+        view.attached
+    });
+    if attached && let Some(platform) = platform() {
         platform.reload(web.to_owned());
     }
 }
@@ -228,18 +263,10 @@ pub fn web_event(web: String, event: WebEvent) {
                 view.url = Some(url.clone());
                 view.finished = false;
             }
-            WebEvent::Finished { url, .. } => {
-                view.url = Some(url.clone());
-                view.finished = true;
-                // What waited for the page, if it's still one the bridge may talk to.
-                let allowed = effective(view).bridge_origins;
-                let waiting = std::mem::take(&mut view.waiting);
-                if origin(url).is_some_and(|o| allowed.contains(&o)) {
-                    flush = waiting;
-                } else if !waiting.is_empty() {
-                    log::warn!("ferrotwin-web: {} messages for {web} dropped: {url} isn't one of its bridge_origins", waiting.len());
-                }
-            }
+            WebEvent::Finished { url, .. } => flush = page_done(&web, view, url),
+            // The page showing stopped loading: done, as far as it goes. (A page that failed
+            // before it showed, the one before it still there, changes nothing.)
+            WebEvent::Failed { url, .. } if !view.finished && view.url.as_deref() == Some(url.as_str()) => flush = page_done(&web, view, url),
             _ => {}
         }
         (view.handler.clone(), flush)
@@ -263,8 +290,28 @@ pub(crate) fn origin(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
     let hostport = authority.rsplit_once('@').map_or(authority, |(_, h)| h).to_ascii_lowercase();
-    let default = if scheme == "https" { ":443" } else { ":80" };
-    Some(format!("{scheme}://{}", hostport.strip_suffix(default).unwrap_or(&hostport)))
+    // A host name or an address, and a port of digits: no wildcard, which one platform would
+    // read as a pattern and the other as text.
+    let (host, port) = match hostport.strip_prefix('[') {
+        Some(v6) => {
+            let (address, after) = v6.split_once(']')?;
+            (!address.is_empty() && address.chars().all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.')).then_some(())?;
+            (hostport[..address.len() + 2].to_owned(), after.strip_prefix(':'))
+        }
+        None => {
+            let (host, port) = hostport.split_once(':').map_or((hostport.as_str(), None), |(h, p)| (h, Some(p)));
+            (host.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')).then_some(())?;
+            (host.to_owned(), port)
+        }
+    };
+    if let Some(port) = port {
+        (!port.is_empty() && port.chars().all(|c| c.is_ascii_digit())).then_some(())?;
+    }
+    let hostport = match port {
+        Some(p) if !((scheme == "https" && p == "443") || (scheme == "http" && p == "80")) => format!("{host}:{p}"),
+        _ => host,
+    };
+    Some(format!("{scheme}://{hostport}"))
 }
 
 /// The host of an `https:` or `http:` URL, in lower case, without the port.
@@ -372,7 +419,8 @@ mod tests {
             [
                 Call::Reload("article".into()),
                 Call::Back("article".into()),
-                Call::Configure("article".into(), WebSettings { javascript: false, allowed_hosts: vec!["docs.example.com".into()], ..settings }),
+                // The content's host stays allowed: what load asks for always loads.
+                Call::Configure("article".into(), WebSettings { javascript: false, allowed_hosts: vec!["docs.example.com".into(), "example.invalid".into()], ..settings }),
             ]
         );
         // Another name is another view.
@@ -444,6 +492,37 @@ mod tests {
         assert!(!post_message("c", "x"));
     }
 
+    /// After load or reload a message is for the new page, once it has loaded; a page that
+    /// stops loading, failing, gets what waited (it's done, as far as it goes), and a page that
+    /// failed before it showed changes nothing.
+    #[test]
+    fn a_new_page_and_a_failed_load() {
+        let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+        let phone = phone();
+        configure("a", bridged());
+        load("a", page()).unwrap();
+        web_attached("a".into());
+        let url = "https://example.invalid/app/";
+        web_event("a".into(), WebEvent::Started { url: url.into() });
+        web_event("a".into(), WebEvent::Finished { url: url.into(), title: None });
+        phone.take();
+
+        load("a", page()).unwrap();
+        assert!(post_message("a", "for the new page"));
+        reload("a");
+        assert!(post_message("a", "after the reload"));
+        assert!(phone.take().iter().all(|call| !matches!(call, Call::Post(..))), "the old page gets neither");
+        web_event("a".into(), WebEvent::Started { url: url.into() });
+        web_event("a".into(), WebEvent::Failed { url: url.into(), message: "offline".into() });
+        assert_eq!(phone.take(), [Call::Post("a".into(), "for the new page".into()), Call::Post("a".into(), "after the reload".into())]);
+
+        // A link that failed before its page showed: the page before it is still there, done.
+        web_event("a".into(), WebEvent::Failed { url: "https://example.invalid/b".into(), message: "offline".into() });
+        assert!(post_message("a", "still here"));
+        assert_eq!(phone.take(), [Call::Post("a".into(), "still here".into())]);
+        ferrotwin::task::settle();
+    }
+
     #[test]
     fn release_drops_the_page_and_a_new_view_starts_from_load() {
         let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
@@ -467,6 +546,9 @@ mod tests {
         assert_eq!(origin("https://u:p@example.com:8443/").as_deref(), Some("https://example.com:8443"));
         assert_eq!(origin("https://[::1]:8443/").as_deref(), Some("https://[::1]:8443"));
         assert_eq!(origin("file:///x"), None);
+        assert_eq!(origin("https://*.example.com"), None);
+        assert_eq!(origin("https://example.com:abc"), None);
+        assert_eq!(origin("https://example.com:"), None);
         assert_eq!(host("https://Example.com:8443/a").as_deref(), Some("example.com"));
         assert_eq!(host("https://[::1]:8443/").as_deref(), Some("[::1]"));
     }

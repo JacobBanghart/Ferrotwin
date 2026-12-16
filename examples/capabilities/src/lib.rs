@@ -74,7 +74,7 @@ pub const WEB_ORIGIN: &str = "https://example.invalid";
 /// The page in the web view, from the app (nothing is fetched): a Ping the app answers, what it
 /// shows when the app asks (`ask`), a link out, and two frames that try the bridge. The sandboxed one (an origin of its own) says whether
 /// it has `window.ferrotwin`; the other is the page's origin but not its main frame, so its
-/// message must never arrive.
+/// message must never arrive, sent through the shim or straight to the platform's handler.
 pub const WEB_HTML: &str = r#"<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Demo page</title></head>
 <body style="font-family: sans-serif">
@@ -82,7 +82,12 @@ pub const WEB_HTML: &str = r#"<!doctype html>
 <p id="reply">No reply yet</p>
 <p><a href="https://github.com/">An outside link</a></p>
 <iframe sandbox="allow-scripts" height="1" width="1" srcdoc="<script>parent.postMessage(typeof window.ferrotwin, '*')</script>"></iframe>
-<iframe height="1" width="1" srcdoc="<script>window.ferrotwin && window.ferrotwin.postMessage('from a frame')</script>"></iframe>
+<iframe height="1" width="1" srcdoc="<script>
+  var m = 'from a frame';
+  if (window.ferrotwin) window.ferrotwin.postMessage(m);
+  if (window.ferrotwinBridge) window.ferrotwinBridge.postMessage(m);
+  if (window.webkit && window.webkit.messageHandlers.ferrotwinBridge) window.webkit.messageHandlers.ferrotwinBridge.postMessage(m);
+</script>"></iframe>
 <script>
 window.ferrotwin.onmessage = function (m) {
   var reply = document.getElementById('reply');

@@ -13,8 +13,12 @@ docs/reference/ferrotwin-web.md is what it does. Where it differs from this spec
   loading waits for it to finish. `release(web)` is in the API, as proposed. The adapter tells Rust
   when it made a view (`web_attached`), which then sends the settings and the content, so either
   can come first. A link outside `allowed_hosts` goes to the system from the adapter
-  (`ACTION_VIEW`, `UIApplication.open`), not through ferrotwin-links. What `load` asks for always
-  loads, whatever `allowed_hosts` says. Android's shim is installed with
+  (`ACTION_VIEW`, `UIApplication.open`), not through ferrotwin-links, and only for a tap: a
+  page's own navigation elsewhere is cancelled, and a server's redirect is followed in the view.
+  The content's host is always allowed. iOS sends `Started` when the page commits, as Android
+  does, and Android sends no `Finished` after a main-frame `Failed`, as iOS doesn't. A change to
+  `bridge_origins` applies to pages loaded after it. A dead renderer gives a new view (Android)
+  or a reload (iOS). Android's shim is installed with
   `WebViewCompat.addDocumentStartJavaScript` for the same origins, and its first message hands the
   adapter the reply proxy. iOS sets JavaScript per navigation (`decidePolicyFor`'s
   `WKWebpagePreferences`). The flow changes the configuration with dark mode, not rotation (the
