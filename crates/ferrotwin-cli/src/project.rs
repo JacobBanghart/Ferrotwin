@@ -45,11 +45,14 @@ pub struct Natives {
     pub views: fn(&CapabilityMeta) -> &[String],
     /// The package a capability's view must be in, where the generated code imports it.
     pub package: fn(&Capability) -> Option<String>,
+    /// The modifiers that keep a view from another module, as an error names them.
+    pub hidden: &'static str,
 }
 
 pub const ANDROID_NATIVES: Natives =
-    Natives { dir: "android/kotlin", declares: "fun", key: "android-views", views: |m| &m.android_views, package: |c| Some(c.android_namespace()) };
-pub const IOS_NATIVES: Natives = Natives { dir: "ios", declares: "struct", key: "ios-views", views: |m| &m.ios_views, package: |_| None };
+    Natives { dir: "android/kotlin", declares: "fun", key: "android-views", views: |m| &m.android_views, package: |c| Some(c.android_namespace()), hidden: "private or internal" };
+pub const IOS_NATIVES: Natives =
+    Natives { dir: "ios", declares: "struct", key: "ios-views", views: |m| &m.ios_views, package: |_| None, hidden: "private or fileprivate" };
 
 /// The native views capabilities ship, each by name with the capability, checked: each is
 /// declared in the capability's folder, public, in the package it's imported from, and no name is
@@ -83,7 +86,7 @@ fn shipped_views<'a>(app_root: &Path, side: &Natives, capabilities: &'a [Capabil
             match own.find(declares, name) {
                 Declared::No => return Err(format!("{}: {key} names {name}, and nothing in {} declares `{declares} {name}`", capability.package, root.display())),
                 Declared::Hidden => {
-                    return Err(format!("{}: {key} names {name}, and its `{declares} {name}` in {} is private or internal; make it public", capability.package, root.display()))
+                    return Err(format!("{}: {key} names {name}, and its `{declares} {name}` in {} is {}; make it public", capability.package, root.display(), side.hidden))
                 }
                 Declared::Public { package } => {
                     let wanted = (side.package)(capability);
@@ -147,13 +150,20 @@ impl Declarations {
                 let mut rest = &code[at + m.len()..];
                 if rest.starts_with('<') {
                     let mut depth = 0;
+                    let mut previous = ' ';
                     let Some(end) = rest.char_indices().find_map(|(i, c)| {
-                        depth += match c { '<' => 1, '>' => -1, _ => 0 };
+                        // `->` in a function type's bound isn't a closing bracket.
+                        depth += match (previous, c) { (_, '<') => 1, ('-', '>') => 0, (_, '>') => -1, _ => 0 };
+                        previous = c;
                         (depth == 0).then_some(i)
                     }) else { continue };
                     rest = rest[end + 1..].trim_start();
                 }
                 if !rest.starts_with(name) || rest[name.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_') {
+                    continue;
+                }
+                // Top level only: a member (`object Maps { fun TwinMap() }`) isn't imported by its name.
+                if code[..at].matches('{').count() != code[..at].matches('}').count() {
                     continue;
                 }
                 // The modifiers before it, back to the end of the last declaration or statement.
@@ -1305,6 +1315,11 @@ pub(crate) mod view_tests {
         assert!(e.contains("ferrotwin-ghost: android-views names TwinGhost, and nothing in"), "{e}");
 
         // Another module can't call it.
+        // A member isn't a top-level view, and a function type's `->` doesn't end the generics.
+        let e = error(capability(&root, "ferrotwin-member", &["TwinMember"], "package test.ferrotwin_member\nobject Maps {\n    fun TwinMember() {}\n}\n"));
+        assert!(e.contains("nothing in"), "{e}");
+        let arrow = capability(&root, "ferrotwin-arrow", &["TwinArrow"], "package test.ferrotwin_arrow\nfun <T : () -> Unit> TwinArrow(f: T) {}\n");
+        assert_eq!(shipped(&[arrow]).unwrap(), ["TwinArrow"]);
         for hidden in ["internal fun TwinHidden() {}", "@Composable private fun TwinHidden() {}"] {
             let e = error(capability(&root, "ferrotwin-hidden", &["TwinHidden"], &format!("package test.ferrotwin_hidden\n{hidden}\n")));
             assert!(e.contains("is private or internal; make it public"), "{hidden}: {e}");
@@ -1330,6 +1345,7 @@ pub(crate) mod view_tests {
         assert_eq!(swift("fileprivate struct TwinMap: View {}"), Declared::Hidden);
         assert_eq!(swift("private struct TwinMap: View {}"), Declared::Hidden);
         assert_eq!(swift("struct TwinMapView: View {}\n/* struct TwinMap */"), Declared::No);
+        assert_eq!(swift("enum Maps {\n    struct TwinMap: View {}\n}"), Declared::No, "nested");
         let _ = std::fs::remove_dir_all(&root);
     }
 
