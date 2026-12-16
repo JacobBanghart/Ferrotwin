@@ -8,6 +8,15 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+### Platforms
+
+- Rust 1.100.1 (was 1.99.0), in mise.toml and in `ferrotwin new`'s: an app on ferrotwin's pins raises its own mise.toml's `rust` to match. Nothing in an app changes with it.
+
+### Maintainers
+
+- .gitattributes (#13): the goldens count as generated (out of GitHub's language stats, collapsed in a PR's diff), and the platforms' hand-written Kotlin and Swift stay out of the language stats.
+- scripts/editor-check reads a completion's name from rust-analyzer 1.100's labels too (`justify = Attribute` for a field in a struct literal, where it was `justify`).
+
 ## [0.5.0] - 2026-12-15
 
 ### Breaking

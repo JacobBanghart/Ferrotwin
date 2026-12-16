@@ -160,6 +160,12 @@ def completion(lsp, doc, at):
     return [item["label"] for item in (r.get("items", []) if isinstance(r, dict) else r)]
 
 
+def completed_name(label):
+    """The name a completion offers: a method's label is `name(…)`; a field's in a struct literal is
+    `name = Type` from rust-analyzer 1.100 on, `name` before."""
+    return label.split("(")[0].split(" = ")[0].strip()
+
+
 def line_of(path, text):
     """The 0-based line of `text` in `path`, so a probe can name the code and not a number."""
     with open(os.path.join(ROOT, path)) as f:
@@ -183,7 +189,7 @@ def verdicts(lsp, doc, at, probe, default_file):
         out.append(("definition", None if (path, line) in got else "wanted %s:%d, got %s" % (path, line + 1, got)))
     if "completion" in probe:
         got = completion(lsp, doc, at)
-        missing = [w for w in probe["completion"] if not any(label.split("(")[0].strip() == w for label in got)]
+        missing = [w for w in probe["completion"] if not any(completed_name(label) == w for label in got)]
         out.append(("completion", None if not missing else "wanted %s in %s" % (missing, got[:40])))
     return out
 
