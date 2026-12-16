@@ -54,7 +54,7 @@ fn kotlin_options(app: &Path) -> ferrotwin_dsl::KotlinOptions {
     let id = config["app"]["id"].as_str().unwrap().to_string();
     let manifest: toml::Table = std::fs::read_to_string(app.join("Cargo.toml")).unwrap().parse().unwrap();
     let lib = manifest["lib"]["name"].as_str().unwrap().replace('-', "_");
-    ferrotwin_dsl::KotlinOptions { package: id, bindings_package: format!("uniffi.{lib}"), library: lib }
+    ferrotwin_dsl::KotlinOptions { package: id, bindings_package: format!("uniffi.{lib}"), library: lib, views: Default::default() }
 }
 
 #[test]

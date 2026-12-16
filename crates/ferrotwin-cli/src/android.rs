@@ -77,7 +77,7 @@ fn ndk_dir() -> Option<PathBuf> {
 
 /// Builds the Rust libraries and writes the Gradle project; returns its directory.
 pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String> {
-    project.check_natives("android/kotlin", "fun", ferrotwin_dsl::kotlin::native_stubs)?;
+    project.check_natives("android/kotlin", "fun", |m| &m.android_views, ferrotwin_dsl::kotlin::native_stubs)?;
     let pins = crate::pins::load(&project.config.sections)?;
     let out = project.out_dir("android");
     let package = project.package.as_str();
@@ -152,7 +152,7 @@ pub fn generate(project: &Project, options: &Options) -> Result<PathBuf, String>
         mirror(&native.join("res"), &module.join("src/main/res"))?;
         let manifest = std::fs::read(native.join("AndroidManifest.xml")).unwrap_or_else(|_| b"<manifest />\n".to_vec());
         write(&module.join("src/main/AndroidManifest.xml"), manifest)?;
-        let namespace = capability.meta.android_namespace.clone().unwrap_or_else(|| format!("dev.ferrotwin.{}", capability.crate_name));
+        let namespace = capability.android_namespace();
         let mut deps = vec![
             "api(project(\":bindings\"))".to_string(),
             format!("implementation(\"androidx.core:core-ktx:{CORE_KTX}\")"),
@@ -346,6 +346,7 @@ fn app_module(project: &Project, options: &Options, pins: &[crate::pins::Pins], 
         package: app.id.clone(),
         bindings_package: format!("uniffi.{}", project.lib),
         library: project.lib.clone(),
+        views: project.android_views(),
     };
     let mut generated = Vec::new();
     for screen in &project.screens {

@@ -28,7 +28,7 @@ fn options(app: &Path) -> ferrotwin_dsl::KotlinOptions {
         Ok(manifest) => manifest.parse::<toml::Table>().unwrap()["lib"]["name"].as_str().unwrap().replace('-', "_"),
         Err(_) => app.file_name().unwrap().to_string_lossy().replace('-', "_"),
     };
-    ferrotwin_dsl::KotlinOptions { package: config["app"]["id"].as_str().unwrap().to_string(), bindings_package: format!("uniffi.{library}"), library }
+    ferrotwin_dsl::KotlinOptions { package: config["app"]["id"].as_str().unwrap().to_string(), bindings_package: format!("uniffi.{library}"), library, views: Default::default() }
 }
 
 /// This node and everything in it.
@@ -269,7 +269,7 @@ fn screen(tokens: proc_macro2::TokenStream) -> ferrotwin_dsl::Screen {
 }
 
 fn kotlin(lowered: &Lowered) -> String {
-    ferrotwin_dsl::kotlin::print(lowered, &ferrotwin_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into() })
+    ferrotwin_dsl::kotlin::print(lowered, &ferrotwin_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), views: Default::default() })
 }
 
 /// Nothing fills because of where it sits (D9d), at the root too: Compose's root Row and Flow

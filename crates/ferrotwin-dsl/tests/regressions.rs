@@ -9,7 +9,7 @@ fn screen(tokens: proc_macro2::TokenStream) -> ferrotwin_dsl::Screen {
 }
 
 fn kotlin(tokens: proc_macro2::TokenStream) -> String {
-    let options = ferrotwin_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into() };
+    let options = ferrotwin_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into(), views: Default::default() };
     ferrotwin_dsl::kotlin::emit(&screen(tokens), &options)
 }
 
@@ -124,7 +124,7 @@ fn a_modal_keeps_its_id_on_ios() {
 const FILLS: &str = "[colors]\ntext = \"#111111\"\non_primary = \"#EEEEEE\"\nprimary = { light = \"#222222\", on = \"on_primary\" }\n";
 
 fn themed_kotlin(name: &str, theme: &str, tokens: proc_macro2::TokenStream) -> String {
-    let options = ferrotwin_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into() };
+    let options = ferrotwin_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into(), views: Default::default() };
     let screen = ferrotwin_dsl::parse_screen(tokens, Some(&crate_with_theme(name, theme))).unwrap_or_else(|e| panic!("expected it to check: {e}"));
     ferrotwin_dsl::kotlin::emit(&screen, &options)
 }
@@ -734,4 +734,18 @@ fn submitting_a_field_puts_the_keyboard_away() {
     });
     let done = "keyboardActions = KeyboardActions(onDone = { store.model.add(); defaultKeyboardAction(ImeAction.Done) }),";
     assert_eq!(kotlin.matches(done).count(), 2, "{kotlin}");
+}
+
+/// A capability's view (`KotlinOptions::views`) is imported from its package by the screens that
+/// show it, and only by those; the app's own stays unqualified in the app's package.
+#[test]
+fn a_capability_view_is_imported_where_it_is_shown() {
+    let mut options = ferrotwin_dsl::KotlinOptions { package: "app".into(), bindings_package: "uniffi.app".into(), library: "app".into(), views: Default::default() };
+    options.views.insert("TwinMap".into(), "dev.ferrotwin.map".into());
+    let emit = |tokens| ferrotwin_dsl::kotlin::emit(&screen(tokens), &options);
+    let shown = emit(quote! { struct S { zoom: f64 } view { Column { Native("TwinMap", zoom: zoom) Native("Chart", value: zoom) Native("TwinMap", zoom: zoom) } } });
+    assert_eq!(shown.matches("import dev.ferrotwin.map.TwinMap\n").count(), 1, "{shown}");
+    assert!(!shown.contains("import app.Chart") && !shown.contains(".Chart\n"), "{shown}");
+    let not_shown = emit(quote! { struct S { zoom: f64 } view { Native("Chart", value: zoom) } });
+    assert!(!not_shown.contains("TwinMap"), "{not_shown}");
 }

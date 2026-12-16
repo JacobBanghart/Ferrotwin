@@ -13,6 +13,9 @@ pub struct KotlinOptions {
     pub bindings_package: String,
     /// The Rust library's name, for `System.loadLibrary` (`notes_core` for libnotes_core.so).
     pub library: String,
+    /// Native views from elsewhere (a capability's), by name: the package each is in, imported
+    /// by a screen that shows it. A view not here is the app's own, in `package`.
+    pub views: std::collections::BTreeMap<String, String>,
 }
 
 /// A screen's composable as it's written.
@@ -348,6 +351,12 @@ pub fn print_weighed(lowered: &Lowered, options: &KotlinOptions) -> (String, Vec
     if screen.uses_url_images() {
         code.line("import dev.ferrotwin.runtime.TwinRemoteImage");
         code.line("import dev.ferrotwin.runtime.TwinStand");
+    }
+    let natives: std::collections::BTreeSet<String> = lower::natives(screen).into_iter().map(|(name, _)| name).collect();
+    for name in &natives {
+        if let Some(package) = options.views.get(name) {
+            code.line(format!("import {package}.{name}"));
+        }
     }
     code.line(format!("import {}.{model}", options.bindings_package));
     code.line(format!("import {}.{observer}", options.bindings_package));
