@@ -1,0 +1,12 @@
+# Background work, after flows/background.sh had the system run the jobs with the app's process
+# gone: the screen counts what the runs wrote, RUNS being what the script expects.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: bg-cancel
+- assertVisible:
+    id: bg-runs
+    text: ${RUNS}
+- takeScreenshot: ${OUT}-background

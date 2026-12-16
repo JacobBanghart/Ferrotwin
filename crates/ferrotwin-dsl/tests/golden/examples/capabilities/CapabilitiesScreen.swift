@@ -22,6 +22,8 @@ final class CapabilitiesStore {
     private(set) var locationFix: String
     private(set) var locationPermission: String
     private(set) var web: String
+    private(set) var backgroundStatus: String
+    private(set) var backgroundRuns: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
@@ -42,6 +44,8 @@ final class CapabilitiesStore {
         locationFix = model.locationFix()
         locationPermission = model.locationPermission()
         web = model.web()
+        backgroundStatus = model.backgroundStatus()
+        backgroundRuns = model.backgroundRuns()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
@@ -91,6 +95,12 @@ final class CapabilitiesStore {
             case "web":
                 let web = model.web()
                 if web != self.web { self.web = web }
+            case "background_status":
+                let backgroundStatus = model.backgroundStatus()
+                if backgroundStatus != self.backgroundStatus { self.backgroundStatus = backgroundStatus }
+            case "background_runs":
+                let backgroundRuns = model.backgroundRuns()
+                if backgroundRuns != self.backgroundRuns { self.backgroundRuns = backgroundRuns }
             case "contact_answers":
                 let contactAnswers = model.contactAnswers()
                 if contactAnswers != self.contactAnswers { self.contactAnswers = contactAnswers }
@@ -139,7 +149,7 @@ struct CapabilitiesScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .twinLifecycle(
                 route: "Capabilities",
-                onStart: { store.model.readPermission() }
+                onStart: { store.model.cameBack() }
             )
     }
 }
@@ -322,6 +332,35 @@ private struct CapabilitiesPart1: View {
                 .accessibilityIdentifier("web-status")
             Text(store.locationCountLine)
                 .accessibilityIdentifier("location-count")
+            HStack(spacing: 8) {
+                Button("Sync every 15 min") {
+                    store.model.scheduleSync()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("bg-sync")
+                Button {
+                    store.model.scheduleCleanup()
+                } label: {
+                    Text("Long job in 1 h")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("bg-long")
+                Button {
+                    store.model.cancelBackground()
+                } label: {
+                    Text("Cancel")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("bg-cancel")
+            }
+            Text(store.backgroundStatus)
+                .accessibilityIdentifier("bg-status")
+            Text(store.backgroundRuns)
+                .accessibilityIdentifier("bg-runs")
             Text(store.versionLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)

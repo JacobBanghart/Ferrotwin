@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use capabilities::CapabilitiesModel;
+use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundPlatform};
 use ferrotwin_contacts::{ContactsPlatform, Pick};
 use ferrotwin_haptics::{Haptic, HapticsPlatform};
 use ferrotwin_location::{LocationFix, LocationPermission, LocationPlatform, LocationRequest, LocationWatch};
@@ -33,11 +34,28 @@ struct Phone {
     location_stopped: Mutex<Vec<u64>>,
     /// Each in-app browser shown: its id and its URL.
     browsers: Mutex<Vec<(u64, String)>>,
+    /// The jobs scheduled, the names cancelled, and each run's end.
+    jobs: Mutex<Vec<BackgroundJob>>,
+    cancelled: Mutex<Vec<String>>,
+    finished: Mutex<Vec<(u64, BackgroundOutcome)>>,
 }
 
 impl WebPlatform for Phone {
     fn browse(&self, id: u64, url: String) {
         self.browsers.lock().unwrap().push((id, url));
+    }
+}
+
+impl BackgroundPlatform for Phone {
+    fn submit(&self, job: BackgroundJob) -> Option<BackgroundError> {
+        self.jobs.lock().unwrap().push(job);
+        None
+    }
+    fn cancel(&self, name: String) {
+        self.cancelled.lock().unwrap().push(name);
+    }
+    fn finished(&self, run_id: u64, outcome: BackgroundOutcome) {
+        self.finished.lock().unwrap().push((run_id, outcome));
     }
 }
 
@@ -155,6 +173,11 @@ fn phone() -> Arc<Phone> {
     ferrotwin_secure::install_secure_platform(phone.clone());
     ferrotwin_location::install_location_platform(phone.clone());
     ferrotwin_web::install_web_platform(phone.clone());
+    ferrotwin_background::install_background_platform(phone.clone());
+    // The data directory: set once, for the process.
+    let data = std::env::temp_dir().join(format!("capabilities-model-data-{}", std::process::id()));
+    std::fs::create_dir_all(&data).unwrap();
+    ferrotwin::platform::platform_started(data.to_string_lossy().into_owned(), "en".into(), false, 0, true);
     phone
 }
 
@@ -239,9 +262,6 @@ fn a_buzz_plays_and_analytics_without_a_key_sends_nothing() {
 fn a_share_shows_how_it_ended() {
     let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let phone = phone();
-    let data = std::env::temp_dir().join(format!("capabilities-model-data-{}", std::process::id()));
-    std::fs::create_dir_all(&data).unwrap();
-    ferrotwin::platform::platform_started(data.to_string_lossy().into_owned(), "en".into(), false, 0, true);
     let model = CapabilitiesModel::shared();
 
     model.share_text();
@@ -306,7 +326,7 @@ fn where_am_i_asks_then_shows_the_fix() {
     let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
     let phone = phone();
     let model = CapabilitiesModel::shared();
-    model.read_permission();
+    model.came_back();
     assert_eq!(model.location_permission(), "Location: NotAsked");
     model.where_am_i();
     assert_eq!(*phone.location_prompts.lock().unwrap(), 1);
@@ -366,3 +386,48 @@ fn a_page_shows_in_the_in_app_browser_and_a_file_url_does_not() {
     assert_eq!(phone.browsers.lock().unwrap().len(), 1, "no browser for it");
 }
 
+/// The buttons schedule and cancel; a run the system starts writes the runs file, which the
+/// screen counts, now and when it shows again.
+#[test]
+fn background_jobs_schedule_run_and_cancel() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let _ = std::fs::remove_file(capabilities::runs_file());
+    capabilities::start();
+    let model = CapabilitiesModel::shared();
+    model.came_back();
+    assert_eq!(model.background_runs(), "No background runs yet");
+
+    model.schedule_sync();
+    model.schedule_cleanup();
+    assert_eq!(model.background_status(), "Scheduled cleanup");
+    let jobs = phone.jobs.lock().unwrap().clone();
+    assert_eq!((jobs[0].name.as_str(), jobs[0].needs_network, jobs[0].repeat_every_ms), ("sync", true, Some(capabilities::FIFTEEN_MINUTES_MS)));
+    assert_eq!((jobs[1].name.as_str(), jobs[1].long, jobs[1].earliest_in_ms, jobs[1].repeat_every_ms), ("cleanup", true, capabilities::HOUR_MS, None));
+
+    // The system runs sync twice and cleanup once; each run ends Done (each on a thread of its
+    // own, so the test waits for the three answers).
+    for (name, id) in [("sync", 1), ("cleanup", 2), ("sync", 3)] {
+        ferrotwin_background::background_started(name.into(), id, name == "cleanup");
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while phone.finished.lock().unwrap().len() < 3 {
+        assert!(std::time::Instant::now() < deadline, "{:?}", phone.finished.lock().unwrap());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(phone.finished.lock().unwrap().iter().all(|(_, outcome)| *outcome == BackgroundOutcome::Done));
+    ferrotwin::task::settle();
+    model.came_back();
+    assert_eq!(model.background_runs(), "cleanup ×1, sync ×2");
+
+    model.cancel_background();
+    assert_eq!(*phone.cancelled.lock().unwrap(), ["sync", "cleanup"]);
+    assert_eq!(model.background_status(), "Cancelled both");
+}
+
+#[test]
+fn the_runs_file_reads_as_counts() {
+    assert_eq!(capabilities::runs_line(""), "No background runs yet");
+    assert_eq!(capabilities::runs_line("sync\ncleanup\nsync\n"), "cleanup ×1, sync ×2");
+    assert_eq!(capabilities::scheduled_line("sync", Err(BackgroundError::TooMany)), format!("Not scheduled: {}", BackgroundError::TooMany));
+}

@@ -868,6 +868,7 @@ name = "capabilities"
 version = "0.5.0"
 dependencies = [
  "ferrotwin",
+ "ferrotwin-background",
  "ferrotwin-contacts",
  "ferrotwin-haptics",
  "ferrotwin-location",
@@ -876,6 +877,7 @@ dependencies = [
  "ferrotwin-secure",
  "ferrotwin-share",
  "ferrotwin-web",
+ "log",
  "serde_json",
  "uniffi",
 ]
@@ -1713,6 +1715,14 @@ name = "ferrotwin-assistant"
 version = "0.5.0"
 dependencies = [
  "ferrotwin",
+ "log",
+ "uniffi",
+]
+
+[[package]]
+name = "ferrotwin-background"
+version = "0.5.0"
+dependencies = [
  "log",
  "uniffi",
 ]
