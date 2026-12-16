@@ -82,8 +82,10 @@ Setting `enabled_accessibility_services` replaces the list: include the services
 needs no permission beyond the service, and:
 
 - touches pass through it and it never takes focus;
-- `windows()` lists it (the app's own overlay), but trees and the `own` bounds skip it, and a
-  window screenshot never blacks it out as a window above;
+- Android leaves it out of every service's windows, so `windows()`, trees and TalkBack never
+  see it;
+- window screenshots never include it: on Android 14+ they're of the window alone, and on 11 to
+  13, where they're cut from the display, it's hidden for the few frames the screenshot takes;
 - it shows only while the service is on, and comes back when the service reconnects.
 
 ## Screenshots

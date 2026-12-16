@@ -245,6 +245,12 @@ fn install() -> Arc<Fake> {
     fake
 }
 
+/// Hides the glow and drops the connections queued for a handler no test set.
+fn glow_done() {
+    edge_glow(None);
+    EVENTS.lock().unwrap_or_else(PoisonError::into_inner).waiting_connected.clear();
+}
+
 #[test]
 fn the_edge_glow_reaches_the_adapter_and_comes_back_after_a_reconnect() {
     let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
@@ -256,7 +262,29 @@ fn the_edge_glow_reaches_the_adapter_and_comes_back_after_a_reconnect() {
     edge_glow(Some(0xff35c9a4));
     accessibility_connected(true);
     assert_eq!(fake.glows.lock().unwrap()[2..], [Some(0xff35c9a4), Some(0xff35c9a4)]);
-    edge_glow(None);
+    glow_done();
+}
+
+#[test]
+fn a_disconnect_leaves_the_glow_alone() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let fake = install();
+    edge_glow(Some(0x80ffffff));
+    accessibility_connected(false);
+    assert_eq!(*fake.glows.lock().unwrap(), vec![Some(0x80ffffff)], "nothing asked on a disconnect");
+    glow_done();
+}
+
+#[test]
+fn a_glow_asked_before_the_adapter_shows_once_it_connects() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    *PLATFORM.write().unwrap_or_else(PoisonError::into_inner) = None;
+    edge_glow(Some(0xff35c9a4));
+    let fake = install();
+    assert!(fake.glows.lock().unwrap().is_empty(), "installing alone shows nothing");
+    accessibility_connected(true);
+    assert_eq!(*fake.glows.lock().unwrap(), vec![Some(0xff35c9a4)]);
+    glow_done();
 }
 
 #[test]
