@@ -7,17 +7,16 @@
 //! (`__ferrotwin_desktop_<crate>_<Screen>`). The binary declares each and hands them to
 //! `ferrotwin::desktop::run`, with what ferrotwin.toml says of the app.
 //!
-//! GPUI needs a newer Rust than ferrotwin pins (mise.toml's): the desktop build runs on
-//! [`TOOLCHAIN`] (or `FERROTWIN_DESKTOP_TOOLCHAIN`), a rustup toolchain, with its own target
-//! directory so the two builds don't take turns rebuilding each other's dependencies.
+//! It builds in the app's target directory, with the app's Rust: GPUI needs [`LOWEST_RUST`] or later,
+//! which ferrotwin pins (mise.toml), so an app on ferrotwin's pins has it.
 
 use std::path::PathBuf;
 
 use crate::project::{Project, Resolved, Words};
 use crate::util;
 
-/// The Rust the desktop build runs on: GPUI 0.3 needs 1.100.
-pub const TOOLCHAIN: &str = "1.100.1";
+/// The oldest Rust GPUI 0.3 builds with.
+pub const LOWEST_RUST: (u32, u32) = (1, 100);
 
 /// What makes each `screen!` expand to its desktop view too (ferrotwin-dsl's `desktop::DESKTOP`).
 const BUILD_ENV: &str = "FERROTWIN_DESKTOP";
@@ -64,23 +63,40 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 
 /// Builds it; returns the binary.
 pub fn build(project: &Project, release: bool) -> Result<PathBuf, String> {
+    check_rust(&project.dir)?;
     let out = generate(project)?;
-    let target = project.target_dir.join("ferrotwin-desktop");
-    let toolchain = std::env::var("FERROTWIN_DESKTOP_TOOLCHAIN").unwrap_or_else(|_| TOOLCHAIN.to_string());
-    // `rustup run`, not RUSTUP_TOOLCHAIN: a version manager (mise) may put a toolchain's own cargo
-    // first on PATH, which no variable redirects.
-    let mut args = vec!["run", toolchain.as_str(), "cargo", "build", "--manifest-path", "Cargo.toml"];
+    let mut args = vec!["build", "--manifest-path", "Cargo.toml"];
     if release {
         args.push("--release");
     }
     let env: [(&str, &std::ffi::OsStr); 2] = [
-        ("CARGO_TARGET_DIR", target.as_os_str()),
+        // The app's: its dependencies are built once for both.
+        ("CARGO_TARGET_DIR", project.target_dir.as_os_str()),
         (BUILD_ENV, "1".as_ref()),
     ];
-    util::run_with(&out, "rustup", &args, &env)
-        .map_err(|e| format!("{e}\n(the desktop build runs on Rust {toolchain}, for GPUI: rustup toolchain install {toolchain})"))?;
-    let binary = target.join(if release { "release" } else { "debug" }).join(format!("{}-desktop{}", project.package, std::env::consts::EXE_SUFFIX));
+    util::run_with(&out, "cargo", &args, &env)?;
+    let binary = project.target_dir.join(if release { "release" } else { "debug" }).join(format!("{}-desktop{}", project.package, std::env::consts::EXE_SUFFIX));
     Ok(binary)
+}
+
+/// The app's Rust (as `rustc` answers in its directory, where mise picks its pin) is one GPUI
+/// builds with: an error that says so, rather than GPUI's own about an unstable feature.
+fn check_rust(dir: &std::path::Path) -> Result<(), String> {
+    let output = std::process::Command::new("rustc").arg("--version").current_dir(dir).output().map_err(|e| format!("rustc: {e}"))?;
+    let version = String::from_utf8_lossy(&output.stdout).into_owned();
+    match rust_version(&version) {
+        Some(found) if found < LOWEST_RUST => {
+            let (major, minor) = LOWEST_RUST;
+            Err(format!("the desktop needs Rust {major}.{minor} or later (GPUI), and the app builds with {}: raise mise.toml's rust", version.trim()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `rustc 1.100.1 (20ddd0171 2026-11-25)`: (1, 100).
+fn rust_version(output: &str) -> Option<(u32, u32)> {
+    let mut parts = output.split_whitespace().nth(1)?.split('.');
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
 }
 
 /// Builds it and runs it, until its window closes.
@@ -181,6 +197,14 @@ mod tests {
     }
 
     /// The binary asks for the very ferrotwin the app resolved, so the two are one package.
+    #[test]
+    fn rust_versions() {
+        assert_eq!(rust_version("rustc 1.100.1 (20ddd0171 2026-11-25)\n"), Some((1, 100)));
+        assert_eq!(rust_version("rustc 1.99.0 (abc 2026-10-01)"), Some((1, 99)));
+        assert!(rust_version("rustc 1.99.0") < Some(LOWEST_RUST));
+        assert_eq!(rust_version(""), None);
+    }
+
     #[test]
     fn ferrotwin_as_the_app_resolved_it() {
         let tag = resolved("0.5.0", "git+https://github.com/o/ferrotwin?tag=v0.5.0#c96d867abc");

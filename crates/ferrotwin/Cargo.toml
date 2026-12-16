@@ -14,7 +14,7 @@ canvas = ["dep:wgpu", "dep:pollster", "dep:raw-window-handle"]
 tokio = ["dep:tokio"]
 # The desktop (ferrotwin::desktop): every screen drawn with GPUI, which `ferrotwin build desktop`
 # turns on in the binary it generates. A spike, unstable while GPUI is before 1.0 (so
-# cargo-semver-checks leaves it out); GPUI needs Rust 1.100, and nothing else here builds it.
+# cargo-semver-checks leaves it out). GPUI needs Rust 1.100.
 unstable-desktop = ["dep:gpui", "dep:gpui_platform", "dep:async-channel", "dep:unicode-segmentation"]
 
 [dependencies]

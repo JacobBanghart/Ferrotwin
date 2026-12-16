@@ -27,9 +27,9 @@ ferrotwin run desktop --app examples/notes
 - **Not drawn yet:** Canvas, Native, Photo, Modal, components with children, and the Picker,
   Segmented and DatePicker inputs. Each shows a placeholder that names it. Layout also needs
   more work (see below).
-- **GPUI needs Rust 1.100**, and ferrotwin pins 1.99. The desktop build runs on its own toolchain
-  (`rustup run 1.100.1`), and the feature is `unstable-desktop`, so `cargo test --workspace` and
-  cargo-semver-checks never build it.
+- **GPUI needs Rust 1.100**, which ferrotwin pins now. The desktop builds with the app's own Rust
+  in the app's target directory, and says so plainly if an app's pin is older. The feature is
+  `unstable-desktop`, so `cargo test --workspace` and cargo-semver-checks never build GPUI.
 
 | Notes | A note | Navigation: a message | Navigation: a tab | The gallery |
 |---|---|---|---|---|
@@ -85,8 +85,6 @@ The goldens hold the generated views too: `tests/golden/examples/<app>/<Screen>S
 - **Fonts.** GPUI on Linux asks for IBM Plex Sans, which Zed bundles. Where it isn't installed,
   the runtime picks an installed sans (Noto Sans, Cantarell, …), because the fallback face has only
   one weight and nothing would be bold.
-- **Rust 1.100 for everything.** When ferrotwin moves its pin to 1.100 or later, the separate
-  toolchain goes away.
 
 ## Running it headless
 

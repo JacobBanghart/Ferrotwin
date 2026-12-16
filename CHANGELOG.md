@@ -10,7 +10,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Added
 
-- `ferrotwin run desktop` (and `generate`, `build`): a spike that runs an app's screens in a window on the desktop, drawn with GPUI. Each `screen!` also expands to its view as GPUI elements when the CLI builds for the desktop, so nothing is translated and nothing crosses a boundary. examples/notes and examples/navigation run unchanged. Canvas, Native, Photo, Modal, components with children, and the Picker, Segmented and DatePicker inputs show placeholders. The runtime is ferrotwin's `unstable-desktop` feature, and GPUI needs Rust 1.100, which the CLI builds it with (`rustup run 1.100.1`). docs/spikes/desktop.md has what works and what's missing.
+- `ferrotwin run desktop` (and `generate`, `build`): a spike that runs an app's screens in a window on the desktop, drawn with GPUI. Each `screen!` also expands to its view as GPUI elements when the CLI builds for the desktop, so nothing is translated and nothing crosses a boundary. examples/notes and examples/navigation run unchanged. Canvas, Native, Photo, Modal, components with children, and the Picker, Segmented and DatePicker inputs show placeholders. The runtime is ferrotwin's `unstable-desktop` feature, and GPUI needs Rust 1.100 or later. docs/spikes/desktop.md has what works and what's missing.
 
 ### Generated code
 
