@@ -1,0 +1,97 @@
+# The share sheet, from Rust (ferrotwin-share): text, a file from the app's data directory, then
+# three files and a link.
+# Dismissed, Android's chooser doesn't say so (HandedOff); iOS's sheet does (Cancelled). Then
+# the sheet's own Copy, and a paste into the screen's field through the field's own Paste menu,
+# which proves what reached the clipboard (Maestro's pasteText would paste Maestro's own copy,
+# not the phone's). Android reports its chooser's Copy from Android 15 ("copy"; HandedOff
+# before); iOS names the activity.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: caps-share-text
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: Sharing text
+      - back
+      - assertVisible:
+          id: share-status
+          text: HandedOff
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: Copy
+      - tapOn: Close
+      - assertVisible:
+          id: share-status
+          text: Cancelled
+
+# Copy, then paste it back.
+- tapOn:
+    id: caps-share-text
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Copy text
+      - assertVisible:
+          id: share-status
+          text: Shared to copy|HandedOff
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Copy
+      - assertVisible:
+          id: share-status
+          text: Shared to com.apple.UIKit.activity.CopyToPasteboard
+- longPressOn:
+    id: caps-paste
+- tapOn: Paste
+- assertVisible: Shared from the ferrotwin capabilities example
+- hideKeyboard
+
+# A file the app wrote to its data directory.
+- tapOn:
+    id: caps-share-file
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: Sharing 1 file
+      - assertVisible: share-test.txt
+      - takeScreenshot: ${OUT}-share-file
+      - back
+      - assertVisible:
+          id: share-status
+          text: HandedOff
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: share-test
+      - takeScreenshot: ${OUT}-share-file
+      - tapOn: Close
+      - assertVisible:
+          id: share-status
+          text: Cancelled
+
+# Three files and a link.
+- tapOn:
+    id: caps-share-files
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: Sharing 3 files
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Close
+- takeScreenshot: ${OUT}-share

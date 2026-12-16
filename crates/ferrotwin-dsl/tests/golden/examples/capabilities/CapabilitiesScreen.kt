@@ -137,6 +137,10 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var analytics: String by mutableStateOf(model.analytics())
         private set
+    var share: String by mutableStateOf(model.share())
+        private set
+    var pasted: String by mutableStateOf(model.pasted())
+        private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
         private set
     var versionLine: String by mutableStateOf(model.versionLine())
@@ -162,6 +166,8 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "photo_status" -> this.photoStatus = model.photoStatus()
                 "haptic" -> this.haptic = model.haptic()
                 "analytics" -> this.analytics = model.analytics()
+                "share" -> this.share = model.share()
+                "pasted" -> this.pasted = model.pasted()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
@@ -262,6 +268,42 @@ fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore =
             text = store.analytics,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.testTag("caps-analytics"),
+        )
+        Row(
+            modifier = Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { store.model.shareText() },
+                modifier = Modifier.testTag("caps-share-text"),
+            ) {
+                Text("Share text")
+            }
+            TextButton(
+                onClick = { store.model.shareFile() },
+                modifier = Modifier.testTag("caps-share-file"),
+            ) {
+                Text("Share a file")
+            }
+            TextButton(
+                onClick = { store.model.shareFiles() },
+                modifier = Modifier.testTag("caps-share-files"),
+            ) {
+                Text("Three files")
+            }
+        }
+        Text(
+            text = store.share,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("share-status"),
+        )
+        OutlinedTextField(
+            value = store.pasted,
+            onValueChange = { store.model.setPasted(it) },
+            placeholder = { Text("Paste here") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("caps-paste"),
         )
         Text(
             text = store.versionLine,

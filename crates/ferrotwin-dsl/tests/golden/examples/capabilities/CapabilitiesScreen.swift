@@ -13,6 +13,8 @@ final class CapabilitiesStore {
     private(set) var photoStatus: String
     private(set) var haptic: String
     private(set) var analytics: String
+    private(set) var share: String
+    private(set) var pasted: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
@@ -23,6 +25,8 @@ final class CapabilitiesStore {
         photoStatus = model.photoStatus()
         haptic = model.haptic()
         analytics = model.analytics()
+        share = model.share()
+        pasted = model.pasted()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
@@ -44,6 +48,12 @@ final class CapabilitiesStore {
             case "analytics":
                 let analytics = model.analytics()
                 if analytics != self.analytics { self.analytics = analytics }
+            case "share":
+                let share = model.share()
+                if share != self.share { self.share = share }
+            case "pasted":
+                let pasted = model.pasted()
+                if pasted != self.pasted { self.pasted = pasted }
             case "contact_answers":
                 let contactAnswers = model.contactAnswers()
                 if contactAnswers != self.contactAnswers { self.contactAnswers = contactAnswers }
@@ -137,6 +147,36 @@ struct CapabilitiesScreen: View {
                 .accessibilityIdentifier("caps-track")
             Text(store.analytics)
                 .accessibilityIdentifier("caps-analytics")
+            HStack(spacing: 8) {
+                Button("Share text") {
+                    store.model.shareText()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("caps-share-text")
+                Button {
+                    store.model.shareFile()
+                } label: {
+                    Text("Share a file")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-share-file")
+                Button {
+                    store.model.shareFiles()
+                } label: {
+                    Text("Three files")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("caps-share-files")
+            }
+            Text(store.share)
+                .accessibilityIdentifier("share-status")
+            TextField("Paste here", text: Binding(get: { store.pasted }, set: { store.model.setPasted(value: $0) }))
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("caps-paste")
             Text(store.versionLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)

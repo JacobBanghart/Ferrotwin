@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What ferrotwin-share's FileProvider serves: the app's filesDir (ferrotwin::platform::data_dir)
+     and its cacheDir, the directories the Rust side lets an app share from. -->
+<paths>
+    <files-path name="files" path="." />
+    <cache-path name="cache" path="." />
+</paths>

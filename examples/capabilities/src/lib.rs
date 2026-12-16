@@ -1,10 +1,11 @@
-//! The capabilities example: the phone's address book, photo library and camera, haptics and
-//! analytics, from Rust, one button each, with what each answered. It's here so that
+//! The capabilities example: the phone's address book, photo library and camera, haptics,
+//! analytics and the share sheet, from Rust, one button each, with what each answered. It's here so that
 //! `scripts/verify` compiles every capability's adapters (one no example installs is compiled by
 //! nothing), and so flows/ can drive the real ones on a phone.
 
 use ferrotwin_contacts::Pick;
 use ferrotwin_photos::{Photo, PickOptions, Source};
+use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 
 /// The longest side of a picked photo: the seeded 640 x 480 photo's square crop is 480 px, so the
 /// flow sees the cap at work.
@@ -23,6 +24,21 @@ pub fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
         at += 2 + length;
     }
     None
+}
+
+/// What "Share text" and "Share a file" share.
+pub const SHARED_TEXT: &str = "Shared from the ferrotwin capabilities example";
+/// The link "Three files" shares with them.
+pub const SHARED_URL: &str = "https://github.com/JacobBanghart/ferrotwin";
+
+/// How a share ended, on the screen.
+pub fn share_answer(result: Result<ShareOutcome, ShareError>) -> String {
+    match result {
+        Ok(ShareOutcome::Shared { target }) => format!("Shared to {}", target.as_deref().unwrap_or("an app")),
+        Ok(ShareOutcome::HandedOff) => "HandedOff".into(),
+        Err(ShareError::Cancelled) => "Cancelled".into(),
+        Err(e) => format!("Not shared: {e}"),
+    }
 }
 
 uniffi::setup_scaffolding!();
@@ -61,6 +77,10 @@ ferrotwin::screen! {
         photo_status: String,
         haptic: String,
         analytics: String,
+        /// How the last share ended.
+        share: String,
+        /// Where flows/share.yaml pastes what the share sheet's Copy put on the clipboard.
+        pasted: String,
     }
 
     impl Capabilities {
@@ -114,6 +134,40 @@ ferrotwin::screen! {
             self.haptic = "Played a warning".into();
         }
 
+        fn share_text(&mut self) {
+            Self::share(ShareItem { subject: Some("From the example".into()), ..ShareItem::text(SHARED_TEXT) });
+        }
+
+        /// A file the app wrote to its data directory, shared where it is.
+        fn share_file(&mut self) {
+            let path = ferrotwin::platform::data_dir().join("share-test.txt");
+            if let Err(e) = std::fs::write(&path, SHARED_TEXT) {
+                self.share = format!("Couldn't write the file: {e}");
+                return;
+            }
+            Self::share(ShareItem::file(path.to_string_lossy(), "text/plain"));
+        }
+
+        /// Three files and a link, with a subject: ACTION_SEND_MULTIPLE on Android.
+        fn share_files(&mut self) {
+            let mut files = Vec::new();
+            for n in 1..=3 {
+                let path = ferrotwin::platform::data_dir().join(format!("share-{n}.txt"));
+                if let Err(e) = std::fs::write(&path, format!("{SHARED_TEXT}, file {n}")) {
+                    self.share = format!("Couldn't write the files: {e}");
+                    return;
+                }
+                files.push(SharedFile { path: path.to_string_lossy().into_owned(), mime_type: "text/plain".into() });
+            }
+            Self::share(ShareItem { url: Some(SHARED_URL.into()), files, subject: Some("From the example".into()), text: None });
+        }
+
+        fn share(item: ShareItem) {
+            ferrotwin_share::share(item, |result| {
+                CapabilitiesModel::shared().update(|s| s.share = share_answer(result));
+            });
+        }
+
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
             ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
@@ -141,6 +195,13 @@ ferrotwin::screen! {
             Text(haptic, id: "caps-haptic")
             Button("Send an event", action: track, id: "caps-track")
             Text(analytics, id: "caps-analytics")
+            Row(gap: 8) {
+                Button("Share text", action: share_text, id: "caps-share-text")
+                Button("Share a file", action: share_file, style: plain, id: "caps-share-file")
+                Button("Three files", action: share_files, style: plain, id: "caps-share-files")
+            }
+            Text(share, id: "share-status")
+            TextField(pasted, placeholder: "Paste here", id: "caps-paste")
             Text(version_line, style: caption, id: "caps-version")
             Spacer()
         }

@@ -22,7 +22,7 @@ posthog). These pages are for building the next ones without having to ask how.
 
 | Capability | Spec | Size | Needs first |
 |---|---|---|---|
-| Share sheet | [share.md](capabilities/share.md) | S | nothing |
+| Share sheet | [share.md](capabilities/share.md) | S | **Done**: ferrotwin-share (#16) |
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | nothing |
 | Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | the Android prompt decision (G7 if androidx.biometric) |
 | Location | [location.md](capabilities/location.md) | M (foreground), L (background) | nothing; G1 for background |

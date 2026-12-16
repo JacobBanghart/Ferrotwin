@@ -1,0 +1,22 @@
+[package]
+name = "ferrotwin-share"
+description = "The platform's share sheet from Rust: text, a link or files, to whatever the user picks"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main (answers on the UI thread, outside any action) and
+# ferrotwin::platform::data_dir (the files that may be shared).
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "share"
+android-namespace = "dev.ferrotwin.share"
+android-install = "dev.ferrotwin.share.TwinShare.install"
+# The chooser through an activity result (TwinResult), outside any composition. FileProvider is
+# androidx.core's, which every capability module has.
+android-dependencies = ["androidx.activity:activity-ktx:1.13.0"]
+ios-install = "TwinShare.install"
