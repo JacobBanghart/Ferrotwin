@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use camino::Utf8PathBuf;
 
 use crate::project::Project;
-use crate::util::{mirror, run, write, xml};
+use crate::util::{mirror, mirror_except, run, write, xml};
 
 pub(crate) const DEPLOYMENT_TARGET: &str = "17.0";
 pub(crate) const TARGETS: [&str; 2] = ["aarch64-apple-ios", "aarch64-apple-ios-sim"];
@@ -34,7 +34,10 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
     bindings(project, &out)?;
 
     for capability in &project.capabilities {
-        mirror(&capability.dir.join("ios"), &out.join("Sources").join(&capability.package))?;
+        // Its Info.plist fragments are merged into the app's (below), not compiled.
+        let fragments: Vec<String> = info_fragments(&capability.dir.join("ios")).into_iter().map(|(name, _)| name).collect();
+        let skip: Vec<&str> = fragments.iter().map(String::as_str).collect();
+        mirror_except(&capability.dir.join("ios"), &out.join("Sources").join(&capability.package), &skip)?;
     }
     // The app's own native views.
     mirror(&project.dir.join("ios"), &out.join("Sources/Native"))?;
@@ -140,6 +143,9 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         info_keys.push_str(&format!("    <key>CFBundleLocalizations</key>\n    <array>\n{locales}    </array>\n"));
     }
     info_keys.push_str(&shape.info_keys(&info_keys, &info_settings)?);
+    if let Some(merged) = with_fragments(project, &info_keys, &info_settings)? {
+        info_keys = merged;
+    }
     // What the app reaches that Apple asks a reason for (PrivacyInfo.xcprivacy), in the bundle.
     write(&out.join("Sources/PrivacyInfo.xcprivacy"), privacy_manifest(project, &shape))?;
     let mut info_plist_setting = String::new();
@@ -294,11 +300,10 @@ impl Shape {
     /// the partial plist so far, or `settings`, the build settings) is an error naming where it
     /// comes from instead.
     fn info_keys(&self, generated: &str, settings: &str) -> Result<String, String> {
-        const OWN: [&str; 6] = ["CFBundleShortVersionString", "CFBundleVersion", "CFBundleIdentifier", "CFBundleDisplayName", "UIRequiresFullScreen", "UISupportedInterfaceOrientations"];
         let mut keys = String::new();
         for (key, value) in &self.info {
             let written = generated.contains(&format!("<key>{key}</key>")) || settings.contains(&format!("INFOPLIST_KEY_{key}:"));
-            if written || OWN.contains(&key.as_str()) {
+            if written || OWN_KEYS.contains(&key.as_str()) {
                 return Err(format!(
                     "ferrotwin.toml [ios] info.{key}: ferrotwin writes {key} itself, from [app] (version, build, id, name, orientation), [ios] \
                      (full-screen), `links`, [[http.pins]], the catalog or a capability's setting: set it there"
@@ -308,6 +313,110 @@ impl Shape {
         }
         Ok(keys)
     }
+}
+
+/// Info.plist keys ferrotwin writes as build settings from [app] and [ios] (version, build, id,
+/// name, full-screen, orientation): not for `[ios] info` or a capability's fragment.
+const OWN_KEYS: [&str; 6] = ["CFBundleShortVersionString", "CFBundleVersion", "CFBundleIdentifier", "CFBundleDisplayName", "UIRequiresFullScreen", "UISupportedInterfaceOrientations"];
+
+/// A capability's Info.plist fragments, in its `ios/`: `Info.plist`, and `Info.<feature>.plist`
+/// for a Cargo feature, used only when the app turns that feature on.
+fn info_fragments(ios: &Path) -> Vec<(String, Option<String>)> {
+    let Ok(entries) = std::fs::read_dir(ios) else { return Vec::new() };
+    let mut found: Vec<(String, Option<String>)> = entries
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter_map(|name| {
+            let middle = name.strip_prefix("Info")?.strip_suffix(".plist")?;
+            match middle.strip_prefix('.') {
+                None if middle.is_empty() => Some((name.clone(), None)),
+                Some(feature) if !feature.is_empty() && !feature.contains('.') => Some((name.clone(), Some(feature.to_string()))),
+                _ => None,
+            }
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// Keys Xcode writes from build settings ferrotwin sets, beyond [`OWN_KEYS`]: not for a fragment.
+const BUILD_SETTING_KEYS: [&str; 2] = ["UIDeviceFamily", "CFBundleName"];
+
+/// A capability's ferrotwin.toml section, for its fragments' `$(ferrotwin:…)`.
+struct FragmentSettings<'a> {
+    project: &'a Project,
+    capability: &'a crate::project::Capability,
+}
+
+impl crate::plist::Settings for FragmentSettings<'_> {
+    fn one(&mut self, key: &str) -> Result<String, String> {
+        match self.project.setting_words(self.capability, key, "its ios/Info.plist uses it")? {
+            crate::project::Words::Text(text) => Ok(text),
+            crate::project::Words::Key { .. } => Err(format!(
+                "ferrotwin.toml [{}] {key}: an Info.plist fragment takes text, not {{ t = \"…\" }}, which it can't translate \
+                 (a usage description goes in the capability's `ios-info`, which does)",
+                self.capability.meta.name
+            )),
+        }
+    }
+
+    fn each(&mut self, key: &str) -> Result<Vec<String>, String> {
+        let section = &self.capability.meta.name;
+        let value = self.project.config.sections.get(section).and_then(|s| s.get(key));
+        let items = match value {
+            Some(toml::Value::String(words)) => Some(words.split_whitespace().map(str::to_owned).collect()),
+            Some(toml::Value::Array(items)) => items.iter().map(|i| i.as_str().map(str::to_owned)).collect(),
+            _ => None,
+        };
+        items.ok_or_else(|| {
+            format!(
+                "{} needs `{key} = [\"…\", …]` (or words: `\"a b\"`) under [{section}] in ferrotwin.toml: its ios/Info.plist has an entry for each",
+                self.capability.package
+            )
+        })
+    }
+}
+
+/// The partial Info.plist's keys so far (`generated`) with each capability's fragments merged in,
+/// capabilities in the order the app has them (by package name); None when none has one, so an
+/// app without them writes what it did. A key that's a build setting (`settings`, or
+/// [`OWN_KEYS`]) can't also come from a fragment.
+fn with_fragments(project: &Project, generated: &str, settings: &str) -> Result<Option<String>, String> {
+    let mut fragments = Vec::new();
+    for capability in &project.capabilities {
+        for (name, feature) in info_fragments(&capability.dir.join("ios")) {
+            if feature.is_some_and(|f| !capability.features.contains(&f)) {
+                continue;
+            }
+            let path = capability.dir.join("ios").join(&name);
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let mut dict = crate::plist::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+            crate::plist::substitute(&mut dict, &mut FragmentSettings { project, capability }).map_err(|e| format!("{}: {e}", path.display()))?;
+            fragments.push((format!("{} (ios/{name})", capability.package), dict));
+        }
+    }
+    if fragments.is_empty() {
+        return Ok(None);
+    }
+    merge_fragments(generated, settings, fragments).map(Some)
+}
+
+/// [`with_fragments`]' merge, given each fragment by where it's from (settings substituted).
+fn merge_fragments(generated: &str, settings: &str, fragments: Vec<(String, crate::plist::Dict)>) -> Result<String, String> {
+    let document = format!("<plist><dict>{generated}</dict></plist>");
+    let mut merged = crate::plist::parse(&document).map_err(|e| format!("the generated Info.plist: {e}"))?;
+    let mut sources = crate::plist::Sources::default();
+    sources.record(&merged, "the app's ferrotwin.toml (or its theme or catalog)");
+    for (source, dict) in fragments {
+        if let Some((key, _)) = dict.iter().find(|(key, _)| {
+            settings.contains(&format!("INFOPLIST_KEY_{key}:")) || OWN_KEYS.contains(&key.as_str()) || BUILD_SETTING_KEYS.contains(&key.as_str())
+        }) {
+            return Err(format!(
+                "{source} gives {key}, which ferrotwin writes as a build setting (from [app], [ios] or a capability's `ios-info`): give it there"
+            ));
+        }
+        crate::plist::merge(&mut merged, dict, &source, &mut sources)?;
+    }
+    Ok(crate::plist::write(&merged))
 }
 
 /// A TOML value as plist XML: a string, a boolean, an integer, a real, or arrays and tables of
@@ -914,7 +1023,7 @@ mod tests {
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
     }
 
-    use super::{app_swift, header_keywords, image_assets, launch_color, launch_screen, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
+    use super::{app_swift, header_keywords, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
     use crate::project::Project;
     use crate::util::write;
 
@@ -1297,5 +1406,58 @@ mod tests {
             assert!(error.contains(says), "{toml}: {error}");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn fragment(keys: &str) -> crate::plist::Dict {
+        crate::plist::parse(&format!("<plist><dict>{keys}</dict></plist>")).unwrap()
+    }
+
+    /// Capabilities' fragments join the app's keys: arrays gain each entry once, the app's own
+    /// URL scheme stays, and the result is the plist written.
+    #[test]
+    fn fragments_merge_into_the_partial_info_plist() {
+        let links = "    <key>CFBundleURLTypes</key>\n    <array>\n        <dict>\n            <key>CFBundleURLName</key>\n            <string>com.example.app</string>\n            \
+                     <key>CFBundleURLSchemes</key>\n            <array>\n                <string>app</string>\n            </array>\n        </dict>\n    </array>\n";
+        let work = fragment("<key>UIBackgroundModes</key><array><string>fetch</string><string>processing</string></array>\
+                             <key>LSApplicationQueriesSchemes</key><array><string>maps</string></array>");
+        let push = fragment("<key>UIBackgroundModes</key><array><string>remote-notification</string><string>fetch</string></array>\
+                             <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.1</string></array></dict></array>");
+        let merged = merge_fragments(links, "", vec![("ferrotwin-work (ios/Info.plist)".into(), work), ("ferrotwin-push (ios/Info.plist)".into(), push)]).unwrap();
+        assert!(merged.starts_with(links.trim_end_matches("    </array>\n")), "the app's own entry first, as written:\n{merged}");
+        assert!(merged.contains("<string>com.googleusercontent.apps.1</string>"), "{merged}");
+        let modes = merged.split("<key>UIBackgroundModes</key>").nth(1).unwrap().split("</array>").next().unwrap();
+        assert_eq!(modes.matches("<string>").count(), 3, "fetch once:\n{modes}");
+        assert!(merged.contains("    <key>LSApplicationQueriesSchemes</key>\n    <array>\n        <string>maps</string>\n    </array>\n"), "{merged}");
+    }
+
+    #[test]
+    fn a_fragment_key_with_two_values_or_a_build_setting_is_an_error() {
+        let one = fragment("<key>NSLocationTemporaryUsageDescriptionDictionary</key><dict><key>Run</key><string>a</string></dict>");
+        let two = fragment("<key>NSLocationTemporaryUsageDescriptionDictionary</key><dict><key>Run</key><string>b</string></dict>");
+        let error = merge_fragments("", "", vec![("ferrotwin-location".into(), one), ("ferrotwin-run".into(), two)]).unwrap_err();
+        assert_eq!(error, "Info.plist NSLocationTemporaryUsageDescriptionDictionary.Run: ferrotwin-location gives \"a\", ferrotwin-run gives \"b\"; one key has one value");
+
+        let app = "    <key>ITSAppUsesNonExemptEncryption</key>\n    <false/>\n";
+        let error = merge_fragments(app, "", vec![("ferrotwin-x".into(), fragment("<key>ITSAppUsesNonExemptEncryption</key><true/>"))]).unwrap_err();
+        assert!(error.contains("the app's ferrotwin.toml (or its theme or catalog) gives false, ferrotwin-x gives true"), "{error}");
+
+        let settings = "        INFOPLIST_KEY_NSCameraUsageDescription: \"Photos\"\n";
+        let error = merge_fragments("", settings, vec![("ferrotwin-x".into(), fragment("<key>NSCameraUsageDescription</key><string>c</string>"))]).unwrap_err();
+        assert!(error.contains("ferrotwin-x gives NSCameraUsageDescription, which ferrotwin writes as a build setting"), "{error}");
+        let error = merge_fragments("", "", vec![("ferrotwin-x".into(), fragment("<key>CFBundleIdentifier</key><string>c</string>"))]).unwrap_err();
+        assert!(error.contains("gives CFBundleIdentifier"), "{error}");
+        let error = merge_fragments("", "", vec![("ferrotwin-x".into(), fragment("<key>UIDeviceFamily</key><array/>"))]).unwrap_err();
+        assert!(error.contains("gives UIDeviceFamily"), "{error}");
+    }
+
+    /// `Info.plist` always; `Info.<feature>.plist` for one feature; anything else is Swift's.
+    #[test]
+    fn info_fragments_are_found_by_name() {
+        let ios = std::env::temp_dir().join(format!("ferrotwin-fragments-{}", std::process::id()));
+        for name in ["Info.plist", "Info.background.plist", "Info.a.b.plist", "Info..plist", "Other.plist", "TwinX.swift"] {
+            write(&ios.join(name), "").unwrap();
+        }
+        assert_eq!(info_fragments(&ios), [("Info.background.plist".to_string(), Some("background".to_string())), ("Info.plist".to_string(), None)]);
+        std::fs::remove_dir_all(&ios).unwrap();
     }
 }

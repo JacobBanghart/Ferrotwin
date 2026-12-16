@@ -17,10 +17,16 @@ pub fn write(path: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
 
 /// Makes `dst` hold exactly the files of `src` (missing `src`: nothing).
 pub fn mirror(src: &Path, dst: &Path) -> Result<(), String> {
+    mirror_except(src, dst, &[])
+}
+
+/// [`mirror`], leaving out the files at `skip` (paths relative to `src`).
+pub fn mirror_except(src: &Path, dst: &Path, skip: &[&str]) -> Result<(), String> {
     let mut wanted = Vec::new();
     if src.is_dir() {
         files(src, &mut wanted).map_err(|e| format!("{}: {e}", src.display()))?;
     }
+    wanted.retain(|file| !skip.iter().any(|s| file.strip_prefix(src).unwrap() == Path::new(s)));
     for file in &wanted {
         let relative = file.strip_prefix(src).unwrap();
         let content = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -94,4 +100,23 @@ pub fn kotlin_str(value: &str) -> String {
 /// Text for an XML attribute or element.
 pub fn xml(value: &str) -> String {
     value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mirror_except, write};
+
+    /// A capability's Info.plist fragment isn't copied with its Swift, and one copied before goes.
+    #[test]
+    fn mirror_except_leaves_the_skipped_file_out() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-mirror-{}", std::process::id()));
+        let (src, dst) = (root.join("ios"), root.join("Sources"));
+        write(&src.join("TwinX.swift"), "// x").unwrap();
+        write(&src.join("Info.plist"), "<plist/>").unwrap();
+        write(&dst.join("Info.plist"), "<plist/>").unwrap();
+        mirror_except(&src, &dst, &["Info.plist"]).unwrap();
+        assert!(dst.join("TwinX.swift").is_file());
+        assert!(!dst.join("Info.plist").exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
