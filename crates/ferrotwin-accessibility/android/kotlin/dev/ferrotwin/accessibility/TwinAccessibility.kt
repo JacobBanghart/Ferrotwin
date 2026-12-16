@@ -1,6 +1,14 @@
 package dev.ferrotwin.accessibility
 
 import android.accessibilityservice.AccessibilityButtonController
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.WindowManager
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.Application
@@ -147,7 +155,11 @@ object TwinAccessibility {
                 val nodes = ArrayList<AccessibilityNodeInfo>()
                 val copies = ArrayList<A11yNode>()
                 val truncated = copy(root, null, 0, nodes, copies)
-                val own = windows.filter { it.root?.packageName?.toString() == app.packageName }.map { bounds(it) }
+                // The app's own windows, not its edge glow: that covers everything and hides nothing.
+                val own = windows
+                    .filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+                    .filter { it.root?.packageName?.toString() == app.packageName }
+                    .map { bounds(it) }
                 val id = keep(Kept(packageName, nodes, copies))
                 A11yRead.Tree(A11yTree(id.toULong(), windowId, packageName, copies, own, truncated))
             }.getOrElse { failed(it) }
@@ -214,6 +226,10 @@ object TwinAccessibility {
         )
 
         override fun changeCount(): ULong = changes.get().toULong()
+
+        override fun edgeGlow(color: UInt?) {
+            Handler(Looper.getMainLooper()).post { service?.glow(color?.toInt()) }
+        }
 
         override fun screenshot(id: ULong, windowId: Int, maxLongEdge: UInt, format: A11yImageFormat) {
             fun answer(shot: A11yShot) = accessibilityScreenshotFinished(id, shot)
@@ -373,8 +389,39 @@ class TwinAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    private var glow: EdgeGlow? = null
+
+    /** The edge glow in `color` (ARGB), or none. On the main thread. */
+    internal fun glow(color: Int?) {
+        val wm = getSystemService(WindowManager::class.java) ?: return
+        if (color == null) {
+            glow?.let { it.stop(); runCatching { wm.removeView(it) } }
+            glow = null
+            return
+        }
+        val view = glow ?: EdgeGlow(this).also { v ->
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            )
+            if (Build.VERSION.SDK_INT >= 30) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            runCatching { wm.addView(v, lp) }.onFailure { Log.w(TAG, "ferrotwin-accessibility: edge glow: $it") }
+            glow = v
+        }
+        view.show(color)
+    }
+
     private fun disconnect() {
         if (TwinAccessibility.service !== this) return
+        glow(null)
         TwinAccessibility.service = null
         TwinAccessibility.forgetTrees()
         if (Build.VERSION.SDK_INT >= 26) accessibilityButtonController.unregisterAccessibilityButtonCallback(button)
@@ -480,6 +527,9 @@ internal object Screenshots {
         val black = Paint().apply { color = Color.BLACK }
         for (above in windows) {
             if (above.id == window.id || above.layer <= window.layer) continue
+            // The app's own edge glow lies over everything and hides nothing: never black it out.
+            if (above.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                above.root?.packageName?.toString() == TwinAccessibility.app.packageName) continue
             val a = Rect().also(above::getBoundsInScreen)
             if (Rect.intersects(a, r)) canvas.drawRect(a, black)
         }
@@ -532,5 +582,47 @@ internal object Screenshots {
         )
         scaled.recycle()
         return A11yShot.Image(shot)
+    }
+}
+
+/**
+ * A glow around the screen's edge that breathes slowly: rings fading inward from the edge, with
+ * the screen's rounded corners. Drawn only; it takes no touches.
+ */
+internal class EdgeGlow(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val density = context.resources.displayMetrics.density
+    private var color = Color.TRANSPARENT
+    private var level = 1f
+    private val breath = ValueAnimator.ofFloat(0.55f, 1f).apply {
+        duration = 1400
+        repeatMode = ValueAnimator.REVERSE
+        repeatCount = ValueAnimator.INFINITE
+        addUpdateListener { level = it.animatedValue as Float; invalidate() }
+    }
+
+    fun show(color: Int) {
+        this.color = color
+        if (!breath.isStarted) breath.start()
+        invalidate()
+    }
+
+    fun stop() = breath.cancel()
+
+    override fun onDraw(canvas: Canvas) {
+        val rings = 10
+        val ring = 2.2f * density
+        val corner = 36f * density
+        paint.strokeWidth = ring
+        val box = RectF()
+        for (i in 0 until rings) {
+            val fade = 1f - i.toFloat() / rings
+            val alpha = (Color.alpha(color) * level * fade * fade).toInt().coerceIn(0, 255)
+            paint.color = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+            val inset = ring * (i + 0.5f)
+            box.set(inset, inset, width - inset, height - inset)
+            val r = (corner - inset).coerceAtLeast(0f)
+            canvas.drawRoundRect(box, r, r, paint)
+        }
     }
 }

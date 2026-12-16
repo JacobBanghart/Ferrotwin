@@ -339,9 +339,25 @@ pub trait AccessibilityPlatform: Send + Sync {
     /// pixels and encoded as `format`; the result comes back through
     /// [`accessibility_screenshot_finished`]. The adapter checks the window's app is readable.
     fn screenshot(&self, id: u64, window_id: i32, max_long_edge: u32, format: A11yImageFormat);
+    /// Shows a glowing edge around the screen in `color` (0xAARRGGBB), or hides it (None): an
+    /// accessibility overlay that is never touched and never covers what the service reads.
+    fn edge_glow(&self, color: Option<u32>);
 }
 
 static PLATFORM: RwLock<Option<Arc<dyn AccessibilityPlatform>>> = RwLock::new(None);
+
+static GLOW: Mutex<Option<u32>> = Mutex::new(None);
+
+/// A glowing edge around the whole screen in `color` (0xAARRGGBB) while the app is at work, so
+/// the user sees at a glance that it is; None hides it. Touches pass through it, window
+/// screenshots and trees never include it, and it comes back if the service reconnects. Shown
+/// only while the service is on.
+pub fn edge_glow(color: Option<u32>) {
+    *GLOW.lock().unwrap_or_else(PoisonError::into_inner) = color;
+    if let Some(p) = platform() {
+        p.edge_glow(color);
+    }
+}
 
 /// Called by the native adapter at startup, and by tests with a fake.
 #[uniffi::export]
@@ -754,6 +770,11 @@ pub fn on_button(handle: impl Fn() + Send + Sync + 'static) {
 /// The native adapter, when the service is bound or unbound.
 #[uniffi::export]
 pub fn accessibility_connected(up: bool) {
+    // A glow the app asked for comes back with the service.
+    let glow = *GLOW.lock().unwrap_or_else(PoisonError::into_inner);
+    if let (true, Some(color), Some(p)) = (up, glow, platform()) {
+        p.edge_glow(Some(color));
+    }
     let mut events = EVENTS.lock().unwrap_or_else(PoisonError::into_inner);
     match events.connected.clone() {
         Some(handle) => ferrotwin::task::on_main(move || handle(up)),
