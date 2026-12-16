@@ -141,7 +141,7 @@ fn with_jni_scaffolding(mut out: TokenStream, screen: &Screen, crate_dir: Option
 }
 
 /// Each screen's GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only where ferrotwin
-/// has its `unstable-desktop` feature: the feature decides, not anything the macro sees.
+/// has its `unstable-gpui` feature: the feature decides, not anything the macro sees.
 fn with_desktop(mut out: TokenStream, screen: &Screen, crate_dir: Option<&Path>) -> TokenStream {
     let view = desktop::emit(screen, crate_dir, &std::env::var("CARGO_CRATE_NAME").unwrap_or_default());
     out.extend(quote::quote! { ::ferrotwin::__gpui_view! { #view } });

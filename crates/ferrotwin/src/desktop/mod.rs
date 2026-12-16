@@ -1,4 +1,4 @@
-//! ferrotwin on the desktop (the `unstable-desktop` feature): every `screen!` drawn with GPUI, Zed's
+//! ferrotwin on the desktop (the `unstable-gpui` feature): every `screen!` drawn with GPUI, Zed's
 //! GPU-accelerated UI framework, in the app's own process. Linux (X11 and Wayland), macOS and
 //! Windows, where GPUI runs.
 //!

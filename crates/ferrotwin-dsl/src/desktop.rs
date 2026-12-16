@@ -1,5 +1,5 @@
 //! A screen's view as GPUI elements (ferrotwin's `desktop` module), compiled into the app crate
-//! beside the model wherever ferrotwin has its `unstable-desktop` feature: every `screen!` writes
+//! beside the model wherever ferrotwin has its `unstable-gpui` feature: every `screen!` writes
 //! it inside `ferrotwin::__gpui_view!`, which drops it without the feature. It prints [`Lowered`], as swift.rs and kotlin.rs do, but as Rust: the
 //! elements read the model through its own methods, in the app's process, with nothing between.
 //!

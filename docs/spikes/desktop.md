@@ -29,7 +29,7 @@ ferrotwin run desktop --app examples/notes
   more work (see below).
 - **GPUI needs Rust 1.100**, which ferrotwin pins now. The desktop builds with the app's own Rust
   in the app's target directory, and says so plainly if an app's pin is older. The feature is
-  `unstable-desktop`, so `cargo test --workspace` and cargo-semver-checks never build GPUI.
+  `unstable-gpui`, so `cargo test --workspace` and cargo-semver-checks never build GPUI.
 
 | Notes | A note | Navigation: a message | Navigation: a tab | The gallery |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ ferrotwin run desktop --app examples/notes
    - Labels, values and headings become AccessKit roles and labels (GPUI 0.3 has them).
    - Theme colors are baked in as (light, dark) ARGB pairs, as Tokens.kt and Tokens.swift bake them.
 2. **The `screen!` macro** always writes that function, inside `ferrotwin::__gpui_view! { … }`.
-   With ferrotwin's `unstable-desktop` feature the macro keeps it; without it, the macro drops it.
+   With ferrotwin's `unstable-gpui` feature the macro keeps it; without it, the macro drops it.
    So the feature is the one switch: an Android or iOS build never holds a GPUI view, whatever its
    environment, and a build for any OS with the feature has every screen's (what GPUI on iOS would
    need). Cargo rebuilds the app when the feature changes, as for any feature. The function is
@@ -54,7 +54,7 @@ ferrotwin run desktop --app examples/notes
    screens in private modules, where no path from outside reaches them.
 3. **ferrotwin-cli's `desktop.rs`** writes a binary crate at `target/ferrotwin/<app>/desktop`:
    - It depends on the app crate, and on the very `ferrotwin` package the app resolved, with
-     `unstable-desktop` on.
+     `unstable-gpui` on.
    - It copies in the app's Cargo.lock.
    - Its `main.rs` declares each screen's symbol and calls `ferrotwin::desktop::run` with what
      ferrotwin.toml says: the root, the tabs, `start`, the name and id.
