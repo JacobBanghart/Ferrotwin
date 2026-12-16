@@ -3,6 +3,7 @@
 //! target/ferrotwin/<app>/, from its screens and the capability crates it depends on.
 //!
 //!   ferrotwin generate android|ios   write the native project
+//!   ferrotwin run desktop            the app in a window, drawn with GPUI (desktop.rs; a spike)
 //!   ferrotwin build android|ios      …and build it (iOS: on a Mac)
 //!   ferrotwin run android|ios        …and install and start it on a device or emulator, or on an
 //!                                 iOS simulator (booted if need be), following its output
@@ -30,6 +31,7 @@
 
 mod android;
 mod bench;
+mod desktop;
 mod doctor;
 mod ios;
 mod ios_ship;
@@ -42,7 +44,7 @@ mod util;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: ferrotwin <generate|build|run> <android|ios> [--app <dir>] [--abis <a,b>] [--serial <serial>] [--release] [--perf]\n       ferrotwin run ios [--app <dir>] [--device <udid|name>] [--release]\n       ferrotwin build ios --archive [--app <dir>]\n       ferrotwin profile android [--app <dir>] [--abis <a,b>] [--serial <serial>]\n       ferrotwin new <dir> [--name \"My App\"] [--id com.example.myapp] [--rev <commit> | --tag <tag> | --path <ferrotwin checkout>]\n       ferrotwin doctor [--platform android|ios] [--app <dir>]\n       ferrotwin bench [--platform android|ios] [--app <dir>] [--compare <id>] [--flow <yaml>] [--iterations N] (ferrotwin bench --help)\n       ferrotwin --version | --help";
+const USAGE: &str = "usage: ferrotwin <generate|build|run> <android|ios|desktop> [--app <dir>] [--abis <a,b>] [--serial <serial>] [--release] [--perf]\n       ferrotwin run ios [--app <dir>] [--device <udid|name>] [--release]\n       ferrotwin build ios --archive [--app <dir>]\n       ferrotwin profile android [--app <dir>] [--abis <a,b>] [--serial <serial>]\n       ferrotwin new <dir> [--name \"My App\"] [--id com.example.myapp] [--rev <commit> | --tag <tag> | --path <ferrotwin checkout>]\n       ferrotwin doctor [--platform android|ios] [--app <dir>]\n       ferrotwin bench [--platform android|ios] [--app <dir>] [--compare <id>] [--flow <yaml>] [--iterations N] (ferrotwin bench --help)\n       ferrotwin --version | --help";
 
 fn main() -> ExitCode {
     match run() {
@@ -96,6 +98,9 @@ fn run() -> Result<(), String> {
         ("build", "ios") if archive => ios_ship::archive(&project).map(|ipa| eprintln!("ferrotwin: {}", ipa.display())),
         ("build", "ios") => ios::build(&project, release, perf).map(drop),
         ("run", "ios") => ios_ship::run_app(&project, release, device.as_deref()),
+        ("generate", "desktop") => desktop::generate(&project).map(drop),
+        ("build", "desktop") => desktop::build(&project, release).map(|binary| eprintln!("ferrotwin: {}", binary.display())),
+        ("run", "desktop") => desktop::run_app(&project, release),
         _ => Err(USAGE.into()),
     }
 }

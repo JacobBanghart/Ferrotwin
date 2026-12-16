@@ -59,6 +59,9 @@ maestro test flows/
   SwiftUI. `ferrotwin run` builds, installs and starts the app on an emulator, phone or simulator.
   `ferrotwin build android --release` makes a signed APK and AAB, and `ferrotwin build ios --archive` a
   signed .ipa.
+- **The desktop, as a spike:** `ferrotwin run desktop` draws the same screens in a window with
+  GPUI, in the app's own process. Canvas and a few controls aren't drawn yet
+  ([docs/spikes/desktop.md](docs/spikes/desktop.md)).
 - **26 elements:** Column, Row, Box, Flow, Scroll, Card, Modal, Text, TextField, Button, Toggle,
   Picker, Segmented, Slider, DatePicker, List, Canvas (wgpu shaders), Image, Photo, Icon, Progress,
   Spacer, Divider, Native, Tabs and Tab. Every attribute is in

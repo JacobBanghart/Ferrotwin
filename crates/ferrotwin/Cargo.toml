@@ -12,6 +12,10 @@ canvas = ["dep:wgpu", "dep:pollster", "dep:raw-window-handle"]
 # ferrotwin::task on a tokio runtime instead of its own two threads: for libraries that need
 # tokio's reactor (reqwest, hyper).
 tokio = ["dep:tokio"]
+# The desktop (ferrotwin::desktop): every screen drawn with GPUI, which `ferrotwin build desktop`
+# turns on in the binary it generates. A spike, unstable while GPUI is before 1.0 (so
+# cargo-semver-checks leaves it out). GPUI needs Rust 1.100.
+unstable-desktop = ["dep:gpui", "dep:gpui_platform", "dep:async-channel", "dep:unicode-segmentation"]
 
 [dependencies]
 ferrotwin-macros.workspace = true
@@ -25,6 +29,10 @@ pollster = { version = "0.4", optional = true }
 raw-window-handle = { version = "0.6", optional = true }
 tokio = { version = "1", optional = true, default-features = false, features = ["rt-multi-thread", "time", "net"] }
 wgpu = { workspace = true, optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "metal", "vulkan", "gles"] }
+async-channel = { version = "2", optional = true }
+gpui = { version = "=0.3.0", optional = true }
+gpui_platform = { version = "=0.3.0", optional = true, features = ["x11", "wayland"] }
+unicode-segmentation = { version = "1", optional = true }
 
 # Rust's `log` to logcat, for every app (started with the runtime).
 [target.'cfg(target_os = "android")'.dependencies]

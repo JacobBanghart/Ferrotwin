@@ -1,5 +1,5 @@
-//! Every example app's screens, as the CLI generates them (Compose and SwiftUI, and the theme's
-//! Tokens), held to golden files under tests/golden/examples/<app>/. An emitter change shows up
+//! Every example app's screens, as the CLI generates them (Compose and SwiftUI, the desktop's
+//! GPUI view, and the theme's Tokens), held to golden files under tests/golden/examples/<app>/. An emitter change shows up
 //! as a diff of what each real app gets, so it's reviewed as one, and an app upgrading ferrotwin can
 //! read what changed in its generated code. `FERROTWIN_BLESS=1 cargo test -p ferrotwin-dsl` rewrites
 //! them after an intended change; say why in the commit.
@@ -76,6 +76,9 @@ fn every_example_screen_matches_its_golden() {
         for screen in screens(&app) {
             outputs.push((format!("{}Screen.kt", screen.name), ferrotwin_dsl::kotlin::emit(&screen, &options)));
             outputs.push((format!("{}Screen.swift", screen.name), ferrotwin_dsl::swift::emit(&screen)));
+            let desktop = ferrotwin_dsl::desktop::emit(&screen, Some(&app), &options.library);
+            let desktop = prettyplease::unparse(&syn::parse2(desktop).unwrap_or_else(|e| panic!("{name}'s {}: the desktop view isn't Rust: {e}", screen.name)));
+            outputs.push((format!("{}Screen.desktop.rs", screen.name), desktop));
         }
         if bless {
             let _ = std::fs::remove_dir_all(&goldens);
