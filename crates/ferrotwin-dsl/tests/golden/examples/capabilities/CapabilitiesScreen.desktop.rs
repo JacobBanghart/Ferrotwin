@@ -661,6 +661,73 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                 children
                                     .push(
                                         div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "web-browse",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Open a page"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.open_page();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "web-not-web",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Open a file"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.open_file_url();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(&model.web()),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
                                             .child(
                                                 ::ferrotwin::__private::ViewText::view_text(
                                                     &model.location_count_line(),

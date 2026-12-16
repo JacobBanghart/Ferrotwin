@@ -21,6 +21,7 @@ final class CapabilitiesStore {
     private(set) var secureTiming: String
     private(set) var locationFix: String
     private(set) var locationPermission: String
+    private(set) var web: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
@@ -40,6 +41,7 @@ final class CapabilitiesStore {
         secureTiming = model.secureTiming()
         locationFix = model.locationFix()
         locationPermission = model.locationPermission()
+        web = model.web()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
@@ -86,6 +88,9 @@ final class CapabilitiesStore {
             case "location_permission":
                 let locationPermission = model.locationPermission()
                 if locationPermission != self.locationPermission { self.locationPermission = locationPermission }
+            case "web":
+                let web = model.web()
+                if web != self.web { self.web = web }
             case "contact_answers":
                 let contactAnswers = model.contactAnswers()
                 if contactAnswers != self.contactAnswers { self.contactAnswers = contactAnswers }
@@ -297,6 +302,24 @@ private struct CapabilitiesPart1: View {
             }
             Text(store.locationFix)
                 .accessibilityIdentifier("location-fix")
+            HStack(spacing: 8) {
+                Button("Open a page") {
+                    store.model.openPage()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("web-browse")
+                Button {
+                    store.model.openFileUrl()
+                } label: {
+                    Text("Open a file")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("web-not-web")
+            }
+            Text(store.web)
+                .accessibilityIdentifier("web-status")
             Text(store.locationCountLine)
                 .accessibilityIdentifier("location-count")
             Text(store.versionLine)

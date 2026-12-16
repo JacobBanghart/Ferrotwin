@@ -11,6 +11,7 @@ use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
 use ferrotwin_secure::{SecureAccess, SecureError, SecurePlatform, SecureRead};
+use ferrotwin_web::{WebClosed, WebPlatform};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
 #[derive(Default)]
@@ -30,6 +31,14 @@ struct Phone {
     location_current: Mutex<Vec<u64>>,
     location_watches: Mutex<Vec<u64>>,
     location_stopped: Mutex<Vec<u64>>,
+    /// Each in-app browser shown: its id and its URL.
+    browsers: Mutex<Vec<(u64, String)>>,
+}
+
+impl WebPlatform for Phone {
+    fn browse(&self, id: u64, url: String) {
+        self.browsers.lock().unwrap().push((id, url));
+    }
 }
 
 impl ContactsPlatform for Phone {
@@ -145,6 +154,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_share::install_share_platform(phone.clone());
     ferrotwin_secure::install_secure_platform(phone.clone());
     ferrotwin_location::install_location_platform(phone.clone());
+    ferrotwin_web::install_web_platform(phone.clone());
     phone
 }
 
@@ -336,3 +346,23 @@ fn follow_counts_fixes_until_stopped() {
     model.stop_following();
     assert_eq!(*phone.location_stopped.lock().unwrap(), [id]);
 }
+
+#[test]
+fn a_page_shows_in_the_in_app_browser_and_a_file_url_does_not() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let model = CapabilitiesModel::shared();
+
+    model.open_page();
+    let (id, url) = phone.browsers.lock().unwrap()[0].clone();
+    assert_eq!(url, capabilities::WEB_PAGE);
+    ferrotwin_web::browse_finished(id, WebClosed::Closed);
+    ferrotwin::task::settle();
+    assert_eq!(model.web(), "Closed");
+
+    model.open_file_url();
+    ferrotwin::task::settle();
+    assert_eq!(model.web(), "Not shown: not an https: or http: URL");
+    assert_eq!(phone.browsers.lock().unwrap().len(), 1, "no browser for it");
+}
+

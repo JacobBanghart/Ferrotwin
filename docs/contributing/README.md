@@ -27,7 +27,7 @@ posthog). These pages are for building the next ones without having to ask how.
 | Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | the Android prompt decision (G7 if androidx.biometric) |
 | Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); G1 for background |
 | Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | ferrotwin-http; G2 for Apple; secure storage recommended |
-| Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | G4 for the embedded view |
+| Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | **Part 1 done**: ferrotwin-web's in-app browser (#21); the embedded view after G4 |
 | Background work | [background-work.md](capabilities/background-work.md) | M | G1 |
 | Remote push | [remote-push.md](capabilities/remote-push.md) | L | G1, G2, G3; the APNs/FCM decision; ferrotwin-notifications' iOS hook |
 | Maps | [maps.md](capabilities/maps.md) | L | G4; the SDK decision |
