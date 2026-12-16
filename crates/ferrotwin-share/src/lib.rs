@@ -22,9 +22,9 @@
 //! directory](ferrotwin::platform::data_dir) or its cache (Android's `cacheDir`, iOS's
 //! Library/Caches); anything else answers [`ShareError::NotShareable`] without a sheet.
 //!
-//! Lifecycle: the sheet belongs to the screen in front. If the app goes to the background while
-//! it's up (the user went to the chosen app), the answer still comes when the sheet closes. If
-//! the OS ends the process meanwhile (Android, behind a chat app), the answer is lost with Rust's
+//! Lifecycle: the sheet belongs to the screen in front. When the user goes on to the chosen app,
+//! Android answers as the choice is made and iOS when the target is done (its composer sent or
+//! closed), with the app in the background or not. If the OS ends the process meanwhile (Android, behind a chat app), the answer is lost with Rust's
 //! state, and nothing reports it after the restart: a share is not worth persisting.
 
 use std::fmt;

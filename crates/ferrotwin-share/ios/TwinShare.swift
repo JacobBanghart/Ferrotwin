@@ -20,7 +20,9 @@ final class TwinShare: SharePlatform, @unchecked Sendable {
         DispatchQueue.main.async {
             var items: [Any] = []
             if let text = item.text, !text.isEmpty { items.append(Subject(text, subject: item.subject)) }
-            if let url = item.url.flatMap(URL.init(string:)) {
+            if let link = item.url, !link.isEmpty {
+                // A link URL can't read goes as text, as Android sends it.
+                let url: Any = URL(string: link) ?? link
                 items.append(items.isEmpty ? Subject(url, subject: item.subject) : url)
             }
             for file in item.files {
@@ -28,19 +30,20 @@ final class TwinShare: SharePlatform, @unchecked Sendable {
                 items.append(items.isEmpty ? Subject(url, subject: item.subject) : url)
             }
             guard !items.isEmpty else {
-                return shareFailed(id: id, error: .failed(message: "nothing to share: the link isn't a URL"))
+                return shareFailed(id: id, error: .failed(message: "nothing to share"))
             }
             let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            let answer = Answer(id: id)
             // Saving to Photos needs NSPhotoLibraryAddUsageDescription, and iOS ends an app that
             // saves there without one: not offered until an app can give that reason.
             sheet.excludedActivityTypes = [.saveToCameraRoll]
             sheet.completionWithItemsHandler = { activity, completed, _, error in
                 if let error {
-                    shareFailed(id: id, error: .failed(message: error.localizedDescription))
+                    answer.send(.failed(.failed(message: error.localizedDescription)))
                 } else if completed {
-                    shareFinished(id: id, outcome: .shared(target: activity?.rawValue))
+                    answer.send(.finished(.shared(target: activity?.rawValue)))
                 } else {
-                    shareFailed(id: id, error: .cancelled)
+                    answer.send(.failed(.cancelled))
                 }
             }
 
@@ -48,8 +51,8 @@ final class TwinShare: SharePlatform, @unchecked Sendable {
             var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
             while let presented = top?.presentedViewController { top = presented }
             // A controller on its way out, or not in a window, presents nothing and calls nothing.
-            guard let top, !top.isBeingDismissed, let view = top.viewIfLoaded, view.window != nil else {
-                return shareFailed(id: id, error: .unavailable)
+            guard let top, !top.isBeingDismissed, !top.isBeingPresented, let view = top.viewIfLoaded, view.window != nil else {
+                return answer.send(.failed(.unavailable))
             }
             // On iPad the sheet is a popover, and UIKit raises without an anchor.
             if let popover = sheet.popoverPresentationController {
@@ -59,6 +62,37 @@ final class TwinShare: SharePlatform, @unchecked Sendable {
             }
             top.present(sheet, animated: true)
         }
+    }
+
+    /// The answer to one sheet, sent once. If the sheet goes away without its completion handler
+    /// running (a `present` UIKit refused, a presenter dismissed under it), the handler and this
+    /// go with it, and the answer is Cancelled: Rust's one-sheet slot is never left taken.
+    private final class Answer: @unchecked Sendable {
+        private let id: UInt64
+        private var sent = false
+        private let lock = NSLock()
+
+        init(id: UInt64) { self.id = id }
+
+        /// How the sheet ended (ShareError isn't a Swift Error, so not a Result).
+        enum End {
+            case finished(ShareOutcome)
+            case failed(ShareError)
+        }
+
+        func send(_ end: End) {
+            lock.lock()
+            let first = !sent
+            sent = true
+            lock.unlock()
+            guard first else { return }
+            switch end {
+            case let .finished(outcome): shareFinished(id: id, outcome: outcome)
+            case let .failed(error): shareFailed(id: id, error: error)
+            }
+        }
+
+        deinit { send(.failed(.cancelled)) }
     }
 
     /// The first item, which also gives the sheet's subject line (Mail's) when there is one.

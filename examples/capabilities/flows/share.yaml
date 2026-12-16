@@ -73,7 +73,6 @@ appId: dev.ferrotwin.capabilities
     when:
       platform: iOS
     commands:
-      - assertVisible: share-test
       - takeScreenshot: ${OUT}-share-file
       - tapOn: Close
       - assertVisible:

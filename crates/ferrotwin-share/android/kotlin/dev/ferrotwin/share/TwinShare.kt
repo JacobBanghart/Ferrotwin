@@ -32,7 +32,7 @@ import java.io.File
  * Two things report back, in no fixed order: the chooser's activity result, which only says it
  * closed, and the broadcast [ChoiceReceiver] gets when the user picked an app (the chooser fills
  * in EXTRA_CHOSEN_COMPONENT, and from Android 15 EXTRA_CHOOSER_RESULT). A choice answers Shared
- * with the app's package; a close with no choice in [GRACE_MS] answers HandedOff (dismissed, or
+ * with the app's package at once; a close with no choice in [GRACE_MS] answers HandedOff (dismissed, or
  * before Android 15 the chooser's own Copy, which it didn't report). Everything here runs on
  * the main thread.
  */
@@ -58,10 +58,15 @@ object TwinShare {
         installSharePlatform(Adapter)
     }
 
-    /** The receiver, with the app the user picked in sheet [id]. */
+    /**
+     * The receiver, with the app the user picked in sheet [id]: answered now, not when the chooser's
+     * result comes, which Android forwards to the chosen app's screen when it opens in this task
+     * (so it comes only once that screen closes). The result then finds nothing showing.
+     */
     internal fun chose(id: Long, target: String?) {
         if (showing != id) return
         chosen = target ?: ""
+        finish(id)
     }
 
     private fun finish(id: Long) {
@@ -110,7 +115,9 @@ object TwinShare {
             // makes PendingIntents immutable unless asked); it's explicit, to this app's receiver.
             val choice = Intent(application, ChoiceReceiver::class.java).setPackage(application.packageName).putExtra(ID, id)
             val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-            val pending = PendingIntent.getBroadcast(application, 0, choice, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+            // One PendingIntent per sheet (its request code), so a late report for an earlier sheet
+            // keeps that sheet's id and is ignored, rather than naming the sheet that's up.
+            val pending = PendingIntent.getBroadcast(application, id.toInt(), choice, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
             // createChooser carries the target's ClipData and read grant over to the chooser.
             if (!chooser.launch(Intent.createChooser(target, null, pending.intentSender))) return ShareError.Unavailable
             showing = id
@@ -129,6 +136,12 @@ object TwinShare {
 
     internal const val ID = "dev.ferrotwin.share.ID"
 }
+
+/**
+ * The FileProvider the share's files go through. A class of its own, so the manifest merger
+ * doesn't meet another library's (or the app's) androidx FileProvider with a different authority.
+ */
+class ShareFileProvider : FileProvider()
 
 /**
  * The chooser's report of what the user picked. Not exported: only our PendingIntent reaches it.

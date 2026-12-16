@@ -4,7 +4,7 @@
         <!-- Files shared from the app's filesDir and cacheDir (res/xml/ferrotwin_share_paths.xml),
              as content: URIs the chosen app may read, granted per share. Not exported. -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="dev.ferrotwin.share.ShareFileProvider"
             android:authorities="${applicationId}.ferrotwin.share"
             android:exported="false"
             android:grantUriPermissions="true">

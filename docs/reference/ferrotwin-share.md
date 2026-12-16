@@ -47,7 +47,10 @@ A target's name is the platform's: compare it only within one platform.
 Errors: `Cancelled` (iOS: dismissed), `Busy` (a sheet is up already; it keeps its answer),
 `Unavailable` (no platform installed, or no screen to show the sheet from), `NotShareable { path }`
 (a file that isn't there, or outside the data directory and cache), `Failed { message }`
-(including nothing to share). Everything but `Cancelled` is answered at once, without a sheet.
+(including nothing to share). What Rust checks (something to share, a platform, the files, one
+sheet at a time) is answered at once, without a sheet. The adapters can still answer `Unavailable`
+(no screen in front to show it from) or `NotShareable` after `share` returns, and iOS answers
+`Failed` when the chosen target reports an error.
 
 Text and link: Android sends them as one text, the link on its own line after the text; iOS hands
 the target two items. Most targets show both. The subject goes where a target has one (Mail).
@@ -61,8 +64,8 @@ directories, answers `NotShareable` before the sheet shows.
 
 ## What survives what
 
-- The app going to the background while the sheet is up (the user went to the chosen app): the
-  answer comes when the sheet closes.
+- The user going on to the chosen app: Android answers when the choice is made, iOS when the
+  target is done (its composer sent or closed), whether or not the app is in the background.
 - The process ended while the sheet or the chosen app is up (Android, behind a chat app): the
   answer is lost with Rust's state, and nothing reports it after the restart.
 - A rotation on Android: the chooser's result reaches the recreated activity (`TwinResult`).
