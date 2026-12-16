@@ -106,6 +106,16 @@ fn effective(view: &View) -> WebSettings {
     settings
 }
 
+/// A URL a view may load: a web URL whose host is a name (letters, digits, `-`, `.`; an
+/// internationalized one in its `xn--` form) or an address, so it can be allowed and bridged.
+fn page_url(url: &str) -> Result<String, WebError> {
+    let url = web_url(url).ok_or(WebError::NotWeb)?;
+    host(&url).map(|_| url).ok_or(WebError::NotWeb)
+}
+
+/// The most messages kept for a page that hasn't loaded.
+const MAX_WAITING: usize = 64;
+
 /// The page finished loading (or stopped, failing): what waited for it, if its origin is one the
 /// bridge may talk to, else nothing (and the rest dropped, logged).
 fn page_done(web: &str, view: &mut View, url: &str) -> Vec<String> {
@@ -139,8 +149,8 @@ pub fn configure(web: &str, settings: WebSettings) {
 /// [`WebError::NotWeb`] for a URL (or base URL) that isn't `https:` or `http:` with a host.
 pub fn load(web: &str, content: WebContent) -> Result<(), WebError> {
     let content = match content {
-        WebContent::Url { url } => WebContent::Url { url: web_url(&url).ok_or(WebError::NotWeb)? },
-        WebContent::Html { html, base_url } => WebContent::Html { html, base_url: web_url(&base_url).ok_or(WebError::NotWeb)? },
+        WebContent::Url { url } => WebContent::Url { url: page_url(&url)? },
+        WebContent::Html { html, base_url } => WebContent::Html { html, base_url: page_url(&base_url)? },
     };
     let send = with(web, |view| {
         view.content = Some(content.clone());
@@ -192,9 +202,11 @@ pub fn post_message(web: &str, message: &str) -> bool {
             Some(o) if allowed.contains(&o) => {
                 if view.attached && view.finished {
                     Then::Send
-                } else {
+                } else if view.waiting.len() < MAX_WAITING {
                     view.waiting.push(message.to_owned());
                     Then::Wait
+                } else {
+                    Then::Refuse(format!("{o}, still loading with {MAX_WAITING} messages waiting,"))
                 }
             }
             o => Then::Refuse(o.unwrap_or_else(|| "no page".into())),
@@ -266,7 +278,11 @@ pub fn web_event(web: String, event: WebEvent) {
             WebEvent::Finished { url, .. } => flush = page_done(&web, view, url),
             // The page showing stopped loading: done, as far as it goes. (A page that failed
             // before it showed, the one before it still there, changes nothing.)
-            WebEvent::Failed { url, .. } if !view.finished && view.url.as_deref() == Some(url.as_str()) => flush = page_done(&web, view, url),
+            // (Its URL as Started gave it: Failed's may be written differently.)
+            WebEvent::Failed { .. } if !view.finished && view.url.is_some() => {
+                let url = view.url.clone().unwrap_or_default();
+                flush = page_done(&web, view, &url);
+            }
             _ => {}
         }
         (view.handler.clone(), flush)
@@ -438,6 +454,8 @@ mod tests {
             WebContent::Url { url: "file:///etc/hosts".into() },
             WebContent::Url { url: "javascript:alert(1)".into() },
             WebContent::Html { html: String::new(), base_url: "about:blank".into() },
+            WebContent::Url { url: "https://my_svc.internal/".into() },
+            WebContent::Url { url: "https://bücher.example/".into() },
         ] {
             assert_eq!(load("v", content.clone()), Err(WebError::NotWeb), "{content:?}");
         }

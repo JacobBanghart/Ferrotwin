@@ -63,7 +63,11 @@ extension TwinWeb {
     }
 
     func reload(web: String) {
-        Self.onMain { WebViews.shared.held(web)?.view.reload() }
+        Self.onMain {
+            guard let held = WebViews.shared.held(web) else { return }
+            held.navigation = .app
+            held.view.reload()
+        }
     }
 
     /// Rust calls it on the UI thread; anywhere else it doesn't go back.
@@ -90,6 +94,8 @@ extension TwinWeb {
     }
 }
 
+private enum Navigation { case none, app, tap }
+
 /// The views, one per name, kept until Rust releases them; the delegate of all of them.
 @MainActor
 private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -101,9 +107,9 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
     final class Held {
         let view: WKWebView
         var settings = WebSettings(javascript: true, bridgeOrigins: [], allowedHosts: [])
-        /// A navigation is under way, not yet showing: a navigation that comes now is its
-        /// server's redirect.
-        var provisional = false
+        /// Who started the navigation under way, until its page shows: a server's redirect to
+        /// another host is followed for the app's own, handed to Safari for a tap's.
+        var navigation = Navigation.none
 
         init(view: WKWebView) { self.view = view }
     }
@@ -117,6 +123,8 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         if let known = views[web] {
             held = known
         } else {
+            // Only for a container on screen (didMoveToWindow comes then): not for one going away.
+            guard container.window != nil else { return }
             let configuration = WKWebViewConfiguration()
             configuration.userContentController.add(self, contentWorld: .page, name: Self.bridge)
             let view = WKWebView(frame: .zero, configuration: configuration)
@@ -147,6 +155,7 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
 
     func load(_ web: String, _ content: WebContent) {
         guard let held = views[web] else { return }
+        held.navigation = .app
         switch content {
         case let .url(url):
             guard let target = URL(string: url) else { return }
@@ -199,17 +208,26 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         if isWeb && url.host.map({ held.settings.allowedHosts.contains($0.lowercased()) }) == true {
             // target="_blank" (no frame): here, in this view, which has no windows.
             if action.targetFrame == nil {
+                held.navigation = .tap
                 webView.load(action.request)
                 return decisionHandler(.cancel, preferences)
             }
+            if action.navigationType == .linkActivated || action.navigationType == .formSubmitted {
+                held.navigation = .tap
+            } else if held.navigation != .app {
+                held.navigation = .none
+            }
             return decisionHandler(.allow, preferences)
         }
-        // A server's redirect of a page the view went to: followed here.
-        if isWeb && held.provisional && action.navigationType == .other {
+        // A server's redirect of the app's own load (example.com to www.example.com): here.
+        if isWeb && held.navigation == .app && action.navigationType == .other {
             return decisionHandler(.allow, preferences)
         }
-        // Only a tap leaves the view: a page doesn't send the user to another app by itself.
-        guard action.navigationType == .linkActivated || action.navigationType == .formSubmitted else {
+        // Only a link or a form leaves the view, a redirect of one with it: a page doesn't send
+        // the user elsewhere by itself. (WebKit says linkActivated for a script's click too.)
+        let tapped = action.navigationType == .linkActivated || action.navigationType == .formSubmitted
+            || (held.navigation == .tap && action.navigationType == .other)
+        guard tapped else {
             NSLog("ferrotwin: %@: not following %@, which no tap asked for", web, url.absoluteString)
             return decisionHandler(.cancel, preferences)
         }
@@ -219,16 +237,11 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         decisionHandler(.cancel, preferences)
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        guard let web = name(of: webView) else { return }
-        views[web]?.provisional = true
-    }
-
     /// The new page replaced the old one: Started, as Android's onPageStarted. (One that fails
     /// before this leaves the old page showing, and sends only Failed.)
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard let web = name(of: webView) else { return }
-        views[web]?.provisional = false
+        views[web]?.navigation = .none
         webEvent(web: web, event: .started(url: webView.url?.absoluteString ?? ""))
     }
 
@@ -255,7 +268,7 @@ private final class WebViews: NSObject, WKNavigationDelegate, WKScriptMessageHan
         // Cancelled: a link handed to the system, or a new load over this one; not a failure.
         let error = error as NSError
         guard let web = name(of: webView) else { return }
-        views[web]?.provisional = false
+        views[web]?.navigation = .none
         if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
         let url = (error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString ?? webView.url?.absoluteString ?? ""
         webEvent(web: web, event: .failed(url: url, message: error.localizedDescription))

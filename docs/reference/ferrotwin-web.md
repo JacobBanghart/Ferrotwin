@@ -98,10 +98,10 @@ has no label of its own: the screen reader reads the page, which its `<title>` n
 | | |
 |---|---|
 | `configure(web, settings)` | how the view behaves from now on. A page already showing keeps its JavaScript setting, and its bridge, until it loads again: a change to `bridge_origins` applies to pages loaded after it (on Android the page showing loses its bridge) |
-| `load(web, content)` | a new page: shows `WebContent::Url { url }` or `WebContent::Html { html, base_url }` (HTML the app has, running as if it came from `base_url`: its relative links, its origin for the bridge; nothing is fetched for it). Now if the view is on screen, else when it appears. `Err(NotWeb)` for a URL that isn't `https:` or `http:` |
+| `load(web, content)` | a new page: shows `WebContent::Url { url }` or `WebContent::Html { html, base_url }` (HTML the app has, running as if it came from `base_url`: its relative links, its origin for the bridge; nothing is fetched for it). Now if the view is on screen, else when it appears. `Err(NotWeb)` for a URL that isn't `https:` or `http:` with a host of letters, digits, `-` and `.` (an internationalized name in its `xn--` form) or an IP address |
 | `reload(web)` | loads the page again |
 | `go_back(web) -> bool` | back within the view's history; `false` at its start or with no view, so a screen's `on_back` can go back itself then. On the UI thread (an action) |
-| `post_message(web, message) -> bool` | sends a string to the page's `window.ferrotwin.onmessage`, if the page's origin is in `bridge_origins`; `false` (and logged) if not. A message for a page still loading waits until it finishes, and is dropped if it finishes somewhere not listed |
+| `post_message(web, message) -> bool` | sends a string to the page's `window.ferrotwin.onmessage`, if the page's origin is in `bridge_origins`; `false` (and logged) if not. A message for a page still loading waits until it finishes (64 at most), and is dropped if it finishes somewhere not listed |
 | `on_event(web, handler)` | the view's events, on the UI thread, outside any action; replaces an earlier handler |
 | `release(web)` | drops the platform's view and its page (a screen's `on_exit`); the next one starts from what `load` gives it. The settings and the handler stay |
 
@@ -111,16 +111,17 @@ has no label of its own: the screen reader reads the page, which its `<title>` n
   scheme's own) whose pages, in the view's main frame, get `window.ferrotwin`. Empty: no bridge.
 - `allowed_hosts`: hosts the view may go to, besides the loaded content's, which is always
   allowed. A tap on a link to any other host, or to another scheme (`tel:`, `mailto:`), hands it
-  to the system (the browser for a web page), reported as `LeftForBrowser`. A page going elsewhere
-  by itself (a script, a meta refresh) goes nowhere: only a tap leaves the view. A server's
-  redirect of a page the view went to is followed in the view (`example.com` to
-  `www.example.com`); the bridge still goes only to its listed origins.
+  to the system (the browser for a web page), reported as `LeftForBrowser`; so does a server's
+  redirect of a tapped link to another host. A page going elsewhere by itself (a script, a meta
+  refresh) goes nowhere. A server's redirect of what `load` or `reload` asked for is followed in
+  the view (`example.com` to `www.example.com`); the bridge still goes only to its listed origins.
+  iOS has no tap signal: WebKit reports a script's `click()` on a link as a link activation, so
+  there a page can hand a link to the system without a tap.
 
 `WebEvent`: `Started { url }` (the new page replaced the old), `Finished { url, title }`,
 `Failed { url, message }` (the main frame only), `Message { origin, message }`,
-`LeftForBrowser { url }`. A page loads as `Started` then `Finished`, or `Started` then `Failed`
-(no `Finished` after it). A link that fails before its page shows sends only `Failed`: the page
-before it is still there. Messages that waited for a page that failed go to it if it's showing
+`LeftForBrowser { url }`. A page loads as `Started` then `Finished`, or `Started` then `Failed`.
+A link that fails before its page shows sends only `Failed`: the page before it is still there. Messages that waited for a page that failed go to it if it's showing
 and its origin is listed (it may have loaded its bridge before failing).
 
 ### The bridge, in the page
@@ -150,7 +151,8 @@ a WebView with the web message listener and document-start scripts (androidx.web
 - **A covered screen** (another pushed over it, another tab): its `on_exit` runs. Without
   `release` the page stays; with it, the view comes back empty and the screen's `on_enter` loads
   again.
-- **The view off screen:** Android pauses it (no audio or video playing on).
+- **The view off screen:** Android pauses it (`WebView.onPause`: what the WebView can, such as
+  video and animations; the page's scripts go on).
 - **The app in the background:** the page stays while the process lives.
 - **The page's process ended** (memory, most often): a `Failed`, and the page loads again in a
   new view (iOS: the same view).

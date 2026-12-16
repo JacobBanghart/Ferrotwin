@@ -58,6 +58,8 @@ fun TwinWebView(web: String, height: Double = 320.0, modifier: Modifier = Modifi
  * whose base is swapped to the new activity. Everything here runs on the main thread.
  */
 internal object TwinWebViews {
+    private enum class Navigation { NONE, APP, TAP }
+
     private val main = Handler(Looper.getMainLooper())
     private val views = HashMap<String, Held>()
     private val generations = mutableStateMapOf<String, Int>()
@@ -78,6 +80,9 @@ internal object TwinWebViews {
         var bridged: Set<String> = emptySet()
         /** The main frame failed since the page started: no Finished for it (iOS has none). */
         var failed = false
+        /** Who started the navigation under way, until its page shows: a server's redirect to
+         *  another host is followed for the app's own, handed to the browser for a tap's. */
+        var navigation = Navigation.NONE
     }
 
     fun generation(web: String): Int = generations[web] ?: 0
@@ -106,8 +111,8 @@ internal object TwinWebViews {
                 view.onResume()
             }
 
-            // Off screen: paused (no audio or video playing on), and holding the application,
-            // not an activity that may be gone.
+            // Off screen: paused (onPause: what the WebView can, such as video and animations;
+            // not the page's scripts), and holding the application, not an activity that may be gone.
             override fun onViewDetachedFromWindow(v: android.view.View) {
                 view.onPause()
                 wrapper.baseContext = wrapper.applicationContext
@@ -170,6 +175,7 @@ internal object TwinWebViews {
 
     fun load(web: String, content: WebContent) = post {
         val held = views[web] ?: return@post
+        held.navigation = Navigation.APP
         when (content) {
             is WebContent.Url -> held.view.loadUrl(content.url)
             // The base URL as the history URL too, so the page's events name it, not about:blank.
@@ -177,7 +183,11 @@ internal object TwinWebViews {
         }
     }
 
-    fun reload(web: String) = post { views[web]?.view?.reload() }
+    fun reload(web: String) = post {
+        val held = views[web] ?: return@post
+        held.navigation = Navigation.APP
+        held.view.reload()
+    }
 
     fun goBack(web: String): Boolean {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -215,11 +225,16 @@ internal object TwinWebViews {
             val url = request.url
             val scheme = url.scheme?.lowercase()
             val isWeb = scheme == "https" || scheme == "http"
-            if (isWeb && url.host?.lowercase() in held.settings.allowedHosts) return false
-            // A server's redirect of a page the view went to: followed here.
-            if (isWeb && request.isRedirect) return false
-            // Only a tap leaves the view: a page doesn't send the user to another app by itself.
-            if (!request.hasGesture()) {
+            if (isWeb && url.host?.lowercase() in held.settings.allowedHosts) {
+                if (!request.isRedirect) held.navigation = if (request.hasGesture()) Navigation.TAP else Navigation.NONE
+                return false
+            }
+            // A server's redirect of the app's own load (example.com to www.example.com): here.
+            if (isWeb && request.isRedirect && held.navigation == Navigation.APP) return false
+            // Only a tap leaves the view, a redirect of a tapped link with it: a page doesn't send
+            // the user elsewhere by itself.
+            val tapped = request.hasGesture() || (request.isRedirect && held.navigation == Navigation.TAP)
+            if (!tapped) {
                 Log.w("ferrotwin", "$web: not following $url, which no tap asked for")
                 return true
             }
@@ -237,6 +252,7 @@ internal object TwinWebViews {
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            held.navigation = Navigation.NONE
             held.reply = null
             held.pending.clear()
             held.failed = false
@@ -251,6 +267,7 @@ internal object TwinWebViews {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             held.failed = true
+            held.navigation = Navigation.NONE
             webEvent(web, WebEvent.Failed(request.url.toString(), error.description.toString()))
         }
 
