@@ -399,6 +399,9 @@ class TwinAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private var glow: EdgeGlow? = null
 
+    /** A glow is up: read off the main thread, so a screenshot without one needn't wait for it. */
+    @Volatile private var glowing = false
+
     /** Screenshots under way that hid the glow; it shows again when the last is in. */
     private var hiding = 0
 
@@ -408,6 +411,7 @@ class TwinAccessibilityService : AccessibilityService() {
         if (color == null) {
             glow?.let { it.stop(); runCatching { wm.removeView(it) } }
             glow = null
+            glowing = false
             return
         }
         val view = glow ?: run {
@@ -433,6 +437,7 @@ class TwinAccessibilityService : AccessibilityService() {
                 Log.w(TAG, "ferrotwin-accessibility: edge glow: $it")
                 return
             }
+            glowing = true
             v.also { glow = it }
         }
         view.show(color)
@@ -440,9 +445,10 @@ class TwinAccessibilityService : AccessibilityService() {
 
     /**
      * Runs `shoot` with the edge glow hidden, from the main thread; `shoot` calls its argument, on
-     * any thread, once the screenshot is in. Without a glow `shoot` runs at once.
+     * any thread, once the screenshot is in. Without a glow `shoot` runs at once, on this thread.
      */
     internal fun withoutGlow(shoot: (shown: () -> Unit) -> Unit) {
+        if (!glowing) return shoot {}
         main.post {
             val shown: () -> Unit = { main.post { if (--hiding == 0) glow?.visibility = View.VISIBLE } }
             if (glow == null) return@post shoot {}
@@ -673,6 +679,9 @@ internal class EdgeGlow(context: Context) : View(context) {
     }
 
     fun stop() = breath.cancel()
+
+    // The rings barely overlap: no offscreen layer for the alpha every frame.
+    override fun hasOverlappingRendering() = false
 
     override fun onDraw(canvas: Canvas) {
         val rings = 10

@@ -344,7 +344,7 @@ pub trait AccessibilityPlatform: Send + Sync {
     fn screenshot(&self, id: u64, window_id: i32, max_long_edge: u32, format: A11yImageFormat);
     /// Shows a glowing edge around the screen in `color` (0xAARRGGBB), or hides it (None): an
     /// accessibility overlay that is never touched and never covers what the service reads. Calls
-    /// arrive in order and must take effect in that order.
+    /// arrive in order and must take effect in that order; it must not call [`edge_glow`] itself.
     fn edge_glow(&self, color: Option<u32>);
 }
 

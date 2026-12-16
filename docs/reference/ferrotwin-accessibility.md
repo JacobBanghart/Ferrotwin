@@ -85,7 +85,8 @@ needs no permission beyond the service, and:
 - Android leaves it out of every service's windows, so `windows()`, trees and TalkBack never
   see it;
 - window screenshots never include it: on Android 14+ they're of the window alone, and on 11 to
-  13, where they're cut from the display, it's hidden for the few frames the screenshot takes;
+  13, where they're cut from the display, it's hidden for the few frames the screenshot takes
+  (so it blinks off for each one, and screenshots taken back to back make it flicker);
 - it shows only while the service is on, and comes back when the service reconnects.
 
 ## Screenshots
