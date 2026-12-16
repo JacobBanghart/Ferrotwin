@@ -1,0 +1,12 @@
+# How GitHub counts and shows the repository's files (linguist).
+
+# What the emitters generate, held as goldens: out of the language stats, and collapsed in a PR's
+# diff (expand them to review what each app's generated code becomes).
+crates/ferrotwin-dsl/tests/golden/** linguist-generated
+crates/ferrotwin-cli/tests/golden/** linguist-generated
+
+# The Kotlin and Swift the runtime, capabilities and examples carry for each platform: reviewed as
+# code, but left out of the language stats, where ferrotwin reads as what an app is written in.
+*.kt linguist-detectable=false
+*.kts linguist-detectable=false
+*.swift linguist-detectable=false
