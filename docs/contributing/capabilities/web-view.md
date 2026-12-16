@@ -1,10 +1,30 @@
 # Web view: `ferrotwin-web`
 
-**Part 1 built** as ferrotwin-web (#21); docs/reference/ferrotwin-web.md is what it does. Where it
-differs from this spec: Android's toolbar follows the system's light or dark scheme rather than the
-theme's `primary` (a capability's Kotlin can't read the app's theme), and `<queries>` lists
-`https:` VIEW intents beside the Custom Tabs service, so the default browser is seen and preferred
-when it has Custom Tabs. Part 2 is not built.
+**Built** as ferrotwin-web (#21): part 1, the in-app browser, then part 2, the embedded view;
+docs/reference/ferrotwin-web.md is what it does. Where it differs from this spec:
+
+- Part 1: Android's toolbar follows the system's light or dark scheme rather than the theme's
+  `primary` (a capability's Kotlin can't read the app's theme), and `<queries>` lists `https:`
+  VIEW intents beside the Custom Tabs service, so the default browser is seen and preferred when
+  it has Custom Tabs.
+- Part 2: `TwinWebView` takes no `label:` (the page's title names it for screen readers, and a
+  label on iOS would make the page one element). `load` answers `Err(NotWeb)` for a URL that isn't
+  `https:` or `http:`, and `post_message` answers whether it was sent; a message for a page still
+  loading waits for it to finish. `release(web)` is in the API, as proposed. The adapter tells Rust
+  when it made a view (`web_attached`), which then sends the settings and the content, so either
+  can come first. A link outside `allowed_hosts` goes to the system from the adapter
+  (`ACTION_VIEW`, `UIApplication.open`), not through ferrotwin-links, and only for a tap: a
+  page's own navigation elsewhere is cancelled, and a server's redirect is followed in the view.
+  The content's host is always allowed. iOS sends `Started` when the page commits, as Android
+  does, and Android sends no `Finished` after a main-frame `Failed`, as iOS doesn't. A change to
+  `bridge_origins` applies to pages loaded after it. A dead renderer gives a new view (Android)
+  or a reload (iOS). Android's shim is installed with
+  `WebViewCompat.addDocumentStartJavaScript` for the same origins, and its first message hands the
+  adapter the reply proxy. iOS sets JavaScript per navigation (`decidePolicyFor`'s
+  `WKWebpagePreferences`). The flow changes the configuration with dark mode, not rotation (the
+  example is portrait-locked), and asks the page through the bridge after it: Maestro can't read
+  a web view made before its session.
+- iOS's adapter is typechecked against stubs (Swift 5 and 6), not run: the iOS build is off in CI.
 
 **Size:** S for part 1 (the in-app browser), M for part 2 (an embedded web view, after G4).
 **Depends on:** part 2 needs G4 (views a capability ships). The JS bridge needs nothing more: it

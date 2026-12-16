@@ -1,6 +1,6 @@
 [package]
 name = "ferrotwin-web"
-description = "Web pages from Rust without leaving the app: the system's in-app browser"
+description = "Web pages from Rust without leaving the app: the system's in-app browser, and a web view in a screen"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -15,8 +15,11 @@ uniffi.workspace = true
 name = "web"
 android-namespace = "dev.ferrotwin.web"
 android-install = "dev.ferrotwin.web.TwinWeb.install"
-# Custom Tabs.
-android-dependencies = ["androidx.browser:browser:1.10.0"]
+# Custom Tabs; WebViewCompat's web message listener and document-start script (the bridge).
+android-dependencies = ["androidx.browser:browser:1.10.0", "androidx.webkit:webkit:1.18.0"]
+android-compose = true
+android-views = ["TwinWebView"]
 ios-install = "TwinWeb.install"
-# SFSafariViewController.
-ios-frameworks = ["SafariServices"]
+# SFSafariViewController; WKWebView.
+ios-frameworks = ["SafariServices", "WebKit"]
+ios-views = ["TwinWebView"]

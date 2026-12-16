@@ -1,6 +1,6 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics, the share sheet, secure storage, location, the in-app browser and background work,
-//! from Rust, one button each, with what each answered. It's here so that `scripts/verify`
+//! analytics, the share sheet, secure storage, location, the in-app browser, background work and
+//! a web view in the screen, from Rust, one button each, with what each answered. It's here so that `scripts/verify`
 //! compiles every capability's adapters (one no example installs is compiled by nothing), and so
 //! flows/ can drive the real ones on a phone.
 
@@ -10,7 +10,7 @@ use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationR
 use ferrotwin_photos::{Photo, PickOptions, Source};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
 use ferrotwin_secure::SecureAccess;
-use ferrotwin_web::{WebClosed, WebError};
+use ferrotwin_web::{WebClosed, WebContent, WebError, WebEvent, WebSettings};
 use std::sync::Mutex;
 
 /// The running location watch, while "Follow" is on: dropping it stops the updates.
@@ -65,6 +65,55 @@ pub fn web_answer(result: Result<WebClosed, WebError>) -> String {
         Ok(WebClosed::HandedOff) => "HandedOff".into(),
         Err(e) => format!("Not shown: {e}"),
     }
+}
+
+/// The embedded web view's name, and the origin its page runs as: the bridge is for it alone.
+pub const WEB_VIEW: &str = "demo";
+pub const WEB_ORIGIN: &str = "https://example.invalid";
+
+/// The page in the web view, from the app (nothing is fetched): a Ping the app answers, what it
+/// shows when the app asks (`ask`), a link out, and two frames that try the bridge. The sandboxed one (an origin of its own) says whether
+/// it has `window.ferrotwin`; the other is the page's origin but not its main frame, so its
+/// message must never arrive, sent through the shim or straight to the platform's handler.
+pub const WEB_HTML: &str = r#"<!doctype html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Demo page</title></head>
+<body style="font-family: sans-serif">
+<button onclick="window.ferrotwin.postMessage('ping')" style="font-size: 18px">Ping the app</button>
+<p id="reply">No reply yet</p>
+<p><a href="https://github.com/">An outside link</a></p>
+<iframe sandbox="allow-scripts" height="1" width="1" srcdoc="<script>parent.postMessage(typeof window.ferrotwin, '*')</script>"></iframe>
+<iframe height="1" width="1" srcdoc="<script>
+  var m = 'from a frame';
+  if (window.ferrotwin) window.ferrotwin.postMessage(m);
+  if (window.ferrotwinBridge) window.ferrotwinBridge.postMessage(m);
+  if (window.webkit && window.webkit.messageHandlers.ferrotwinBridge) window.webkit.messageHandlers.ferrotwinBridge.postMessage(m);
+</script>"></iframe>
+<script>
+window.ferrotwin.onmessage = function (m) {
+  var reply = document.getElementById('reply');
+  if (m === 'ask') { window.ferrotwin.postMessage('page: ' + reply.textContent); return; }
+  reply.textContent = 'The app said ' + m;
+  window.ferrotwin.postMessage('got ' + m);
+};
+window.addEventListener('message', function (e) { window.ferrotwin.postMessage('sandboxed frame: ' + e.data); });
+</script>
+</body></html>"#;
+
+/// The page's events, on the screen: messages in arrival order, and a ping answered.
+fn web_view_event(event: WebEvent) {
+    if matches!(&event, WebEvent::Message { message, .. } if message == "ping") {
+        ferrotwin_web::post_message(WEB_VIEW, "pong");
+    }
+    CapabilitiesModel::shared().update(|s| match event {
+        WebEvent::Started { .. } => s.web_view_status = "Loading".into(),
+        WebEvent::Finished { title, .. } => {
+            s.web_view_loads += 1;
+            s.web_view_status = format!("Showing {}", title.unwrap_or_default());
+        }
+        WebEvent::Failed { message, .. } => s.web_view_status = format!("Failed: {message}"),
+        WebEvent::Message { message, .. } => s.web_view_messages.push(message),
+        WebEvent::LeftForBrowser { url } => s.web_view_status = format!("Left for {url}"),
+    });
 }
 
 /// The background jobs, as ferrotwin.toml declares them: "sync" repeats with a network, "cleanup"
@@ -127,6 +176,13 @@ pub fn start() {
     // Here, so they're set when the system starts the app for a run.
     ferrotwin_background::on_run(SYNC, background_ran);
     ferrotwin_background::on_run(CLEANUP, background_ran);
+    // The web view's page, which waits for the view to show.
+    ferrotwin_web::configure(WEB_VIEW, WebSettings { bridge_origins: vec![WEB_ORIGIN.into()], ..WebSettings::default() });
+    ferrotwin_web::on_event(WEB_VIEW, web_view_event);
+    let page = WebContent::Html { html: WEB_HTML.into(), base_url: format!("{WEB_ORIGIN}/") };
+    if let Err(e) = ferrotwin_web::load(WEB_VIEW, page) {
+        log::warn!("capabilities: the web view's page: {e}");
+    }
 }
 
 /// How a photo pick ended, on the screen: its own pick's answer, or one after a restart.
@@ -176,6 +232,11 @@ ferrotwin::screen! {
         web: String,
         /// How the last schedule or cancel went.
         background_status: String,
+        /// The web view: its last event, the messages its page sent, and how many times a page
+        /// finished loading (once, unless something reloads it).
+        web_view_status: String,
+        web_view_messages: Vec<String>,
+        web_view_loads: u32,
         /// The runs file, counted.
         background_runs: String,
     }
@@ -385,6 +446,23 @@ ferrotwin::screen! {
             });
         }
 
+        fn web_view_messages_line(&self) -> String {
+            if self.web_view_messages.is_empty() { "No messages yet".into() } else { self.web_view_messages.join(" · ") }
+        }
+
+        fn web_view_loads_line(&self) -> String {
+            format!("Loaded ×{}", self.web_view_loads)
+        }
+
+        /// The page answers with what it shows: the bridge works, and the page is the one it was.
+        fn ask_page(&mut self) {
+            ferrotwin_web::post_message(WEB_VIEW, "ask");
+        }
+
+        fn reload_page(&mut self) {
+            ferrotwin_web::reload(WEB_VIEW);
+        }
+
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
             ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
@@ -450,6 +528,14 @@ ferrotwin::screen! {
             Text(background_status, id: "bg-status")
             Text(background_runs, id: "bg-runs")
             Text(version_line, style: caption, id: "caps-version")
+            Native("TwinWebView", web: "demo", height: 220)
+            Text(web_view_status, id: "webview-status")
+            Text(web_view_messages_line, id: "webview-messages")
+            Row(gap: 8) {
+                Text(web_view_loads_line, id: "webview-loads")
+                Button("Ask the page", action: ask_page, style: plain, id: "webview-ask")
+                Button("Reload", action: reload_page, style: plain, id: "webview-reload")
+            }
         }
         }
     }
