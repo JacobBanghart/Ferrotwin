@@ -291,13 +291,46 @@ pub struct AndroidFeature {
     pub permissions: Vec<String>,
 }
 
-/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", from = "3.0.0" }`; the
-/// product linked is the package's name.
+/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", exact = "3.56.0" }`; the
+/// product linked is the package's name. `exact` pins that version; `from` takes it or any later
+/// one before the next major (SwiftPM's "up to next major"), so the SDK an app gets can move.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct SwiftPackage {
     pub name: String,
     pub url: String,
-    pub from: String,
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub exact: Option<String>,
+}
+
+/// How a Swift package's version is pinned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SwiftVersion<'a> {
+    Exact(&'a str),
+    From(&'a str),
+}
+
+impl SwiftPackage {
+    /// Its version: one of `exact` and `from`.
+    pub fn version(&self) -> Result<SwiftVersion<'_>, String> {
+        match (&self.exact, &self.from) {
+            (Some(exact), None) => Ok(SwiftVersion::Exact(exact)),
+            (None, Some(from)) => Ok(SwiftVersion::From(from)),
+            (Some(_), Some(_)) => Err(format!("ios-packages {}: `exact` and `from`; give one", self.name)),
+            (None, None) => Err(format!("ios-packages {}: no version; give `exact = \"…\"` (or `from`)", self.name)),
+        }
+    }
+}
+
+impl std::fmt::Display for SwiftVersion<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            SwiftVersion::Exact(v) => write!(f, "{v} (exact)"),
+            SwiftVersion::From(v) => write!(f, "{v} or later before the next major"),
+        }
+    }
 }
 
 impl Capability {
@@ -406,6 +439,9 @@ impl Project {
             let Some(ferrotwin) = package.metadata.as_ref().and_then(|m| m.get("ferrotwin")) else { continue };
             let meta: CapabilityMeta = serde_json::from_value(ferrotwin.clone())
                 .map_err(|e| format!("{}: [package.metadata.ferrotwin]: {e}", package.manifest_path))?;
+            for swift in &meta.ios_packages {
+                swift.version().map_err(|e| format!("{}: [package.metadata.ferrotwin] {e}", package.manifest_path))?;
+            }
             capabilities.push(Capability {
                 package: package.name.clone(),
                 crate_name: package.name.replace('-', "_"),
@@ -926,6 +962,22 @@ mod tests {
         assert!(capability.adds_network_security());
         assert_eq!(capability.android_dependencies().collect::<Vec<_>>(), ["always:a:1", "only:b:1"]);
         assert_eq!(capability.android_repositories().collect::<Vec<_>>(), ["https://always", "https://only"]);
+    }
+
+    /// A Swift package is pinned one way: `exact` or `from`, never both or neither.
+    #[test]
+    fn a_swift_package_has_one_version() {
+        let package = |json: serde_json::Value| serde_json::from_value::<SwiftPackage>(json).unwrap();
+        let base = |extra: serde_json::Value| {
+            let mut json = serde_json::json!({ "name": "Sdk", "url": "https://example.com/sdk" });
+            json.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            package(json)
+        };
+        assert_eq!(base(serde_json::json!({ "exact": "1.0.0" })).version(), Ok(SwiftVersion::Exact("1.0.0")));
+        assert_eq!(base(serde_json::json!({ "from": "1.0.0" })).version(), Ok(SwiftVersion::From("1.0.0")));
+        assert!(base(serde_json::json!({ "exact": "1.0.0", "from": "1.0.0" })).version().unwrap_err().contains("`exact` and `from`"));
+        assert!(base(serde_json::json!({})).version().unwrap_err().contains("no version"));
+        assert!(serde_json::from_value::<SwiftPackage>(serde_json::json!({ "name": "S", "url": "u", "exactly": "1" })).is_err());
     }
 
     #[test]

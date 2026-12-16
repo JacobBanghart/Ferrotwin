@@ -171,7 +171,7 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         (String::new(), String::new())
     } else {
         (
-            format!("packages:\n{}", packages.iter().map(|p| format!("  {}:\n    url: {}\n    from: \"{}\"\n", p.name, p.url, p.from)).collect::<String>()),
+            format!("packages:\n{}", packages.iter().map(|p| package_yml(p)).collect::<Result<String, String>>()?),
             format!("    dependencies:\n{}", packages.iter().map(|p| format!("      - package: {}\n", p.name)).collect::<String>()),
         )
     };
@@ -360,6 +360,16 @@ fn privacy_manifest(project: &Project, shape: &Shape) -> String {
         if shape.tracking { "<true/>" } else { "<false/>" },
         shape.collected.as_deref().unwrap_or("<array/>"),
     )
+}
+
+/// A Swift package in project.yml: `exactVersion` pins it, `from` lets SwiftPM take a later one
+/// before the next major.
+fn package_yml(package: &crate::project::SwiftPackage) -> Result<String, String> {
+    let version = match package.version()? {
+        crate::project::SwiftVersion::Exact(v) => format!("exactVersion: \"{v}\""),
+        crate::project::SwiftVersion::From(v) => format!("from: \"{v}\""),
+    };
+    Ok(format!("  {}:\n    url: {}\n    {version}\n", package.name, package.url))
 }
 
 /// The app's entry point: the runtime, then each capability, then the app's `start`, before any
@@ -849,6 +859,19 @@ fn utf8(path: &Path) -> Result<Utf8PathBuf, String> {
 
 #[cfg(test)]
 mod tests {
+    /// project.yml pins a package as its capability says: `exactVersion`, or `from`.
+    #[test]
+    fn swift_packages_in_project_yml() {
+        let package = |extra: (&str, &str)| crate::project::SwiftPackage {
+            name: "PostHog".into(),
+            url: "https://github.com/PostHog/posthog-ios".into(),
+            from: (extra.0 == "from").then(|| extra.1.into()),
+            exact: (extra.0 == "exact").then(|| extra.1.into()),
+        };
+        assert_eq!(super::package_yml(&package(("exact", "3.56.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    exactVersion: \"3.56.0\"\n");
+        assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
+    }
+
     use super::{app_swift, header_keywords, image_assets, launch_color, launch_screen, perf_tests, perf_tests_swift, privacy_manifest, xcodebuild_args, Bench, Shape};
     use crate::project::Project;
     use crate::util::write;

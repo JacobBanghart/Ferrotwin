@@ -83,7 +83,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 | `ios-frameworks` | — | `-framework` linker flags |
 | `ios-entitlements` | — | each key as `<true/>` in `<App>.entitlements` |
 | `ios-info` | — | `INFOPLIST_KEY_<key>` build settings from ferrotwin.toml, and `InfoPlist.strings` per language when the value is `{ t = "ns:key" }` |
-| `ios-packages` | — | XcodeGen `packages`, linked to the app |
+| `ios-packages` | — | XcodeGen `packages`, linked to the app: `{ name, url, exact = "…" }` pins a version (`exactVersion`); `from = "…"` lets SwiftPM take a later one before the next major. Pin exactly, as `android-dependencies` does. `ferrotwin doctor` lists both for each capability. |
 | `ios-features.<feature>` | — | `info`: `ios-info` keys only when the app turns that Cargo feature on (ferrotwin-contacts' `address-book` needs `contacts-reason`) |
 
 `CapabilityMeta` is `deny_unknown_fields`, so a misspelled key is an error when the app generates.
@@ -501,7 +501,7 @@ own commit before the capability that needs it.
 | **G3** | **The iOS application delegate.** The generated `TwinApp` has no `UIApplicationDelegate`, so nothing receives `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` or `didReceiveRemoteNotification:fetchCompletionHandler:`. | `ios.rs`, `app_swift` | remote push |
 | **G4** | **Views a capability ships.** `Native("Name", …)` finds views only in the *app's* `android/kotlin/` and `ios/` (`project.rs`, `check_natives`), and the generated screen calls the name unqualified in the app's package. A capability's `@Composable` in `dev.ferrotwin.<name>` isn't found or imported. | `Native` is the escape hatch for the app's own code (C2) | maps, web view |
 | **G5** | **Native arguments with values back** (C3: "callbacks with values"). A Native takes values, `bind(field)`, string and number literals, and actions without arguments (a row's index bound in). | `check.rs`, `NativeArg` | maps and web view, unless they use the controller pattern (below) |
-| **G6** | **Capability pins in `ferrotwin doctor`.** doctor prints what the CLI pins (AGP, Kotlin, Compose BOM, JNA…; `doctor.rs`), not a capability's `android-dependencies` or `ios-packages`. And `ios-packages` takes `from = "3.56.0"`, which SwiftPM reads as "up to the next major", so an iOS SDK isn't pinned exactly. | `doctor.rs`; `SwiftPackage { from }` in `project.rs` | every capability with an SDK |
+| **G6** | **Done** (#30): `ferrotwin doctor` lists each capability's `android-dependencies` (its features' too) and `ios-packages`, and `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`. | — | — |
 | **G7** | **A FragmentActivity.** The generated `MainActivity` is a `ComponentActivity`; androidx.biometric's `BiometricPrompt` wants a `FragmentActivity`. | `android.rs`, `MainActivity` | biometrics, if it uses androidx.biometric (its spec weighs this) |
 | **G8** | **A StoreKit configuration in the scheme.** Xcode's StoreKit Testing needs a `.storekit` file set on the scheme's run action; the generated XcodeGen project has no way to say so. | `ios.rs`, the project YAML | in-app purchases (testing without App Store Connect) |
 
@@ -520,8 +520,6 @@ Recommended shapes, for whoever builds them:
   checks a screen's `Native("TwinMap", …)` against those too, and imports the capability's
   package into the generated Kotlin. The module needs `android-compose = true`, which exists.
 - **G5:** see C3. The controller pattern below avoids needing it.
-- **G6:** doctor lists each capability's dependencies and packages, and `ios-packages` takes
-  `exact = "…"` (XcodeGen's `exactVersion`).
 - **G8:** ferrotwin.toml `[store] storekit-config = "…"`, written into the scheme's run options
   (XcodeGen's scheme `storeKitConfiguration`, as far as we know: check its docs). It goes next to
   the scheme and signing settings `[ios]` already writes.

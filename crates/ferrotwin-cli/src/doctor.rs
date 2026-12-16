@@ -80,6 +80,17 @@ pub fn run(app: &Path, platform: Option<Platform>) -> Result<(), String> {
     if let Some(note) = play_target_sdk(crate::android::TARGET_SDK) {
         println!("  {note}");
     }
+    // What the app's capabilities add to those projects: pinned by each capability, so an upgrade of
+    // ferrotwin (or of a capability) moves these too.
+    if let Some(project) = &ios_signing {
+        let pins = capability_pins(&project.capabilities);
+        if !pins.is_empty() {
+            println!("the app's capabilities add:");
+            for line in pins {
+                println!("  {line}");
+            }
+        }
+    }
 
     // The tools, per platform: a problem counts for a platform the user asked about
     // (`--platform`), else for each that builds here (iOS on a Mac).
@@ -118,6 +129,34 @@ pub fn run(app: &Path, platform: Option<Platform>) -> Result<(), String> {
         }
     }
     verdict(problems, &failing, &scope, platform)
+}
+
+/// What each capability puts into the generated projects: its Maven dependencies (with those of
+/// its features the app turns on) and its Swift packages, with their versions. A capability with
+/// neither has no line.
+pub fn capability_pins(capabilities: &[crate::project::Capability]) -> Vec<String> {
+    let mut lines = Vec::new();
+    for capability in capabilities {
+        let maven: Vec<&String> = capability.android_dependencies().collect();
+        let swift: Vec<String> = capability
+            .meta
+            .ios_packages
+            .iter()
+            .map(|p| format!("{} {} ({})", p.name, p.version().map_or_else(|e| e, |v| v.to_string()), p.url))
+            .collect();
+        if maven.is_empty() && swift.is_empty() {
+            continue;
+        }
+        let mut parts = Vec::new();
+        if !maven.is_empty() {
+            parts.push(format!("Android {}", maven.iter().map(|d| d.as_str()).collect::<Vec<_>>().join(", ")));
+        }
+        if !swift.is_empty() {
+            parts.push(format!("iOS {}", swift.join(", ")));
+        }
+        lines.push(format!("{}: {}", capability.package, parts.join("; ")));
+    }
+    lines
 }
 
 /// The platforms ferrotwin builds an app for. Every app is both: `--platform` narrows what doctor
@@ -338,6 +377,42 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    /// Doctor names what each capability brings, its features' too, and skips one with nothing.
+    #[test]
+    fn capability_pins_name_what_each_brings() {
+        use crate::project::{Capability, CapabilityMeta};
+        let capability = |package: &str, meta: serde_json::Value, features: &[&str]| Capability {
+            package: package.into(),
+            crate_name: package.replace('-', "_"),
+            dir: std::path::PathBuf::new(),
+            meta: serde_json::from_value::<CapabilityMeta>(meta).unwrap(),
+            features: features.iter().map(|f| f.to_string()).collect(),
+        };
+        let sdk = capability(
+            "ferrotwin-sdk",
+            serde_json::json!({
+                "name": "sdk",
+                "android-dependencies": ["com.example:sdk:1.2.3"],
+                "android-features": { "extra": { "dependencies": ["com.example:extra:4.5.6"] } },
+                "ios-packages": [{ "name": "Sdk", "url": "https://example.com/sdk-ios", "exact": "7.8.9" }],
+            }),
+            &["extra"],
+        );
+        let haptics = capability("ferrotwin-haptics", serde_json::json!({ "name": "haptics" }), &[]);
+        let loose = capability(
+            "ferrotwin-loose",
+            serde_json::json!({ "name": "loose", "ios-packages": [{ "name": "Loose", "url": "https://example.com/loose", "from": "2.0.0" }] }),
+            &[],
+        );
+        assert_eq!(
+            super::capability_pins(&[sdk, haptics, loose]),
+            [
+                "ferrotwin-sdk: Android com.example:sdk:1.2.3, com.example:extra:4.5.6; iOS Sdk 7.8.9 (exact) (https://example.com/sdk-ios)",
+                "ferrotwin-loose: iOS Loose 2.0.0 or later before the next major (https://example.com/loose)",
+            ]
+        );
+    }
+
     use super::*;
 
     /// A machine: macOS or not, the commands that succeed (by program and first argument), the
