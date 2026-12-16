@@ -3,7 +3,8 @@
 # the open-source Swift compiler (swiftc on the PATH, else the swift:latest container):
 #
 #   1. parses every Swift file ferrotwin writes or ships (generated screens, App.swift, the runtime's
-#      and capabilities' ios/ sources, UniFFI's bindings, the --perf tests): syntax only;
+#      and capabilities' ios/ sources, UniFFI's bindings, the --perf tests, the App.swift with an
+#      app delegate): syntax only;
 #   2. typechecks each app's UniFFI bindings with their C headers (Foundation only), in Swift 5
 #      and Swift 6 language modes: this is where a C header clang rejects, or two crates' types
 #      sharing a name in the one app module, show up;
@@ -45,7 +46,8 @@ fail=0
 work=$(mktemp -d)
 echo "swiftc: $(swiftc --version 2>&1 | head -1)"
 srcs=(); for pair in "$@"; do srcs+=("${pair#*=}/Sources" "${pair#*=}/PerfTests"); done
-files=$(find "${srcs[@]}" crates/*/ios -name '*.swift' | sort)
+# No example has an app delegate: the App.swift a capability's `ios-delegate` gives is held whole.
+files=$(find "${srcs[@]}" crates/*/ios crates/ferrotwin-cli/tests/golden/_delegate -name '*.swift' | sort)
 parsed=0
 for f in $files; do
   if out=$(swiftc -parse "$f" 2>&1); then parsed=$((parsed + 1)); else echo "parse: $f"; echo "$out" | head -5; fail=1; fi

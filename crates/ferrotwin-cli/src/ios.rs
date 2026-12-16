@@ -578,8 +578,9 @@ fn app_swift(project: &Project) -> String {
     } else {
         ""
     };
+    let (adaptor, delegate) = app_delegate(project);
     format!(
-        "{SWIFT_HEADER}\nimport SwiftUI\n\n@main\nstruct TwinApp: App {{\n    init() {{\n        TwinPlatform.start(backup: {backup})\n        TwinDialogs.install()\n{installs}    }}\n\n    \
+        "{SWIFT_HEADER}\nimport SwiftUI\n\n@main\nstruct TwinApp: App {{\n{adaptor}    init() {{\n        TwinPlatform.start(backup: {backup})\n        TwinDialogs.install()\n{installs}    }}\n\n    \
          var body: some Scene {{\n        WindowGroup {{\n            TwinNavRoot()\n                .tint(Tokens.Platform.tint)\n                .onOpenURL {{ {open} }}\n        }}\n    }}\n}}\n\n\
          /// The screen on top of the Rust navigation stack; a swipe back pops it. A tab screen on top\n\
          /// is shown alone: its tabs are NavigationStacks of their own.\nstruct TwinNavRoot: View {{\n    @State private var navigation = TwinNavigation.shared\n    \
@@ -602,10 +603,54 @@ fn app_swift(project: &Project) -> String {
          /// The screen of a navigation entry (`Contact#7`), told which entry it is.\nstruct TwinRoute: View {{\n    let key: String\n\n    \
          var body: some View {{\n        screen\n            .environment(\\.twinEntry, key){behind}\n    }}\n\n    \
          @ViewBuilder\n    private var screen: some View {{\n        \
-         switch TwinNavigation.screen(key) {{\n{routes}        default:\n            Text(\"No screen named \\(key)\")\n        }}\n    }}\n}}\n",
+         switch TwinNavigation.screen(key) {{\n{routes}        default:\n            Text(\"No screen named \\(key)\")\n        }}\n    }}\n}}\n{delegate}",
         root = app.root,
         backup = app.backup,
     )
+}
+
+/// With capabilities that hook the app delegate (`ios-delegate`): the line that gives TwinApp a
+/// delegate, and the delegate, which forwards to theirs what only UIKit's delegate is told. Without
+/// one, nothing: the app has no delegate of its own, as before.
+fn app_delegate(project: &Project) -> (String, String) {
+    let delegates: Vec<&str> = project.capabilities.iter().filter_map(|c| c.meta.ios_delegate.as_deref()).collect();
+    if delegates.is_empty() {
+        return (String::new(), String::new());
+    }
+    let adaptor = "    @UIApplicationDelegateAdaptor(TwinAppDelegate.self) private var appDelegate\n\n".to_string();
+    let delegate = format!(
+        "\n/// What UIKit tells only the application delegate, for a capability to hear: the\n\
+         /// `ios-delegate` in its `[package.metadata.ferrotwin]` names its `TwinApplicationDelegate`.\n\
+         @MainActor\nprotocol TwinApplicationDelegate: AnyObject {{\n    \
+         /// The device token of a registration for remote notifications.\n    \
+         func didRegisterForRemoteNotifications(deviceToken: Data)\n    \
+         func didFailToRegisterForRemoteNotifications(error: Error)\n    \
+         /// A remote notification for the app: true if it's this capability's, which then calls\n    \
+         /// `completion` once, when its work is done (iOS gives about 30 seconds); false leaves it\n    \
+         /// to the next.\n    \
+         func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool\n}}\n\n\
+         /// Each call does nothing unless the capability implements it. The price: a misspelt method\n\
+         /// is a new one, never called, and the compiler doesn't say.\n\
+         extension TwinApplicationDelegate {{\n    \
+         func didRegisterForRemoteNotifications(deviceToken: Data) {{}}\n    \
+         func didFailToRegisterForRemoteNotifications(error: Error) {{}}\n    \
+         func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool {{ false }}\n}}\n\n\
+         /// The app's delegate: each call to the capabilities' delegates, in their packages' name order.\n\
+         final class TwinAppDelegate: NSObject, UIApplicationDelegate {{\n    \
+         private lazy var delegates: [TwinApplicationDelegate] = [{list}]\n\n    \
+         func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {{\n        \
+         for delegate in delegates {{ delegate.didRegisterForRemoteNotifications(deviceToken: deviceToken) }}\n    }}\n\n    \
+         func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {{\n        \
+         for delegate in delegates {{ delegate.didFailToRegisterForRemoteNotifications(error: error) }}\n    }}\n\n    \
+         /// The first delegate that takes the notification calls `completionHandler`; with none, it's\n    \
+         /// answered at once, as iOS requires.\n    \
+         func application(\n        _ application: UIApplication,\n        didReceiveRemoteNotification userInfo: [AnyHashable: Any],\n        \
+         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void\n    ) {{\n        \
+         for delegate in delegates where delegate.didReceiveRemoteNotification(userInfo, completion: completionHandler) {{ return }}\n        \
+         completionHandler(.noData)\n    }}\n}}\n",
+        list = delegates.join(", ")
+    );
+    (adaptor, delegate)
 }
 
 /// The app's languages for iOS: a `<locale>.lproj/InfoPlist.strings` per locale of the catalog,
@@ -1045,7 +1090,7 @@ mod tests {
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
     }
 
-    use super::{app_swift, header_keywords, release_configs, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
+    use super::{app_delegate, app_swift, header_keywords, release_configs, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
     use crate::project::Project;
     use crate::util::write;
 
@@ -1252,6 +1297,34 @@ mod tests {
 
         let feed = app_swift(&Project::load(&examples.join("feed")).unwrap());
         assert!(!feed.contains("Tokens.background") && feed.contains("        screen\n            .environment(\\.twinEntry, key)\n    }"), "{feed}");
+    }
+
+    /// A capability's `ios-delegate` gives App.swift a delegate, and adds nothing else.
+    #[test]
+    fn a_capability_hooks_the_app_delegate() {
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut project = Project::load(&here.join("../../examples/notes")).unwrap();
+        let without = app_swift(&project);
+        assert!(!without.contains("UIApplicationDelegateAdaptor"), "{without}");
+        let notifications = project.capabilities.iter_mut().find(|c| c.package == "ferrotwin-notifications").unwrap();
+        notifications.meta.ios_delegate = Some("TwinPush.delegate".into());
+        let with = app_swift(&project);
+        assert!(with.contains("struct TwinApp: App {\n    @UIApplicationDelegateAdaptor(TwinAppDelegate.self) private var appDelegate\n\n    init() {"), "{with}");
+        assert!(with.contains("private lazy var delegates: [TwinApplicationDelegate] = [TwinPush.delegate]\n"), "{with}");
+        for call in ["didRegisterForRemoteNotificationsWithDeviceToken", "didFailToRegisterForRemoteNotificationsWithError", "fetchCompletionHandler"] {
+            assert!(with.contains(call), "{call}: {with}");
+        }
+        // Everything else is the same App.swift.
+        let (_, delegate) = app_delegate(&project);
+        assert_eq!(with.replace("    @UIApplicationDelegateAdaptor(TwinAppDelegate.self) private var appDelegate\n\n", "").replace(&delegate, ""), without);
+        // Held whole, as the examples' are, and parsed by scripts/swift-check-linux: no example has a delegate.
+        let golden = here.join("tests/golden/_delegate/App.swift");
+        if std::env::var_os("FERROTWIN_BLESS").is_some() {
+            std::fs::create_dir_all(golden.parent().unwrap()).unwrap();
+            std::fs::write(&golden, &with).unwrap();
+        } else {
+            assert_eq!(std::fs::read_to_string(&golden).ok().as_deref(), Some(with.as_str()), "{} (FERROTWIN_BLESS=1 to accept)", golden.display());
+        }
     }
 
     /// Each example's App.swift, held to tests/golden/<example>/App.swift: the root, the stack,

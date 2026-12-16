@@ -404,6 +404,10 @@ pub struct CapabilityMeta {
     pub android_features: BTreeMap<String, AndroidFeature>,
     /// Called at startup.
     pub ios_install: Option<String>,
+    /// A Swift expression for its `TwinApplicationDelegate` (`TwinPush.delegate`): the app
+    /// delegate's calls only UIKit's delegate gets (a remote notification's device token, a
+    /// remote notification), forwarded to it.
+    pub ios_delegate: Option<String>,
     #[serde(default)]
     pub ios_frameworks: Vec<String>,
     #[serde(default)]
