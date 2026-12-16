@@ -198,11 +198,13 @@ and its deadline)
   answer, and the reference page says a real app verifies first.
 - **iOS without an account: StoreKit Testing.** A `.storekit` configuration file in the example
   (products, prices, a subscription with a short renewal period), set as the scheme's StoreKit
-  configuration. That needs the CLI to wire it into the generated XcodeGen scheme (G8: a ferrotwin.toml
-  `[store] storekit-config = "store/Products.storekit"`), next to the scheme settings `[ios]` writes.
+  configuration: ferrotwin.toml `[store] storekit-config = "store/Products.storekit"` (G8, done) sets it
+  on the generated scheme's run action.
   The simulator then buys, renews, refunds and tests Ask to Buy with no App Store Connect. A
-  Maestro flow runs it: Buy → the StoreKit sheet → Confirm (or Subscribe) → `store-status` shows
-  Purchased → owned list; Restore → the same list.
+  Maestro flow runs it (unverified: Maestro launches with `simctl`, not the scheme, and the
+  StoreKit configuration is the scheme's; check this on a Mac before relying on it): Buy → the
+  StoreKit sheet → Confirm (or Subscribe) → `store-status` shows Purchased → owned list; Restore →
+  the same list.
 - **Android needs Play**: the app uploaded to an internal testing track, products created in Play
   Console, the tester's account added as a license tester (test cards that never charge). There's
   no local store. CI relies on the fake, and the flow runs manually against the track. The

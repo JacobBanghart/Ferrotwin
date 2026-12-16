@@ -503,7 +503,7 @@ own commit before the capability that needs it.
 | **G5** | **Native arguments with values back** (C3: "callbacks with values"). A Native takes values, `bind(field)`, string and number literals, and actions without arguments (a row's index bound in). | `check.rs`, `NativeArg` | maps and web view, unless they use the controller pattern (below) |
 | **G6** | **Done** (#30; ferrotwin-posthog still on `from` until a Mac checks the current release): `ferrotwin doctor` lists each capability's `android-dependencies` (its features' too) and `ios-packages`, and `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`. | — | — |
 | **G7** | **A FragmentActivity.** The generated `MainActivity` is a `ComponentActivity`; androidx.biometric's `BiometricPrompt` wants a `FragmentActivity`. | `android.rs`, `MainActivity` | biometrics, if it uses androidx.biometric (its spec weighs this) |
-| **G8** | **A StoreKit configuration in the scheme.** Xcode's StoreKit Testing needs a `.storekit` file set on the scheme's run action; the generated XcodeGen project has no way to say so. | `ios.rs`, the project YAML | in-app purchases (testing without App Store Connect) |
+| **G8** | **Done** (#31): ferrotwin.toml `[store] storekit-config = "…"` is copied to the generated project's `StoreKit/` and set as the app scheme's `storeKitConfiguration` (its run action; archives don't use it). docs/using-ferrotwin.md says how. | — | — |
 
 Recommended shapes, for whoever builds them:
 
@@ -520,9 +520,6 @@ Recommended shapes, for whoever builds them:
   checks a screen's `Native("TwinMap", …)` against those too, and imports the capability's
   package into the generated Kotlin. The module needs `android-compose = true`, which exists.
 - **G5:** see C3. The controller pattern below avoids needing it.
-- **G8:** ferrotwin.toml `[store] storekit-config = "…"`, written into the scheme's run options
-  (XcodeGen's scheme `storeKitConfiguration`, as far as we know: check its docs). It goes next to
-  the scheme and signing settings `[ios]` already writes.
 
 ### Capabilities that are views: the controller pattern
 

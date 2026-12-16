@@ -175,7 +175,10 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
             format!("    dependencies:\n{}", packages.iter().map(|p| format!("      - package: {}\n", p.name)).collect::<String>()),
         )
     };
-    let (scheme, perf_target) = perf_tests(&out, &product, &app.id, &bench, perf)?;
+    let (mut scheme, perf_target) = perf_tests(&out, &product, &app.id, &bench, perf)?;
+    if let Some(storekit) = storekit(&project.dir, project.config.sections.get("store"), &out)? {
+        scheme = with_storekit(scheme, &storekit);
+    }
     write(&out.join("project.yml"), format!(
         "{HEADER}name: {product}\noptions:\n  bundleIdPrefix: {id}\n{development_language}  deploymentTarget:\n    iOS: \"{DEPLOYMENT_TARGET}\"\nsettings:\n  base:\n    SWIFT_VERSION: \"5.0\"\n{packages_section}\
          targets:\n  {product}:\n    type: application\n    platform: iOS\n    sources:\n      - path: Sources\n{dependencies}{scheme}    settings:\n      base:\n        \
@@ -573,6 +576,43 @@ fn xcodebuild_args(product: &str, release: bool, perf: bool) -> Vec<String> {
     args
 }
 
+/// The folder beside project.yml that holds the app's StoreKit configuration.
+const STOREKIT_DIR: &str = "StoreKit";
+
+/// ferrotwin.toml `[store] storekit-config` (`store`, its section): Xcode's StoreKit Testing file
+/// (a `.storekit`, relative to the app crate `dir`), copied beside project.yml for the run action to
+/// use; its path there, or None without the key. A copy from an earlier generate goes either way.
+fn storekit(dir: &Path, store: Option<&toml::Table>, out: &Path) -> Result<Option<String>, String> {
+    let _ = std::fs::remove_dir_all(out.join(STOREKIT_DIR));
+    let Some(store) = store else { return Ok(None) };
+    // [store] is shared with the store capability, so only a near miss of this key is refused.
+    if let Some(key) = store.keys().find(|k| *k != "storekit-config" && k.to_lowercase().replace('_', "-").starts_with("storekit")) {
+        return Err(format!("ferrotwin.toml [store] {key}: did you mean storekit-config?"));
+    }
+    let Some(value) = store.get("storekit-config") else { return Ok(None) };
+    let relative = value.as_str().ok_or("ferrotwin.toml [store] storekit-config: a path in the app crate, \"Products.storekit\"")?;
+    let file = dir.join(relative);
+    let name = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| n.ends_with(".storekit") && !n.contains(['"', '\\']))
+        .ok_or_else(|| format!("ferrotwin.toml [store] storekit-config = \"{relative}\": a .storekit file (Xcode › File › New › StoreKit Configuration File), its name without quotes or backslashes"))?;
+    if !file.is_file() {
+        return Err(format!("ferrotwin.toml [store] storekit-config = \"{relative}\": no such file in {}", dir.display()));
+    }
+    let content = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let copied = format!("{STOREKIT_DIR}/{name}");
+    write(&out.join(&copied), content)?;
+    Ok(Some(copied))
+}
+
+/// The app's scheme (`scheme`, from [`perf_tests`]: none, or one with its test targets) running
+/// with the StoreKit configuration at `path`. Only the run action takes it: an archive doesn't.
+fn with_storekit(scheme: String, path: &str) -> String {
+    let scheme = if scheme.is_empty() { "    scheme:\n".to_string() } else { scheme };
+    format!("{scheme}      storeKitConfiguration: \"{path}\"\n")
+}
+
 /// The performance tests for `--perf`: their Swift, and for project.yml the app's scheme testing
 /// with them and their UI-test target. Without `--perf`, none, and what an earlier one wrote goes.
 fn perf_tests(out: &Path, product: &str, id: &str, bench: &Bench, perf: bool) -> Result<(String, String), String> {
@@ -874,7 +914,7 @@ mod tests {
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
     }
 
-    use super::{app_swift, header_keywords, image_assets, launch_color, launch_screen, perf_tests, perf_tests_swift, privacy_manifest, xcodebuild_args, Bench, Shape};
+    use super::{app_swift, header_keywords, image_assets, launch_color, launch_screen, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
     use crate::project::Project;
     use crate::util::write;
 
@@ -1213,5 +1253,49 @@ mod tests {
             } UniffiVTableCallbackInterfaceLinksPlatform;\n";
         assert_eq!(header_keywords(header), ["`open` of LinksPlatform"]);
         assert!(header_keywords("typedef struct UniffiVTableCallbackInterfaceX {\n    Method0 _Nonnull openUrl; // not `this`\n").is_empty());
+    }
+
+    /// `[store] storekit-config` joins the app's scheme, alone or beside the performance tests.
+    #[test]
+    fn the_storekit_configuration_goes_on_the_run_scheme() {
+        assert_eq!(with_storekit(String::new(), "StoreKit/Products.storekit"), "    scheme:\n      storeKitConfiguration: \"StoreKit/Products.storekit\"\n");
+        assert_eq!(
+            with_storekit("    scheme:\n      testTargets: [NotesPerfTests]\n".into(), "StoreKit/P.storekit"),
+            "    scheme:\n      testTargets: [NotesPerfTests]\n      storeKitConfiguration: \"StoreKit/P.storekit\"\n"
+        );
+    }
+
+    #[test]
+    fn storekit_copies_the_named_file_and_refuses_what_isnt_one() {
+        let root = std::env::temp_dir().join(format!("ferrotwin-ios-storekit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (dir, out) = (root.join("app"), root.join("out"));
+        std::fs::create_dir_all(dir.join("store")).unwrap();
+        std::fs::write(dir.join("store/Products.storekit"), "{}").unwrap();
+        std::fs::write(dir.join("store/Products.json"), "{}").unwrap();
+        let table = |toml: &str| -> toml::Table { toml.parse().unwrap() };
+
+        let store = table("storekit-config = \"store/Products.storekit\"\nproducts = [\"pro\"]");
+        assert_eq!(storekit(&dir, Some(&store), &out).unwrap().as_deref(), Some("StoreKit/Products.storekit"));
+        assert_eq!(std::fs::read_to_string(out.join("StoreKit/Products.storekit")).unwrap(), "{}");
+
+        // Without the key (or the section), none, and the earlier copy goes.
+        assert_eq!(storekit(&dir, Some(&table("products = []")), &out).unwrap(), None);
+        assert_eq!(storekit(&dir, None, &out).unwrap(), None);
+        assert!(!out.join("StoreKit").exists());
+
+        for (toml, says) in [
+            ("storekit-config = \"store/Missing.storekit\"", "no such file"),
+            ("storekit-config = \"store/Products.json\"", "a .storekit file"),
+            ("storekit-config = \"store/a\\\"b.storekit\"", "without quotes"),
+            ("storekit-config = 'store/a\\b.storekit'", "without quotes"),
+            ("storekit-config = 3", "a path in the app crate"),
+            ("storekit_config = \"store/Products.storekit\"", "did you mean storekit-config"),
+            ("storekit-configuration = \"store/Products.storekit\"", "did you mean storekit-config"),
+        ] {
+            let error = storekit(&dir, Some(&table(toml)), &out).unwrap_err();
+            assert!(error.contains(says), "{toml}: {error}");
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

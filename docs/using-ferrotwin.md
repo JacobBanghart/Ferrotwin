@@ -430,6 +430,23 @@ Each capability's Rust calls go through a `…Platform` trait; your tests instal
 (`ferrotwin_links::install_links_platform(Arc::new(MyFake))`) and assert what the app asked the phone
 to do.
 
+### StoreKit Testing (iOS)
+
+In-app purchases can run on the simulator without App Store Connect from a StoreKit configuration
+file (Xcode › File › New › StoreKit Configuration File: products, prices, subscriptions).
+ferrotwin.toml names it, relative to the app crate, and `generate` copies it beside the project and
+sets it on the scheme's run action. Archives don't use it. Edit the app's file, not the copy, which
+the next `generate` replaces.
+
+```toml
+[store]
+storekit-config = "store/Products.storekit"
+```
+
+The configuration belongs to the scheme, so it applies when Xcode runs the app: open the generated
+`.xcodeproj` and use Product › Run. `ferrotwin run ios` and Maestro start the app with `simctl`,
+which doesn't go through the scheme; whether StoreKit Testing applies then is not yet verified.
+
 ## Android bindings: JNA or JNI
 
 Kotlin calls the app's Rust through UniFFI's bindings: its JNI ones by default, which make each
