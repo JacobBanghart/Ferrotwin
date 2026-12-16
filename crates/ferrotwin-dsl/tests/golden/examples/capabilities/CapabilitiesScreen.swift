@@ -15,6 +15,10 @@ final class CapabilitiesStore {
     private(set) var analytics: String
     private(set) var share: String
     private(set) var pasted: String
+    private(set) var secureKey: String
+    private(set) var secureValue: String
+    private(set) var secureStatus: String
+    private(set) var secureTiming: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
@@ -27,6 +31,10 @@ final class CapabilitiesStore {
         analytics = model.analytics()
         share = model.share()
         pasted = model.pasted()
+        secureKey = model.secureKey()
+        secureValue = model.secureValue()
+        secureStatus = model.secureStatus()
+        secureTiming = model.secureTiming()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
@@ -54,6 +62,18 @@ final class CapabilitiesStore {
             case "pasted":
                 let pasted = model.pasted()
                 if pasted != self.pasted { self.pasted = pasted }
+            case "secure_key":
+                let secureKey = model.secureKey()
+                if secureKey != self.secureKey { self.secureKey = secureKey }
+            case "secure_value":
+                let secureValue = model.secureValue()
+                if secureValue != self.secureValue { self.secureValue = secureValue }
+            case "secure_status":
+                let secureStatus = model.secureStatus()
+                if secureStatus != self.secureStatus { self.secureStatus = secureStatus }
+            case "secure_timing":
+                let secureTiming = model.secureTiming()
+                if secureTiming != self.secureTiming { self.secureTiming = secureTiming }
             case "contact_answers":
                 let contactAnswers = model.contactAnswers()
                 if contactAnswers != self.contactAnswers { self.contactAnswers = contactAnswers }
@@ -88,6 +108,21 @@ private final class CapabilitiesObserverRelay: CapabilitiesObserver, @unchecked 
 
 struct CapabilitiesScreen: View {
     var store: CapabilitiesStore = .shared
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                CapabilitiesPart1(store: store)
+            }
+                .containerRelativeFrame(.horizontal, alignment: .leading)
+        }
+            .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+/// CapabilitiesScreen's piece with `caps-pick-contact`.
+private struct CapabilitiesPart1: View {
+    var store: CapabilitiesStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -177,13 +212,48 @@ struct CapabilitiesScreen: View {
             TextField("Paste here", text: Binding(get: { store.pasted }, set: { store.model.setPasted(value: $0) }))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("caps-paste")
+            TextField("Key (token)", text: Binding(get: { store.secureKey }, set: { store.model.setSecureKey(value: $0) }))
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("secure-key")
+            TextField("Secret value", text: Binding(get: { store.secureValue }, set: { store.model.setSecureValue(value: $0) }))
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("secure-value")
+            HStack(spacing: 8) {
+                Button("Save") {
+                    store.model.saveSecret()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("secure-save")
+                Button {
+                    store.model.loadSecret()
+                } label: {
+                    Text("Load")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("secure-load")
+                Button {
+                    store.model.deleteSecret()
+                } label: {
+                    Text("Delete")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("secure-delete")
+            }
+            Text(store.secureStatus)
+                .accessibilityIdentifier("secure-status")
+            Text(store.secureTiming)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("secure-timing")
             Text(store.versionLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("caps-version")
-            Spacer()
         }
             .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

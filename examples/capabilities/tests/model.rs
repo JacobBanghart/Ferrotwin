@@ -9,6 +9,7 @@ use ferrotwin_haptics::{Haptic, HapticsPlatform};
 use ferrotwin_photos::{Photo, PhotosPlatform, Source};
 use ferrotwin_posthog::{Config, PostHogPlatform};
 use ferrotwin_share::{ShareItem, ShareOutcome, SharePlatform};
+use ferrotwin_secure::{SecureAccess, SecureError, SecurePlatform, SecureRead};
 
 /// A phone whose pickers stay up until the test answers, as a person choosing does.
 #[derive(Default)]
@@ -20,6 +21,8 @@ struct Phone {
     analytics: Mutex<Vec<String>>,
     /// Each sheet shown: its id and what it shares.
     sheets: Mutex<Vec<(u64, ShareItem)>>,
+    /// The phone's secure store.
+    secrets: Mutex<std::collections::HashMap<String, Vec<u8>>>,
 }
 
 impl ContactsPlatform for Phone {
@@ -81,6 +84,24 @@ impl SharePlatform for Phone {
     }
 }
 
+impl SecurePlatform for Phone {
+    fn store(&self, key: String, value: Vec<u8>, _: SecureAccess) -> Option<SecureError> {
+        self.secrets.lock().unwrap().insert(key, value);
+        None
+    }
+    fn load(&self, key: String) -> SecureRead {
+        SecureRead { value: self.secrets.lock().unwrap().get(&key).cloned(), error: None }
+    }
+    fn delete(&self, key: String) -> Option<SecureError> {
+        self.secrets.lock().unwrap().remove(&key);
+        None
+    }
+    fn delete_all(&self) -> Option<SecureError> {
+        self.secrets.lock().unwrap().clear();
+        None
+    }
+}
+
 /// The installed platforms and the UI thread's queue are the process's: one test at a time.
 static SERIAL: Mutex<()> = Mutex::new(());
 
@@ -91,6 +112,7 @@ fn phone() -> Arc<Phone> {
     ferrotwin_haptics::install_haptics_platform(phone.clone());
     ferrotwin_posthog::install_posthog_platform(phone.clone());
     ferrotwin_share::install_share_platform(phone.clone());
+    ferrotwin_secure::install_secure_platform(phone.clone());
     phone
 }
 
@@ -203,4 +225,31 @@ fn a_share_shows_how_it_ended() {
     ferrotwin_share::share_finished(id, ShareOutcome::HandedOff);
     ferrotwin::task::settle();
     assert_eq!(model.share(), "HandedOff");
+}
+
+/// Save, load and delete a secret; an empty key field means "token".
+#[test]
+fn a_secret_saves_loads_and_deletes() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let phone = phone();
+    let model = CapabilitiesModel::shared();
+    model.set_secure_key(String::new());
+    model.set_secure_value("abc".into());
+    model.save_secret();
+    assert_eq!(model.secure_status(), "Saved token");
+    assert_eq!(phone.secrets.lock().unwrap()["token"], b"abc");
+
+    model.set_secure_value(String::new());
+    model.load_secret();
+    assert_eq!(model.secure_status(), "token = abc");
+    assert!(model.secure_timing().starts_with("Read in "), "{}", model.secure_timing());
+
+    model.delete_secret();
+    assert_eq!(model.secure_status(), "Deleted token");
+    model.load_secret();
+    assert_eq!(model.secure_status(), "Nothing under token");
+
+    model.set_secure_key("not a key".into());
+    model.save_secret();
+    assert!(model.secure_status().starts_with("Not saved: "), "{}", model.secure_status());
 }

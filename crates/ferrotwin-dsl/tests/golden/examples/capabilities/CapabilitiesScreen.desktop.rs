@@ -30,10 +30,12 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
     ::ferrotwin::desktop::Screen::new(move |ui, window, cx| {
         let model = &model;
         div()
+            .id(::ferrotwin::desktop::gpui::SharedString::new_static("e1"))
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .items_start()
-            .gap(px(12f32))
+            .gap(px(8f32))
             .children({
                 let mut children: ::std::vec::Vec<
                     ::ferrotwin::desktop::gpui::AnyElement,
@@ -41,42 +43,203 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                 children
                     .push(
                         div()
-                            .child(::std::string::String::from("Capabilities"))
-                            .text_size(px(28f32))
-                            .line_height(px(34f32))
-                            .font_weight(::ferrotwin::desktop::gpui::FontWeight::BOLD)
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
                             .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(8f32))
+                            .flex_col()
+                            .items_start()
+                            .gap(px(12f32))
                             .children({
                                 let mut children: ::std::vec::Vec<
                                     ::ferrotwin::desktop::gpui::AnyElement,
                                 > = ::std::vec::Vec::new();
                                 children
                                     .push(
+                                        div()
+                                            .child(::std::string::String::from("Capabilities"))
+                                            .text_size(px(28f32))
+                                            .line_height(px(34f32))
+                                            .font_weight(::ferrotwin::desktop::gpui::FontWeight::BOLD)
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-pick-contact",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Pick a contact"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.pick_contact();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-pick-twice",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Pick twice"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.pick_contact_twice();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.contact_answers(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-choose-photo",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Choose a photo"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.choose_photo();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-take-photo",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Take a photo"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.take_photo();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.photo_status(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                if model.has_photo() {
+                                    children
+                                        .push(
+                                            div()
+                                                .child(
+                                                    ::ferrotwin::desktop::unsupported(
+                                                        "Photo",
+                                                        None,
+                                                        Some(96f32 as f64),
+                                                    ),
+                                                )
+                                                .into_any_element(),
+                                        );
+                                } else {}
+                                children
+                                    .push(
                                         {
                                             let model = model.clone();
                                             ui.button(
                                                 &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-pick-contact",
+                                                    "caps-buzz",
                                                 ),
                                                 ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Pick a contact"),
+                                                    ::std::string::String::from("Buzz"),
                                                 ),
                                                 ::ferrotwin::desktop::ButtonKind::Prominent,
                                                 &button_look,
                                                 move |_| {
-                                                    model.pick_contact();
+                                                    model.buzz();
                                                 },
                                             )
                                         }
-                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(&model.haptic()),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
                                             .into_any_element(),
                                     );
                                 children
@@ -85,320 +248,338 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                             let model = model.clone();
                                             ui.button(
                                                 &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-pick-twice",
+                                                    "caps-track",
                                                 ),
                                                 ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Pick twice"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Plain,
-                                                &button_look,
-                                                move |_| {
-                                                    model.pick_contact_twice();
-                                                },
-                                            )
-                                        }
-                                            .flex_none()
-                                            .into_any_element(),
-                                    );
-                                children
-                            })
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(
-                                    &model.contact_answers(),
-                                ),
-                            )
-                            .text_size(px(16f32))
-                            .line_height(px(22f32))
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(8f32))
-                            .children({
-                                let mut children: ::std::vec::Vec<
-                                    ::ferrotwin::desktop::gpui::AnyElement,
-                                > = ::std::vec::Vec::new();
-                                children
-                                    .push(
-                                        {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-choose-photo",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Choose a photo"),
+                                                    ::std::string::String::from("Send an event"),
                                                 ),
                                                 ::ferrotwin::desktop::ButtonKind::Prominent,
                                                 &button_look,
                                                 move |_| {
-                                                    model.choose_photo();
+                                                    model.track();
                                                 },
                                             )
                                         }
-                                            .flex_none()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.analytics(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-share-text",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Share text"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.share_text();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-share-file",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Share a file"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.share_file();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "caps-share-files",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Three files"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.share_files();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(&model.share()),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
                                             .into_any_element(),
                                     );
                                 children
                                     .push(
                                         {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-take-photo",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Take a photo"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Plain,
-                                                &button_look,
-                                                move |_| {
-                                                    model.take_photo();
-                                                },
-                                            )
+                                            let set = {
+                                                let model = model.clone();
+                                                move |value: ::std::string::String| model.set_pasted(value)
+                                            };
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .child(
+                                                    ui
+                                                        .text_field(
+                                                            &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                "caps-paste",
+                                                            ),
+                                                            model.pasted(),
+                                                            &::std::string::String::from("Paste here"),
+                                                            set,
+                                                            None,
+                                                            &field_look,
+                                                            window,
+                                                            cx,
+                                                        ),
+                                                )
                                         }
-                                            .flex_none()
+                                            .w_full()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        {
+                                            let set = {
+                                                let model = model.clone();
+                                                move |value: ::std::string::String| {
+                                                    model.set_secure_key(value)
+                                                }
+                                            };
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .child(
+                                                    ui
+                                                        .text_field(
+                                                            &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                "secure-key",
+                                                            ),
+                                                            model.secure_key(),
+                                                            &::std::string::String::from("Key (token)"),
+                                                            set,
+                                                            None,
+                                                            &field_look,
+                                                            window,
+                                                            cx,
+                                                        ),
+                                                )
+                                        }
+                                            .w_full()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        {
+                                            let set = {
+                                                let model = model.clone();
+                                                move |value: ::std::string::String| {
+                                                    model.set_secure_value(value)
+                                                }
+                                            };
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .child(
+                                                    ui
+                                                        .text_field(
+                                                            &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                "secure-value",
+                                                            ),
+                                                            model.secure_value(),
+                                                            &::std::string::String::from("Secret value"),
+                                                            set,
+                                                            None,
+                                                            &field_look,
+                                                            window,
+                                                            cx,
+                                                        ),
+                                                )
+                                        }
+                                            .w_full()
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "secure-save",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Save"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.save_secret();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "secure-load",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Load"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.load_secret();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "secure-delete",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Delete"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.delete_secret();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.secure_status(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.secure_timing(),
+                                                ),
+                                            )
+                                            .text_size(px(12f32))
+                                            .line_height(px(16f32))
+                                            .text_color(ui.color((0xFF49454F, 0xFFCAC4D0)))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.version_line(),
+                                                ),
+                                            )
+                                            .text_size(px(12f32))
+                                            .line_height(px(16f32))
+                                            .text_color(ui.color((0xFF49454F, 0xFFCAC4D0)))
                                             .into_any_element(),
                                     );
                                 children
                             })
+                            .pt(px(16f64 as f32))
+                            .pb(px(16f64 as f32))
+                            .pl(px(16f64 as f32))
+                            .pr(px(16f64 as f32))
                             .into_any_element(),
                     );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(
-                                    &model.photo_status(),
-                                ),
-                            )
-                            .text_size(px(16f32))
-                            .line_height(px(22f32))
-                            .into_any_element(),
-                    );
-                if model.has_photo() {
-                    children
-                        .push(
-                            div()
-                                .child(
-                                    ::ferrotwin::desktop::unsupported(
-                                        "Photo",
-                                        None,
-                                        Some(96f32 as f64),
-                                    ),
-                                )
-                                .into_any_element(),
-                        );
-                } else {}
-                children
-                    .push(
-                        {
-                            let model = model.clone();
-                            ui.button(
-                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                    "caps-buzz",
-                                ),
-                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                    ::std::string::String::from("Buzz"),
-                                ),
-                                ::ferrotwin::desktop::ButtonKind::Prominent,
-                                &button_look,
-                                move |_| {
-                                    model.buzz();
-                                },
-                            )
-                        }
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(&model.haptic()),
-                            )
-                            .text_size(px(16f32))
-                            .line_height(px(22f32))
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        {
-                            let model = model.clone();
-                            ui.button(
-                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                    "caps-track",
-                                ),
-                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                    ::std::string::String::from("Send an event"),
-                                ),
-                                ::ferrotwin::desktop::ButtonKind::Prominent,
-                                &button_look,
-                                move |_| {
-                                    model.track();
-                                },
-                            )
-                        }
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(
-                                    &model.analytics(),
-                                ),
-                            )
-                            .text_size(px(16f32))
-                            .line_height(px(22f32))
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(px(8f32))
-                            .children({
-                                let mut children: ::std::vec::Vec<
-                                    ::ferrotwin::desktop::gpui::AnyElement,
-                                > = ::std::vec::Vec::new();
-                                children
-                                    .push(
-                                        {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-share-text",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Share text"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Prominent,
-                                                &button_look,
-                                                move |_| {
-                                                    model.share_text();
-                                                },
-                                            )
-                                        }
-                                            .flex_none()
-                                            .into_any_element(),
-                                    );
-                                children
-                                    .push(
-                                        {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-share-file",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Share a file"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Plain,
-                                                &button_look,
-                                                move |_| {
-                                                    model.share_file();
-                                                },
-                                            )
-                                        }
-                                            .flex_none()
-                                            .into_any_element(),
-                                    );
-                                children
-                                    .push(
-                                        {
-                                            let model = model.clone();
-                                            ui.button(
-                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                    "caps-share-files",
-                                                ),
-                                                ::ferrotwin::desktop::gpui::SharedString::from(
-                                                    ::std::string::String::from("Three files"),
-                                                ),
-                                                ::ferrotwin::desktop::ButtonKind::Plain,
-                                                &button_look,
-                                                move |_| {
-                                                    model.share_files();
-                                                },
-                                            )
-                                        }
-                                            .flex_none()
-                                            .into_any_element(),
-                                    );
-                                children
-                            })
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(&model.share()),
-                            )
-                            .text_size(px(16f32))
-                            .line_height(px(22f32))
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        {
-                            let set = {
-                                let model = model.clone();
-                                move |value: ::std::string::String| model.set_pasted(value)
-                            };
-                            div()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    ui
-                                        .text_field(
-                                            &::ferrotwin::desktop::gpui::SharedString::new_static(
-                                                "caps-paste",
-                                            ),
-                                            model.pasted(),
-                                            &::std::string::String::from("Paste here"),
-                                            set,
-                                            None,
-                                            &field_look,
-                                            window,
-                                            cx,
-                                        ),
-                                )
-                        }
-                            .w_full()
-                            .into_any_element(),
-                    );
-                children
-                    .push(
-                        div()
-                            .child(
-                                ::ferrotwin::__private::ViewText::view_text(
-                                    &model.version_line(),
-                                ),
-                            )
-                            .text_size(px(12f32))
-                            .line_height(px(16f32))
-                            .text_color(ui.color((0xFF49454F, 0xFFCAC4D0)))
-                            .into_any_element(),
-                    );
-                children.push(div().flex_1().min_h_0().flex_1().into_any_element());
                 children
             })
             .size_full()
-            .pt(px(16f64 as f32))
-            .pb(px(16f64 as f32))
-            .pl(px(16f64 as f32))
-            .pr(px(16f64 as f32))
             .into_any_element()
     })
 }

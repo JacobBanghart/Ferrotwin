@@ -1,0 +1,44 @@
+# Secure storage from Rust (ferrotwin-secure): a secret saved under "token" (the key field left
+# empty), read back after the app was killed (it's on disk, encrypted, not in memory), then
+# deleted. The timing line is how long the synchronous read took: the API stays synchronous only
+# while that's well under 5 ms.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: secure-save
+- tapOn:
+    id: secure-value
+- inputText: abc
+- hideKeyboard
+- tapOn:
+    id: secure-save
+- assertVisible:
+    id: secure-status
+    text: Saved token
+- killApp
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: secure-load
+- tapOn:
+    id: secure-load
+- assertVisible:
+    id: secure-status
+    text: token = abc
+- assertVisible:
+    id: secure-timing
+    text: 'Read in [0-9]+ µs'
+- takeScreenshot: ${OUT}-secure-storage
+- tapOn:
+    id: secure-delete
+- assertVisible:
+    id: secure-status
+    text: Deleted token
+- tapOn:
+    id: secure-load
+- assertVisible:
+    id: secure-status
+    text: Nothing under token

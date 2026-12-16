@@ -1,11 +1,12 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics and the share sheet, from Rust, one button each, with what each answered. It's here so that
-//! `scripts/verify` compiles every capability's adapters (one no example installs is compiled by
-//! nothing), and so flows/ can drive the real ones on a phone.
+//! analytics, the share sheet and secure storage, from Rust, one button each, with what each
+//! answered. It's here so that `scripts/verify` compiles every capability's adapters (one no
+//! example installs is compiled by nothing), and so flows/ can drive the real ones on a phone.
 
 use ferrotwin_contacts::Pick;
 use ferrotwin_photos::{Photo, PickOptions, Source};
 use ferrotwin_share::{ShareError, ShareItem, ShareOutcome, SharedFile};
+use ferrotwin_secure::SecureAccess;
 
 /// The longest side of a picked photo: the seeded 640 x 480 photo's square crop is 480 px, so the
 /// flow sees the cap at work.
@@ -81,6 +82,12 @@ ferrotwin::screen! {
         share: String,
         /// Where flows/share.yaml pastes what the share sheet's Copy put on the clipboard.
         pasted: String,
+        /// The secure storage row: a key (empty: "token"), a value, what the last call did, and
+        /// how long the last read took.
+        secure_key: String,
+        secure_value: String,
+        secure_status: String,
+        secure_timing: String,
     }
 
     impl Capabilities {
@@ -168,6 +175,39 @@ ferrotwin::screen! {
             });
         }
 
+        fn secret_key(&self) -> String {
+            if self.secure_key.is_empty() { "token".into() } else { self.secure_key.clone() }
+        }
+
+        fn save_secret(&mut self) {
+            let key = self.secret_key();
+            self.secure_status = match ferrotwin_secure::set_string(&key, &self.secure_value, SecureAccess::AfterFirstUnlock) {
+                Ok(()) => format!("Saved {key}"),
+                Err(e) => format!("Not saved: {e}"),
+            };
+        }
+
+        /// Reads it back, timed: a read is synchronous, so it has to be quick.
+        fn load_secret(&mut self) {
+            let key = self.secret_key();
+            let started = std::time::Instant::now();
+            let read = ferrotwin_secure::get_string(&key);
+            self.secure_timing = format!("Read in {} µs", started.elapsed().as_micros());
+            self.secure_status = match read {
+                Ok(Some(value)) => format!("{key} = {value}"),
+                Ok(None) => format!("Nothing under {key}"),
+                Err(e) => format!("Not read: {e}"),
+            };
+        }
+
+        fn delete_secret(&mut self) {
+            let key = self.secret_key();
+            self.secure_status = match ferrotwin_secure::remove(&key) {
+                Ok(()) => format!("Deleted {key}"),
+                Err(e) => format!("Not deleted: {e}"),
+            };
+        }
+
         /// With no key (`start`), this sends nothing.
         fn track(&mut self) {
             ferrotwin_posthog::capture("example_tapped", &serde_json::Map::new());
@@ -176,6 +216,7 @@ ferrotwin::screen! {
     }
 
     view {
+        Scroll {
         Column(gap: 12, padding: 16) {
             Text("Capabilities", style: title)
             Row(gap: 8) {
@@ -202,8 +243,17 @@ ferrotwin::screen! {
             }
             Text(share, id: "share-status")
             TextField(pasted, placeholder: "Paste here", id: "caps-paste")
+            TextField(secure_key, placeholder: "Key (token)", id: "secure-key")
+            TextField(secure_value, placeholder: "Secret value", id: "secure-value")
+            Row(gap: 8) {
+                Button("Save", action: save_secret, id: "secure-save")
+                Button("Load", action: load_secret, style: plain, id: "secure-load")
+                Button("Delete", action: delete_secret, style: plain, id: "secure-delete")
+            }
+            Text(secure_status, id: "secure-status")
+            Text(secure_timing, style: caption, id: "secure-timing")
             Text(version_line, style: caption, id: "caps-version")
-            Spacer()
+        }
         }
     }
 }
