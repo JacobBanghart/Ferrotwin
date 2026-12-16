@@ -24,6 +24,8 @@ pub mod canvas;
 pub mod clipboard;
 mod date;
 pub mod dialog;
+#[cfg(feature = "unstable-desktop")]
+pub mod desktop;
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub mod jni;

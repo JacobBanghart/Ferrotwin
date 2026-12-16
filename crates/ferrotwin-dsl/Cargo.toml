@@ -16,4 +16,6 @@ quote.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
+# The desktop goldens, as readable Rust.
+prettyplease = "0.2"
 syn.workspace = true

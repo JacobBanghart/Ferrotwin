@@ -19,6 +19,7 @@
 mod ast;
 pub mod attributes;
 mod check;
+pub mod desktop;
 mod expr;
 pub mod i18n;
 pub mod kotlin;
@@ -92,7 +93,7 @@ pub fn expand_screen(tokens: TokenStream, shader_root: Option<&Path>) -> TokenSt
         Err(error) => return error.to_compile_error(),
     };
     match check::check_for_editor(raw, shader_root) {
-        Ok(screen) => with_jni_scaffolding(rust::emit(&screen), &screen, shader_root),
+        Ok(screen) => with_desktop(with_jni_scaffolding(rust::emit(&screen), &screen, shader_root), &screen, shader_root),
         Err((error, partial)) => {
             // The shared components were read from src/components.rs, so their tokens' spans are
             // the whole `screen!` here: a proc macro can't point into another file. Their own
@@ -139,6 +140,20 @@ fn with_jni_scaffolding(mut out: TokenStream, screen: &Screen, crate_dir: Option
     out
 }
 
+/// Each screen includes its desktop view when the CLI builds the app for the desktop
+/// ([`desktop::DESKTOP`] set). It always names the variable, so cargo rebuilds the crate when
+/// it's set or unset.
+fn with_desktop(mut out: TokenStream, screen: &Screen, crate_dir: Option<&Path>) -> TokenStream {
+    let name = desktop::DESKTOP;
+    out.extend(quote::quote! {
+        const _: ::core::option::Option<&str> = ::core::option_env!(#name);
+    });
+    if std::env::var(desktop::DESKTOP).is_ok_and(|v| !v.is_empty()) {
+        out.extend(desktop::emit(screen, crate_dir, &std::env::var("CARGO_CRATE_NAME").unwrap_or_default()));
+    }
+    out
+}
+
 /// A screen with errors: the editor's part first, as on success (completion compares the two),
 /// then the errors.
 fn screen_errors(error: syn::Error, partial: &check::Partial) -> TokenStream {
@@ -169,7 +184,7 @@ pub fn expand_screen_with_components(tokens: TokenStream, shader_root: Option<&P
         Err(error) => return error.to_compile_error(),
     };
     match check::check_with_shared(raw, shader_root, given) {
-        Ok(screen) => with_jni_scaffolding(rust::emit(&screen), &screen, shader_root),
+        Ok(screen) => with_desktop(with_jni_scaffolding(rust::emit(&screen), &screen, shader_root), &screen, shader_root),
         Err((error, partial)) => screen_errors(error, &partial),
     }
 }
