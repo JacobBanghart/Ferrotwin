@@ -116,7 +116,9 @@ has no label of its own: the screen reader reads the page, which its `<title>` n
   refresh) goes nowhere. A server's redirect of what `load` or `reload` asked for is followed in
   the view (`example.com` to `www.example.com`); the bridge still goes only to its listed origins.
   iOS has no tap signal: WebKit reports a script's `click()` on a link as a link activation, so
-  there a page can hand a link to the system without a tap.
+  there a page can hand a link to the system without a tap. Nor does it mark a server's redirect:
+  while the app's own load (or a tapped link) is under way, a script on the page still showing
+  can take the view to another host (or hand its URL to the system).
 
 `WebEvent`: `Started { url }` (the new page replaced the old), `Finished { url, title }`,
 `Failed { url, message }` (the main frame only), `Message { origin, message }`,
