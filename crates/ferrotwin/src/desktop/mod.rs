@@ -1,10 +1,10 @@
-//! ferrotwin on the desktop (the `unstable-desktop` feature): every `screen!` drawn with GPUI, Zed's
+//! ferrotwin on the desktop (the `unstable-gpui` feature): every `screen!` drawn with GPUI, Zed's
 //! GPU-accelerated UI framework, in the app's own process. Linux (X11 and Wayland), macOS and
 //! Windows, where GPUI runs.
 //!
-//! There's no other language here, so nothing crosses a boundary: `ferrotwin build desktop` builds
-//! the app crate with `FERROTWIN_DESKTOP` set, each `screen!` then also expands to its view as GPUI
-//! elements (ferrotwin-dsl's desktop.rs), and the generated binary
+//! There's no other language here, so nothing crosses a boundary: every `screen!` writes its view as
+//! GPUI elements (ferrotwin-dsl's desktop.rs) inside `__gpui_view!`, kept with this feature, which
+//! `ferrotwin build desktop` turns on; the generated binary
 //! (target/ferrotwin/<app>/desktop) opens a window with [`run`]. The view reads the model as the
 //! SwiftUI and Compose stores do, through its methods; any change re-renders the window.
 //!

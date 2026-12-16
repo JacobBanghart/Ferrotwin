@@ -140,17 +140,11 @@ fn with_jni_scaffolding(mut out: TokenStream, screen: &Screen, crate_dir: Option
     out
 }
 
-/// Each screen includes its desktop view when the CLI builds the app for the desktop
-/// ([`desktop::DESKTOP`] set). It always names the variable, so cargo rebuilds the crate when
-/// it's set or unset.
+/// Each screen's GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only where ferrotwin
+/// has its `unstable-gpui` feature: the feature decides, not anything the macro sees.
 fn with_desktop(mut out: TokenStream, screen: &Screen, crate_dir: Option<&Path>) -> TokenStream {
-    let name = desktop::DESKTOP;
-    out.extend(quote::quote! {
-        const _: ::core::option::Option<&str> = ::core::option_env!(#name);
-    });
-    if std::env::var(desktop::DESKTOP).is_ok_and(|v| !v.is_empty()) {
-        out.extend(desktop::emit(screen, crate_dir, &std::env::var("CARGO_CRATE_NAME").unwrap_or_default()));
-    }
+    let view = desktop::emit(screen, crate_dir, &std::env::var("CARGO_CRATE_NAME").unwrap_or_default());
+    out.extend(quote::quote! { ::ferrotwin::__gpui_view! { #view } });
     out
 }
 

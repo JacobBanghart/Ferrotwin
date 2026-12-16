@@ -12,10 +12,11 @@ canvas = ["dep:wgpu", "dep:pollster", "dep:raw-window-handle"]
 # ferrotwin::task on a tokio runtime instead of its own two threads: for libraries that need
 # tokio's reactor (reqwest, hyper).
 tokio = ["dep:tokio"]
-# The desktop (ferrotwin::desktop): every screen drawn with GPUI, which `ferrotwin build desktop`
-# turns on in the binary it generates. A spike, unstable while GPUI is before 1.0 (so
+# Every screen drawn with GPUI: each `screen!`'s GPUI view is kept (`__gpui_view!`), with the
+# window runtime in ferrotwin::desktop. `ferrotwin build desktop` turns it on in the binary it
+# generates; a build without it holds no GPUI. A spike, unstable while GPUI is before 1.0 (so
 # cargo-semver-checks leaves it out). GPUI needs Rust 1.100.
-unstable-desktop = ["dep:gpui", "dep:gpui_platform", "dep:async-channel", "dep:unicode-segmentation"]
+unstable-gpui = ["dep:gpui", "dep:gpui_platform", "dep:async-channel", "dep:unicode-segmentation"]
 
 [dependencies]
 ferrotwin-macros.workspace = true
