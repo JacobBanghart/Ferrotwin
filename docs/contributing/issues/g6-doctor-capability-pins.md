@@ -19,4 +19,4 @@ Needed by: every capability with an SDK (ferrotwin-posthog today). It lands as i
 - [x] `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`; `from` keeps working.
 - [ ] ferrotwin-posthog's iOS SDK is pinned exactly. (Not yet: needs a Mac, see above.)
 - [x] Tests for doctor's lines and for the generated project.yml.
-- [x] Tests beside the existing ones in `crates/ferrotwin-cli` (or `crates/ferrotwin-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged).
+- [ ] Tests beside the existing ones in `crates/ferrotwin-cli` (or `crates/ferrotwin-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged). (All but `scripts/verify ios`: no Mac.)
