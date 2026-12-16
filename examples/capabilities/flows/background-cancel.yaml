@@ -1,0 +1,13 @@
+# Background work, last: Cancel takes both jobs off the system's schedule (flows/background.sh
+# checks the scheduler has none of the app's left).
+appId: dev.ferrotwin.capabilities
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: bg-cancel
+- tapOn:
+    id: bg-cancel
+- assertVisible:
+    id: bg-status
+    text: Cancelled both

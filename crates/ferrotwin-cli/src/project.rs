@@ -781,8 +781,17 @@ impl Project {
         self.target_dir.join("debug").join(file)
     }
 
-    /// A value from a capability's section of ferrotwin.toml, required, in the source language.
+    /// A value from a capability's section of ferrotwin.toml, required, in the source language. A
+    /// list of names (`jobs = ["sync", "cleanup"]`: letters, digits, `-`, `_`, `.`) is its items, a
+    /// space between each.
     pub fn setting(&self, capability: &Capability, key: &str, why: &str) -> Result<String, String> {
+        let value = self.config.sections.get(&capability.meta.name).and_then(|section| section.get(key));
+        if let Some(toml::Value::Array(items)) = value {
+            let words: Option<Vec<&str>> = items.iter().map(|item| item.as_str().filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))).collect();
+            return words.map(|w| w.join(" ")).ok_or_else(|| {
+                format!("ferrotwin.toml [{}] {key}: a list of names (letters, digits, `-`, `_`, `.`), or one string: {why}", capability.meta.name)
+            });
+        }
         let words = self.setting_words(capability, key, why)?;
         self.words(&words, None).map_err(|e| format!("ferrotwin.toml [{}] {key}: {e}", capability.meta.name))
     }
@@ -1095,6 +1104,20 @@ mod tests {
         assert!(branch.describe.starts_with("the default branch of https://github.com/o/ferrotwin"), "{}", branch.describe);
         assert_eq!(dep(None, Some("/src/ferrotwin/crates/ferrotwin"), "*").wanted().describe, "the checkout at /src/ferrotwin");
         assert_eq!(dep(None, None, "^0.2").wanted().describe, "version ^0.2");
+    }
+
+    /// A capability's setting may be a list of names (ferrotwin-background's `jobs`): its items,
+    /// a space between each, for an Android placeholder; anything else in the list is refused.
+    #[test]
+    fn a_list_setting_is_its_names() {
+        let mut project = Project::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/capabilities")).unwrap();
+        let at = project.capabilities.iter().position(|c| c.package == "ferrotwin-background").unwrap();
+        assert_eq!(project.setting(&project.capabilities[at], "jobs", "why").unwrap(), "sync cleanup");
+        for bad in [toml::Value::Array(vec!["two words".into()]), toml::Value::Array(vec![1.into()]), toml::Value::Array(vec!["a<b".into()])] {
+            project.config.sections.get_mut("background").unwrap().insert("jobs".into(), bad.clone());
+            let error = project.setting(&project.capabilities[at], "jobs", "why").unwrap_err();
+            assert!(error.starts_with("ferrotwin.toml [background] jobs: a list of names"), "{bad}: {error}");
+        }
     }
 
     /// `start-in-background` runs the app's start: without one it's a mistake, not a no-op.

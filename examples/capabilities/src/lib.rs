@@ -1,9 +1,10 @@
 //! The capabilities example: the phone's address book, photo library and camera, haptics,
-//! analytics, the share sheet, secure storage, location and the in-app browser, from Rust, one button each, with
-//! what each answered. It's here so that `scripts/verify` compiles every capability's adapters
-//! (one no example installs is compiled by nothing), and so flows/ can drive the real ones on a
-//! phone.
+//! analytics, the share sheet, secure storage, location, the in-app browser and background work,
+//! from Rust, one button each, with what each answered. It's here so that `scripts/verify`
+//! compiles every capability's adapters (one no example installs is compiled by nothing), and so
+//! flows/ can drive the real ones on a phone.
 
+use ferrotwin_background::{BackgroundError, BackgroundJob, BackgroundOutcome, BackgroundRun};
 use ferrotwin_contacts::Pick;
 use ferrotwin_location::{LocationAccuracy, LocationError, LocationFix, LocationRequest, LocationUpdates, LocationWatch};
 use ferrotwin_photos::{Photo, PickOptions, Source};
@@ -66,6 +67,54 @@ pub fn web_answer(result: Result<WebClosed, WebError>) -> String {
     }
 }
 
+/// The background jobs, as ferrotwin.toml declares them: "sync" repeats with a network, "cleanup"
+/// runs once, long.
+pub const SYNC: &str = "sync";
+pub const CLEANUP: &str = "cleanup";
+/// Android's shortest repeat.
+pub const FIFTEEN_MINUTES_MS: u64 = 15 * 60_000;
+pub const HOUR_MS: u64 = 60 * 60_000;
+
+/// Where each background run leaves its job's name, a line each: the app may not be open when
+/// it runs, and the screen reads the file when it shows.
+pub fn runs_file() -> std::path::PathBuf {
+    ferrotwin::platform::data_dir().join("background-runs.txt")
+}
+
+/// What the runs file says, on the screen, by name: "cleanup ×1, sync ×2".
+pub fn runs_line(file: &str) -> String {
+    let mut counts = std::collections::BTreeMap::<&str, u32>::new();
+    for name in file.lines().filter(|l| !l.is_empty()) {
+        *counts.entry(name).or_default() += 1;
+    }
+    if counts.is_empty() { "No background runs yet".into() } else { counts.iter().map(|(n, c)| format!("{n} ×{c}")).collect::<Vec<_>>().join(", ") }
+}
+
+/// How scheduling went, on the screen.
+pub fn scheduled_line(name: &str, result: Result<(), BackgroundError>) -> String {
+    match result {
+        Ok(()) => format!("Scheduled {name}"),
+        Err(e) => format!("Not scheduled: {e}"),
+    }
+}
+
+/// A background run: its name into the runs file, and the screen if one is up.
+fn background_ran(run: BackgroundRun) {
+    use std::io::Write;
+    // The line in one write: runs may append at once.
+    let line = format!("{}\n", run.name());
+    let written = std::fs::OpenOptions::new().create(true).append(true).open(runs_file()).and_then(|mut f| f.write_all(line.as_bytes()));
+    let outcome = match written {
+        Ok(()) => BackgroundOutcome::Done,
+        Err(e) => {
+            log::warn!("capabilities: the runs file: {e}");
+            BackgroundOutcome::Retry
+        }
+    };
+    run.finish(outcome);
+    CapabilitiesModel::shared().update(|s| s.background_runs = runs_line(&std::fs::read_to_string(runs_file()).unwrap_or_default()));
+}
+
 uniffi::setup_scaffolding!();
 
 /// At launch (ferrotwin.toml `start`): PostHog without a project key, as a build without one is. It
@@ -75,6 +124,9 @@ pub fn start() {
     ferrotwin_posthog::setup(ferrotwin_posthog::Config::default());
     // A pick answered after Android ended the app while the picker or the cropper was up.
     ferrotwin_photos::on_pick_after_restart(photo_answered);
+    // Here, so they're set when the system starts the app for a run.
+    ferrotwin_background::on_run(SYNC, background_ran);
+    ferrotwin_background::on_run(CLEANUP, background_ran);
 }
 
 /// How a photo pick ended, on the screen: its own pick's answer, or one after a restart.
@@ -122,6 +174,10 @@ ferrotwin::screen! {
         location_permission: String,
         /// How the in-app browser ended.
         web: String,
+        /// How the last schedule or cancel went.
+        background_status: String,
+        /// The runs file, counted.
+        background_runs: String,
     }
 
     impl Capabilities {
@@ -242,9 +298,31 @@ ferrotwin::screen! {
             };
         }
 
-        /// At launch and each time the app comes back (from settings, say).
-        fn read_permission(&mut self) {
+        /// At launch and each time the app comes back (from settings, or after a background
+        /// run): what the OS allows, and the runs so far.
+        fn came_back(&mut self) {
             self.location_permission = format!("Location: {:?}", ferrotwin_location::permission());
+            self.background_runs = runs_line(&std::fs::read_to_string(runs_file()).unwrap_or_default());
+        }
+
+        /// Every 15 minutes, with a network, the first as soon as allowed: on Android that's at
+        /// once, the app still open (WorkManager starts it in this process).
+        fn schedule_sync(&mut self) {
+            let job = BackgroundJob { needs_network: true, repeat_every_ms: Some(FIFTEEN_MINUTES_MS), ..BackgroundJob::new(SYNC) };
+            self.background_status = scheduled_line(SYNC, ferrotwin_background::schedule(job));
+        }
+
+        /// Once, in an hour at the earliest, with the few minutes a long job gets. (Without the
+        /// hour, Android runs it at once, the app still open.)
+        fn schedule_cleanup(&mut self) {
+            let job = BackgroundJob { long: true, earliest_in_ms: HOUR_MS, ..BackgroundJob::new(CLEANUP) };
+            self.background_status = scheduled_line(CLEANUP, ferrotwin_background::schedule(job));
+        }
+
+        fn cancel_background(&mut self) {
+            ferrotwin_background::cancel(SYNC);
+            ferrotwin_background::cancel(CLEANUP);
+            self.background_status = "Cancelled both".into();
         }
 
         /// Asks first (the system prompts until the user has answered, and on Android again for
@@ -314,7 +392,7 @@ ferrotwin::screen! {
         }
     }
 
-    view(on_start: read_permission) {
+    view(on_start: came_back) {
         Scroll {
         Column(gap: 12, padding: 16) {
             Text("Capabilities", style: title)
@@ -364,6 +442,13 @@ ferrotwin::screen! {
             }
             Text(web, id: "web-status")
             Text(location_count_line, id: "location-count")
+            Row(gap: 8) {
+                Button("Sync every 15 min", action: schedule_sync, id: "bg-sync")
+                Button("Long job in 1 h", action: schedule_cleanup, style: plain, id: "bg-long")
+                Button("Cancel", action: cancel_background, style: plain, id: "bg-cancel")
+            }
+            Text(background_status, id: "bg-status")
+            Text(background_runs, id: "bg-runs")
             Text(version_line, style: caption, id: "caps-version")
         }
         }

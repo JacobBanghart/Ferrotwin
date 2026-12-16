@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No permission of its own: WorkManager's manifest brings what it needs (RECEIVE_BOOT_COMPLETED
+         to reschedule after a reboot, WAKE_LOCK, its services). -->
+    <application>
+        <!-- ferrotwin.toml's [background] jobs, as words: the only names schedule takes, as on iOS. -->
+        <meta-data
+            android:name="dev.ferrotwin.background.JOBS"
+            android:value="${ferrotwinBackgroundJobs}" />
+    </application>
+</manifest>

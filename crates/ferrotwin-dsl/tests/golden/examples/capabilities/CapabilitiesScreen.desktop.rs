@@ -740,6 +740,108 @@ pub fn __ferrotwin_desktop_capabilities_Capabilities() -> ::ferrotwin::desktop::
                                 children
                                     .push(
                                         div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8f32))
+                                            .children({
+                                                let mut children: ::std::vec::Vec<
+                                                    ::ferrotwin::desktop::gpui::AnyElement,
+                                                > = ::std::vec::Vec::new();
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "bg-sync",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Sync every 15 min"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Prominent,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.schedule_sync();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "bg-long",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Long job in 1 h"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.schedule_cleanup();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                                    .push(
+                                                        {
+                                                            let model = model.clone();
+                                                            ui.button(
+                                                                &::ferrotwin::desktop::gpui::SharedString::new_static(
+                                                                    "bg-cancel",
+                                                                ),
+                                                                ::ferrotwin::desktop::gpui::SharedString::from(
+                                                                    ::std::string::String::from("Cancel"),
+                                                                ),
+                                                                ::ferrotwin::desktop::ButtonKind::Plain,
+                                                                &button_look,
+                                                                move |_| {
+                                                                    model.cancel_background();
+                                                                },
+                                                            )
+                                                        }
+                                                            .flex_none()
+                                                            .into_any_element(),
+                                                    );
+                                                children
+                                            })
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.background_status(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
+                                            .child(
+                                                ::ferrotwin::__private::ViewText::view_text(
+                                                    &model.background_runs(),
+                                                ),
+                                            )
+                                            .text_size(px(16f32))
+                                            .line_height(px(22f32))
+                                            .into_any_element(),
+                                    );
+                                children
+                                    .push(
+                                        div()
                                             .child(
                                                 ::ferrotwin::__private::ViewText::view_text(
                                                     &model.version_line(),

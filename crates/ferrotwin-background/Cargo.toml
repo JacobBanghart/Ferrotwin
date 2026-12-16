@@ -1,0 +1,21 @@
+[package]
+name = "ferrotwin-background"
+description = "Rust work while the app isn't open, when the system allows: Android's WorkManager, iOS's BGTaskScheduler"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "background"
+android-namespace = "dev.ferrotwin.background"
+android-install = "dev.ferrotwin.background.TwinBackground.install"
+# The jobs ferrotwin.toml declares ([background] jobs), which the adapter checks names against.
+android-placeholders = { ferrotwinBackgroundJobs = "jobs" }
+android-dependencies = ["androidx.work:work-runtime:2.12.0", "androidx.concurrent:concurrent-futures:1.3.0"]
+ios-install = "TwinBackground.install"
+# BGTaskScheduler.
+ios-frameworks = ["BackgroundTasks"]

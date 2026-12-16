@@ -155,6 +155,10 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var web: String by mutableStateOf(model.web())
         private set
+    var backgroundStatus: String by mutableStateOf(model.backgroundStatus())
+        private set
+    var backgroundRuns: String by mutableStateOf(model.backgroundRuns())
+        private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
         private set
     var versionLine: String by mutableStateOf(model.versionLine())
@@ -191,6 +195,8 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "location_fix" -> this.locationFix = model.locationFix()
                 "location_permission" -> this.locationPermission = model.locationPermission()
                 "web" -> this.web = model.web()
+                "background_status" -> this.backgroundStatus = model.backgroundStatus()
+                "background_runs" -> this.backgroundRuns = model.backgroundRuns()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
@@ -210,13 +216,19 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
 fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore = CapabilitiesStore.shared) {
     TwinScreenLifecycle(
         route = "Capabilities",
-        onStart = { store.model.readPermission() },
+        onStart = { store.model.cameBack() },
     )
     Column(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CapabilitiesPart1(store)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CapabilitiesPart1(store)
+            CapabilitiesPart2(store)
+        }
     }
 }
 
@@ -224,241 +236,276 @@ fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore =
 @OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
-    Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Text(
+        text = "Capabilities",
+        style = MaterialTheme.typography.headlineMedium,
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "Capabilities",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = { store.model.pickContact() },
-                modifier = Modifier.testTag("caps-pick-contact"),
-            ) {
-                Text("Pick a contact")
-            }
-            TextButton(
-                onClick = { store.model.pickContactTwice() },
-                modifier = Modifier.testTag("caps-pick-twice"),
-            ) {
-                Text("Pick twice")
-            }
-        }
-        Text(
-            text = store.contactAnswers,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("caps-contact"),
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = { store.model.choosePhoto() },
-                modifier = Modifier.testTag("caps-choose-photo"),
-            ) {
-                Text("Choose a photo")
-            }
-            TextButton(
-                onClick = { store.model.takePhoto() },
-                modifier = Modifier.testTag("caps-take-photo"),
-            ) {
-                Text("Take a photo")
-            }
-        }
-        Text(
-            text = store.photoStatus,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("caps-photo-status"),
-        )
-        if (store.hasPhoto) {
-            TwinPhoto(
-                path = store.photo,
-                contentDescription = "The picked photo",
-                modifier = Modifier.testTag("caps-photo").size(96.dp).clip(RoundedCornerShape(12.dp)),
-            )
-        }
         Button(
-            onClick = { store.model.buzz() },
-            modifier = Modifier.testTag("caps-buzz"),
+            onClick = { store.model.pickContact() },
+            modifier = Modifier.testTag("caps-pick-contact"),
         ) {
-            Text("Buzz")
+            Text("Pick a contact")
         }
-        Text(
-            text = store.haptic,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("caps-haptic"),
-        )
+        TextButton(
+            onClick = { store.model.pickContactTwice() },
+            modifier = Modifier.testTag("caps-pick-twice"),
+        ) {
+            Text("Pick twice")
+        }
+    }
+    Text(
+        text = store.contactAnswers,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("caps-contact"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Button(
-            onClick = { store.model.track() },
-            modifier = Modifier.testTag("caps-track"),
+            onClick = { store.model.choosePhoto() },
+            modifier = Modifier.testTag("caps-choose-photo"),
         ) {
-            Text("Send an event")
+            Text("Choose a photo")
         }
-        Text(
-            text = store.analytics,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("caps-analytics"),
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        TextButton(
+            onClick = { store.model.takePhoto() },
+            modifier = Modifier.testTag("caps-take-photo"),
         ) {
-            Button(
-                onClick = { store.model.shareText() },
-                modifier = Modifier.testTag("caps-share-text"),
-            ) {
-                Text("Share text")
-            }
-            TextButton(
-                onClick = { store.model.shareFile() },
-                modifier = Modifier.testTag("caps-share-file"),
-            ) {
-                Text("Share a file")
-            }
-            TextButton(
-                onClick = { store.model.shareFiles() },
-                modifier = Modifier.testTag("caps-share-files"),
-            ) {
-                Text("Three files")
-            }
+            Text("Take a photo")
         }
-        Text(
-            text = store.share,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("share-status"),
-        )
-        OutlinedTextField(
-            value = store.pasted,
-            onValueChange = { store.model.setPasted(it) },
-            placeholder = { Text("Paste here") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("caps-paste"),
-        )
-        OutlinedTextField(
-            value = store.secureKey,
-            onValueChange = { store.model.setSecureKey(it) },
-            placeholder = { Text("Key (token)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("secure-key"),
-        )
-        OutlinedTextField(
-            value = store.secureValue,
-            onValueChange = { store.model.setSecureValue(it) },
-            placeholder = { Text("Secret value") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("secure-value"),
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = { store.model.saveSecret() },
-                modifier = Modifier.testTag("secure-save"),
-            ) {
-                Text("Save")
-            }
-            TextButton(
-                onClick = { store.model.loadSecret() },
-                modifier = Modifier.testTag("secure-load"),
-            ) {
-                Text("Load")
-            }
-            TextButton(
-                onClick = { store.model.deleteSecret() },
-                modifier = Modifier.testTag("secure-delete"),
-            ) {
-                Text("Delete")
-            }
-        }
-        Text(
-            text = store.secureStatus,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("secure-status"),
-        )
-        Text(
-            text = store.secureTiming,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("secure-timing"),
-        )
-        Text(
-            text = store.locationPermission,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("location-permission"),
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = { store.model.whereAmI() },
-                modifier = Modifier.testTag("location-current"),
-            ) {
-                Text("Where am I?")
-            }
-            TextButton(
-                onClick = { store.model.follow() },
-                modifier = Modifier.testTag("location-follow"),
-            ) {
-                Text("Follow")
-            }
-            TextButton(
-                onClick = { store.model.stopFollowing() },
-                modifier = Modifier.testTag("location-stop"),
-            ) {
-                Text("Stop")
-            }
-        }
-        Text(
-            text = store.locationFix,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("location-fix"),
-        )
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = { store.model.openPage() },
-                modifier = Modifier.testTag("web-browse"),
-            ) {
-                Text("Open a page")
-            }
-            TextButton(
-                onClick = { store.model.openFileUrl() },
-                modifier = Modifier.testTag("web-not-web"),
-            ) {
-                Text("Open a file")
-            }
-        }
-        Text(
-            text = store.web,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("web-status"),
-        )
-        Text(
-            text = store.locationCountLine,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("location-count"),
-        )
-        Text(
-            text = store.versionLine,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("caps-version"),
+    }
+    Text(
+        text = store.photoStatus,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("caps-photo-status"),
+    )
+    if (store.hasPhoto) {
+        TwinPhoto(
+            path = store.photo,
+            contentDescription = "The picked photo",
+            modifier = Modifier.testTag("caps-photo").size(96.dp).clip(RoundedCornerShape(12.dp)),
         )
     }
+    Button(
+        onClick = { store.model.buzz() },
+        modifier = Modifier.testTag("caps-buzz"),
+    ) {
+        Text("Buzz")
+    }
+    Text(
+        text = store.haptic,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("caps-haptic"),
+    )
+    Button(
+        onClick = { store.model.track() },
+        modifier = Modifier.testTag("caps-track"),
+    ) {
+        Text("Send an event")
+    }
+    Text(
+        text = store.analytics,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("caps-analytics"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { store.model.shareText() },
+            modifier = Modifier.testTag("caps-share-text"),
+        ) {
+            Text("Share text")
+        }
+        TextButton(
+            onClick = { store.model.shareFile() },
+            modifier = Modifier.testTag("caps-share-file"),
+        ) {
+            Text("Share a file")
+        }
+        TextButton(
+            onClick = { store.model.shareFiles() },
+            modifier = Modifier.testTag("caps-share-files"),
+        ) {
+            Text("Three files")
+        }
+    }
+    Text(
+        text = store.share,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("share-status"),
+    )
+    OutlinedTextField(
+        value = store.pasted,
+        onValueChange = { store.model.setPasted(it) },
+        placeholder = { Text("Paste here") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("caps-paste"),
+    )
+    OutlinedTextField(
+        value = store.secureKey,
+        onValueChange = { store.model.setSecureKey(it) },
+        placeholder = { Text("Key (token)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("secure-key"),
+    )
+    OutlinedTextField(
+        value = store.secureValue,
+        onValueChange = { store.model.setSecureValue(it) },
+        placeholder = { Text("Secret value") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("secure-value"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { store.model.saveSecret() },
+            modifier = Modifier.testTag("secure-save"),
+        ) {
+            Text("Save")
+        }
+        TextButton(
+            onClick = { store.model.loadSecret() },
+            modifier = Modifier.testTag("secure-load"),
+        ) {
+            Text("Load")
+        }
+        TextButton(
+            onClick = { store.model.deleteSecret() },
+            modifier = Modifier.testTag("secure-delete"),
+        ) {
+            Text("Delete")
+        }
+    }
+    Text(
+        text = store.secureStatus,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("secure-status"),
+    )
+    Text(
+        text = store.secureTiming,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("secure-timing"),
+    )
+    Text(
+        text = store.locationPermission,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("location-permission"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { store.model.whereAmI() },
+            modifier = Modifier.testTag("location-current"),
+        ) {
+            Text("Where am I?")
+        }
+        TextButton(
+            onClick = { store.model.follow() },
+            modifier = Modifier.testTag("location-follow"),
+        ) {
+            Text("Follow")
+        }
+        TextButton(
+            onClick = { store.model.stopFollowing() },
+            modifier = Modifier.testTag("location-stop"),
+        ) {
+            Text("Stop")
+        }
+    }
+    Text(
+        text = store.locationFix,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("location-fix"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { store.model.openPage() },
+            modifier = Modifier.testTag("web-browse"),
+        ) {
+            Text("Open a page")
+        }
+        TextButton(
+            onClick = { store.model.openFileUrl() },
+            modifier = Modifier.testTag("web-not-web"),
+        ) {
+            Text("Open a file")
+        }
+    }
+    Text(
+        text = store.web,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("web-status"),
+    )
+    Text(
+        text = store.locationCountLine,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("location-count"),
+    )
+    Row(
+        modifier = Modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = { store.model.scheduleSync() },
+            modifier = Modifier.testTag("bg-sync"),
+        ) {
+            Text("Sync every 15 min")
+        }
+        TextButton(
+            onClick = { store.model.scheduleCleanup() },
+            modifier = Modifier.testTag("bg-long"),
+        ) {
+            Text("Long job in 1 h")
+        }
+        TextButton(
+            onClick = { store.model.cancelBackground() },
+            modifier = Modifier.testTag("bg-cancel"),
+        ) {
+            Text("Cancel")
+        }
+    }
+}
+
+/** CapabilitiesScreen's piece with `bg-status`. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun ColumnScope.CapabilitiesPart2(store: CapabilitiesStore) {
+    Text(
+        text = store.backgroundStatus,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("bg-status"),
+    )
+    Text(
+        text = store.backgroundRuns,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.testTag("bg-runs"),
+    )
+    Text(
+        text = store.versionLine,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("caps-version"),
+    )
 }

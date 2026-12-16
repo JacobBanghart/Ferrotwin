@@ -416,6 +416,7 @@ ferrotwin-notifications = { git = "https://github.com/JacobBanghart/ferrotwin", 
 | `ferrotwin-secure` | small secrets (tokens, keys) encrypted on the phone, synchronous, gone with the app (docs/reference/ferrotwin-secure.md) | — |
 | `ferrotwin-location` | one fix, or fixes while the app is in front; asks "while using the app" (docs/reference/ferrotwin-location.md) | `[location] when-in-use-reason` |
 | `ferrotwin-web` | a web page in the system's in-app browser, the user staying in the app (docs/reference/ferrotwin-web.md) | — |
+| `ferrotwin-background` | Rust work while the app isn't open, when the system allows: perhaps never on iOS (docs/reference/ferrotwin-background.md) | `[background] jobs` |
 | `ferrotwin-http` | HTTP through the platform's client (or ureq + rustls with `rust`) | `[[http.pins]]` |
 | `ferrotwin-posthog` | PostHog analytics | — |
 | `ferrotwin-accessibility` | Android only: an accessibility service the user turns on; other apps' windows and node trees, actions, gestures, Back, the accessibility button (docs/reference/ferrotwin-accessibility.md) | `[accessibility] packages`, `description`, `accessibility-tool` |

@@ -1,0 +1,34 @@
+# Background work (ferrotwin-background), step 1 of flows/background.sh: from a fresh install,
+# "Sync every 15 min" (with a network), whose first run Android starts at once, in the open app,
+# and "Long job in 1 h", which waits. The script then leaves the app, ends its process and has the
+# system run the long job.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: bg-cancel
+- assertVisible:
+    id: bg-runs
+    text: No background runs yet
+- tapOn:
+    id: bg-sync
+- assertVisible:
+    id: bg-status
+    text: Scheduled sync
+- extendedWaitUntil:
+    visible:
+      id: bg-runs
+      text: sync ×1
+    timeout: 20000
+- tapOn:
+    id: bg-long
+- assertVisible:
+    id: bg-status
+    text: Scheduled cleanup
+# Cleanup is an hour away, and sync's next run 15 minutes.
+- waitForAnimationToEnd
+- assertVisible:
+    id: bg-runs
+    text: sync ×1

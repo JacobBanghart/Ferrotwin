@@ -1,6 +1,6 @@
 [package]
 name = "capabilities"
-description = "The capabilities example: the address book, photos, haptics, analytics, sharing, secure storage, location and the in-app browser from Rust, one button each"
+description = "The capabilities example: the address book, photos, haptics, analytics, sharing, secure storage, location, the in-app browser and background work from Rust, one button each"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -15,6 +15,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 ferrotwin.workspace = true
 # The capabilities no other example installs: with them here, scripts/verify compiles their
 # Kotlin and Swift adapters, and flows/ drives them on a phone.
+ferrotwin-background = { path = "../../crates/ferrotwin-background" }
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts" }
 ferrotwin-haptics = { path = "../../crates/ferrotwin-haptics" }
 ferrotwin-location = { path = "../../crates/ferrotwin-location" }
@@ -23,5 +24,6 @@ ferrotwin-posthog = { path = "../../crates/ferrotwin-posthog" }
 ferrotwin-share = { path = "../../crates/ferrotwin-share" }
 ferrotwin-secure = { path = "../../crates/ferrotwin-secure" }
 ferrotwin-web = { path = "../../crates/ferrotwin-web" }
+log = "0.4"
 serde_json = "1"
 uniffi.workspace = true

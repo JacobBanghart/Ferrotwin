@@ -1,5 +1,24 @@
 # Background work: `ferrotwin-background`
 
+**Built** as ferrotwin-background (#22); docs/reference/ferrotwin-background.md is what it does.
+Where it differs from this spec: `background_started` takes `long_run` and Rust works out the
+deadline (and not `long`: UniFFI's C header names the argument, and `long` is a C keyword);
+neither adapter goes through `TwinStart.afterStart`, since Rust holds a run that comes before its
+handler (until its deadline, then `Failed`); on iOS the adapter, not Rust, submits a repeating
+job's next run, when a run starts (and a `Retry`'s, 15 minutes on, with the job's conditions,
+which it keeps for every job), and at expiry completes the task itself, so the "repeating job
+re-submits" unit test is the adapter's, not checked off a Mac; iOS registers the names in
+`TwinBackgroundJobs`, an Info.plist key of the fragment's, so an identifier the app registers
+itself stays its own; on Android a repeating job is unique work named `<name>#every`, since
+WorkManager can't turn one-off work into periodic under one name, and work for a name no longer
+declared is cancelled when it runs; the CLI checks the names only as Android's placeholder takes
+them (letters, digits, `-`, `_`, `.`). On the emulator (flows/background.sh): the process is
+ended with a signal, not `am kill` (WorkManager takes that for a force stop and drops the forced
+run); a periodic job with no `earliest_in_ms` runs at once, in the open app, and WorkManager won't
+run it again before its period even when forced, so the cold start is the one-off job's, and the
+periodic one is checked to stay scheduled; and the network constraint is checked in JobScheduler's
+state, unsatisfied offline and satisfied online, not by forcing a run.
+
 **Size:** M after G1 (Android M, iOS M). **Depends on:** G1 (the Info.plist's task identifiers and
 background modes). **Pairs with:** secure storage (a sync job's token is `AfterFirstUnlock`),
 ferrotwin-http.

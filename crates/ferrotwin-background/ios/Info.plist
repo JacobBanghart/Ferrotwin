@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Each of ferrotwin.toml's [background] jobs, as BGTaskScheduler's identifier for it. -->
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array>
+        <string>$(PRODUCT_BUNDLE_IDENTIFIER).$(ferrotwin-each:jobs)</string>
+    </array>
+    <!-- The jobs alone, which the adapter registers: an identifier the app registers itself stays its own. -->
+    <key>TwinBackgroundJobs</key>
+    <array>
+        <string>$(ferrotwin-each:jobs)</string>
+    </array>
+    <!-- fetch for short jobs (BGAppRefreshTask), processing for long ones (BGProcessingTask). -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>fetch</string>
+        <string>processing</string>
+    </array>
+</dict>
+</plist>
