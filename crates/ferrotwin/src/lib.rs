@@ -26,6 +26,23 @@ mod date;
 pub mod dialog;
 #[cfg(feature = "unstable-desktop")]
 pub mod desktop;
+
+/// A screen's GPUI view, as every `screen!` writes it: kept with the `unstable-desktop` feature,
+/// dropped without it. The feature is the one switch, so a build without it (Android's, iOS's)
+/// never holds a GPUI view, whatever its environment, and one with it has every screen's.
+#[cfg(feature = "unstable-desktop")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __gpui_view {
+    ($($view:tt)*) => { $($view)* };
+}
+
+#[cfg(not(feature = "unstable-desktop"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __gpui_view {
+    ($($view:tt)*) => {};
+}
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub mod jni;

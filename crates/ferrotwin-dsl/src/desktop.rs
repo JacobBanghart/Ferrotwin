@@ -1,6 +1,6 @@
-//! The desktop's side of a screen: its view as GPUI elements (ferrotwin's `desktop` module),
-//! compiled into the app crate beside the model when the CLI builds for the desktop
-//! ([`DESKTOP`] set). It prints [`Lowered`], as swift.rs and kotlin.rs do, but as Rust: the
+//! A screen's view as GPUI elements (ferrotwin's `desktop` module), compiled into the app crate
+//! beside the model wherever ferrotwin has its `unstable-desktop` feature: every `screen!` writes
+//! it inside `ferrotwin::__gpui_view!`, which drops it without the feature. It prints [`Lowered`], as swift.rs and kotlin.rs do, but as Rust: the
 //! elements read the model through its own methods, in the app's process, with nothing between.
 //!
 //! The screen is exported by a symbol (`__ferrotwin_desktop_<crate>_<Screen>`) that the generated
@@ -18,12 +18,8 @@ use crate::check::{ActionRef, Binding, BoxAlign, ButtonStyle, Chosen, Color, Con
 use crate::lower::{self, Axis, Fill, Ink, Kind, Lowered, Node, Parent};
 use crate::theme::Theme;
 
-/// The variable ferrotwin-cli sets when it builds an app for the desktop: then each `screen!` also
-/// expands to its desktop view.
-pub const DESKTOP: &str = "FERROTWIN_DESKTOP";
-
-/// What a `screen!` adds for the desktop, when [`DESKTOP`] is set: its view, exported under a
-/// name with `crate_name` (the library's, as the generated binary knows it).
+/// A screen's GPUI view, exported under a name with `crate_name` (the library's, as the generated
+/// binary knows it).
 pub fn emit(screen: &Screen, crate_dir: Option<&Path>, crate_name: &str) -> TokenStream {
     let theme = crate_dir.and_then(|dir| Theme::load(dir).ok()).unwrap_or_default();
     let lowered = lower::lower(screen);

@@ -45,9 +45,12 @@ ferrotwin run desktop --app examples/notes
      chained style calls.
    - Labels, values and headings become AccessKit roles and labels (GPUI 0.3 has them).
    - Theme colors are baked in as (light, dark) ARGB pairs, as Tokens.kt and Tokens.swift bake them.
-2. **The `screen!` macro** adds that function when `FERROTWIN_DESKTOP` is set. It always names the
-   variable with `option_env!`, as the JNI scaffolding does, so cargo rebuilds when it changes. The
-   function is exported by symbol (`__ferrotwin_desktop_<crate>_<Screen>`) because apps declare
+2. **The `screen!` macro** always writes that function, inside `ferrotwin::__gpui_view! { … }`.
+   With ferrotwin's `unstable-desktop` feature the macro keeps it; without it, the macro drops it.
+   So the feature is the one switch: an Android or iOS build never holds a GPUI view, whatever its
+   environment, and a build for any OS with the feature has every screen's (what GPUI on iOS would
+   need). Cargo rebuilds the app when the feature changes, as for any feature. The function is
+   exported by symbol (`__ferrotwin_desktop_<crate>_<Screen>`) because apps declare
    screens in private modules, where no path from outside reaches them.
 3. **ferrotwin-cli's `desktop.rs`** writes a binary crate at `target/ferrotwin/<app>/desktop`:
    - It depends on the app crate, and on the very `ferrotwin` package the app resolved, with
