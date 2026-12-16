@@ -82,6 +82,7 @@ maestro test flows/
   | `ferrotwin-haptics` | tap, warning, error and alarm haptics |
   | `ferrotwin-share` | the share sheet: text, a link or files, to what the user picks |
   | `ferrotwin-secure` | small secrets encrypted on the phone: the Keychain, the Android Keystore |
+  | `ferrotwin-location` | where the phone is: one fix, or fixes while the app is in front |
   | `ferrotwin-http` | HTTP through the platform's client, with certificate pins |
   | `ferrotwin-posthog` | PostHog analytics |
   | `ferrotwin-accessibility` | Android: an accessibility service that reads and drives other apps' screens |

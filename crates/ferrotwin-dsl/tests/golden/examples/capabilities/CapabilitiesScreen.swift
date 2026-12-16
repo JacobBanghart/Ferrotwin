@@ -19,9 +19,12 @@ final class CapabilitiesStore {
     private(set) var secureValue: String
     private(set) var secureStatus: String
     private(set) var secureTiming: String
+    private(set) var locationFix: String
+    private(set) var locationPermission: String
     private(set) var contactAnswers: String
     private(set) var versionLine: String
     private(set) var hasPhoto: Bool
+    private(set) var locationCountLine: String
 
     init(model: CapabilitiesModel = CapabilitiesModel.shared()) {
         self.model = model
@@ -35,9 +38,12 @@ final class CapabilitiesStore {
         secureValue = model.secureValue()
         secureStatus = model.secureStatus()
         secureTiming = model.secureTiming()
+        locationFix = model.locationFix()
+        locationPermission = model.locationPermission()
         contactAnswers = model.contactAnswers()
         versionLine = model.versionLine()
         hasPhoto = model.hasPhoto()
+        locationCountLine = model.locationCountLine()
         model.observe(observer: CapabilitiesObserverRelay { [weak self] names in self?.refresh(names) })
     }
 
@@ -74,6 +80,12 @@ final class CapabilitiesStore {
             case "secure_timing":
                 let secureTiming = model.secureTiming()
                 if secureTiming != self.secureTiming { self.secureTiming = secureTiming }
+            case "location_fix":
+                let locationFix = model.locationFix()
+                if locationFix != self.locationFix { self.locationFix = locationFix }
+            case "location_permission":
+                let locationPermission = model.locationPermission()
+                if locationPermission != self.locationPermission { self.locationPermission = locationPermission }
             case "contact_answers":
                 let contactAnswers = model.contactAnswers()
                 if contactAnswers != self.contactAnswers { self.contactAnswers = contactAnswers }
@@ -83,6 +95,9 @@ final class CapabilitiesStore {
             case "has_photo":
                 let hasPhoto = model.hasPhoto()
                 if hasPhoto != self.hasPhoto { self.hasPhoto = hasPhoto }
+            case "location_count_line":
+                let locationCountLine = model.locationCountLine()
+                if locationCountLine != self.locationCountLine { self.locationCountLine = locationCountLine }
             default:
                 break
             }
@@ -117,6 +132,10 @@ struct CapabilitiesScreen: View {
                 .containerRelativeFrame(.horizontal, alignment: .leading)
         }
             .scrollDismissesKeyboard(.interactively)
+            .twinLifecycle(
+                route: "Capabilities",
+                onStart: { store.model.readPermission() }
+            )
     }
 }
 
@@ -249,6 +268,37 @@ private struct CapabilitiesPart1: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("secure-timing")
+            Text(store.locationPermission)
+                .accessibilityIdentifier("location-permission")
+            HStack(spacing: 8) {
+                Button("Where am I?") {
+                    store.model.whereAmI()
+                }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("location-current")
+                Button {
+                    store.model.follow()
+                } label: {
+                    Text("Follow")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("location-follow")
+                Button {
+                    store.model.stopFollowing()
+                } label: {
+                    Text("Stop")
+                        .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                        .frame(minWidth: 58, minHeight: 40)
+                }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("location-stop")
+            }
+            Text(store.locationFix)
+                .accessibilityIdentifier("location-fix")
+            Text(store.locationCountLine)
+                .accessibilityIdentifier("location-count")
             Text(store.versionLine)
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -1,0 +1,20 @@
+# Location refused at the prompt: the screen says Denied, and no fix is asked for.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+    # Maestro grants every permission unless told: the app's own prompt is what's tested.
+    permissions:
+      all: unset
+- scrollUntilVisible:
+    element:
+      id: location-current
+- tapOn:
+    id: location-current
+- tapOn: Don.t (a|A)llow
+- assertVisible:
+    id: location-fix
+    text: 'Not allowed: Denied'
+- assertVisible:
+    id: location-permission
+    text: 'Location: Denied'

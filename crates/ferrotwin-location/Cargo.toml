@@ -1,0 +1,24 @@
+[package]
+name = "ferrotwin-location"
+description = "Where the phone is, from Rust: one fix, or fixes while a screen shows them"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+log = "0.4"
+# ferrotwin::task::on_main: answers and fixes reach the app on the UI thread, outside any action.
+ferrotwin.workspace = true
+uniffi.workspace = true
+
+[package.metadata.ferrotwin]
+name = "location"
+android-namespace = "dev.ferrotwin.location"
+android-install = "dev.ferrotwin.location.TwinLocation.install"
+# The fused location provider (Google Play services), and ActivityResultRegistry for the
+# permission prompt outside any composition.
+android-dependencies = ["com.google.android.gms:play-services-location:21.4.0", "androidx.activity:activity-ktx:1.13.0"]
+ios-install = "TwinLocation.install"
+ios-frameworks = ["CoreLocation"]
+# iOS shows this when it asks "while using the app": the app's [location] when-in-use-reason.
+ios-info = { NSLocationWhenInUseUsageDescription = "when-in-use-reason" }

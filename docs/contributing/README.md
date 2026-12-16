@@ -25,7 +25,7 @@ posthog). These pages are for building the next ones without having to ask how.
 | Share sheet | [share.md](capabilities/share.md) | S | **Done**: ferrotwin-share (#16) |
 | Secure storage | [secure-storage.md](capabilities/secure-storage.md) | M | **Done**: ferrotwin-secure (#17) |
 | Biometrics | [biometrics.md](capabilities/biometrics.md) | S–M | the Android prompt decision (G7 if androidx.biometric) |
-| Location | [location.md](capabilities/location.md) | M (foreground), L (background) | nothing; G1 for background |
+| Location | [location.md](capabilities/location.md) | M (foreground), L (background) | **Done** (foreground): ferrotwin-location (#19); G1 for background |
 | Sign-in (OIDC, Google, Apple) | [sign-in.md](capabilities/sign-in.md) | L (M + M + S) | ferrotwin-http; G2 for Apple; secure storage recommended |
 | Web view and in-app browser | [web-view.md](capabilities/web-view.md) | S + M | G4 for the embedded view |
 | Background work | [background-work.md](capabilities/background-work.md) | M | G1 |

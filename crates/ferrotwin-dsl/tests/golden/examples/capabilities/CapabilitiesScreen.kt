@@ -149,11 +149,17 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
         private set
     var secureTiming: String by mutableStateOf(model.secureTiming())
         private set
+    var locationFix: String by mutableStateOf(model.locationFix())
+        private set
+    var locationPermission: String by mutableStateOf(model.locationPermission())
+        private set
     var contactAnswers: String by mutableStateOf(model.contactAnswers())
         private set
     var versionLine: String by mutableStateOf(model.versionLine())
         private set
     var hasPhoto: Boolean by mutableStateOf(model.hasPhoto())
+        private set
+    var locationCountLine: String by mutableStateOf(model.locationCountLine())
         private set
 
     /** What changed off the main thread since the last refresh posted. */
@@ -180,9 +186,12 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
                 "secure_value" -> this.secureValue = model.secureValue()
                 "secure_status" -> this.secureStatus = model.secureStatus()
                 "secure_timing" -> this.secureTiming = model.secureTiming()
+                "location_fix" -> this.locationFix = model.locationFix()
+                "location_permission" -> this.locationPermission = model.locationPermission()
                 "contact_answers" -> this.contactAnswers = model.contactAnswers()
                 "version_line" -> this.versionLine = model.versionLine()
                 "has_photo" -> this.hasPhoto = model.hasPhoto()
+                "location_count_line" -> this.locationCountLine = model.locationCountLine()
             }
         }
     }
@@ -196,6 +205,10 @@ class CapabilitiesStore(val model: CapabilitiesModel) : CapabilitiesObserver {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun CapabilitiesScreen(modifier: Modifier = Modifier, store: CapabilitiesStore = CapabilitiesStore.shared) {
+    TwinScreenLifecycle(
+        route = "Capabilities",
+        onStart = { store.model.readPermission() },
+    )
     Column(
         modifier = modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -375,6 +388,45 @@ private fun ColumnScope.CapabilitiesPart1(store: CapabilitiesStore) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("secure-timing"),
+        )
+        Text(
+            text = store.locationPermission,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("location-permission"),
+        )
+        Row(
+            modifier = Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { store.model.whereAmI() },
+                modifier = Modifier.testTag("location-current"),
+            ) {
+                Text("Where am I?")
+            }
+            TextButton(
+                onClick = { store.model.follow() },
+                modifier = Modifier.testTag("location-follow"),
+            ) {
+                Text("Follow")
+            }
+            TextButton(
+                onClick = { store.model.stopFollowing() },
+                modifier = Modifier.testTag("location-stop"),
+            ) {
+                Text("Stop")
+            }
+        }
+        Text(
+            text = store.locationFix,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("location-fix"),
+        )
+        Text(
+            text = store.locationCountLine,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("location-count"),
         )
         Text(
             text = store.versionLine,

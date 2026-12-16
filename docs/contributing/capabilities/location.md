@@ -1,5 +1,17 @@
 # Location: `ferrotwin-location`
 
+**Built** (phase 1) as ferrotwin-location (#19); docs/reference/ferrotwin-location.md is what it
+does. Where it differs from this spec: no `Busy` (fixes and watches don't show anything, and a
+second `request_permission` while the prompt is up answers the permission now); `open_settings`
+stays in this crate's trait, as ferrotwin-notifications' does, until a third capability needs it;
+`current` and `watch` check the permission in Rust and answer `Denied` without the platform, or
+`ServicesOff` when the trait's added `services_enabled()` says location is off (iOS reads that as
+denied); iOS never calls `requestLocation`, which Core Location can't run beside
+`startUpdatingLocation`, and filters each watch's distance itself; on
+Android `Denied` follows the first refusal (no rationale check: Android still prompts once more,
+and the answer is the permission after it); and no Play services answers `Unavailable`, with no
+fallback to the framework's `LocationManager`.
+
 **Size:** M for the foreground (phase 1); L with background location (phase 2). **Depends on:**
 nothing for phase 1; G1 for phase 2. **Used by:** maps (the user's dot), and any "near me" feature.
 

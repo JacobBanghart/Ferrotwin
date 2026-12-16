@@ -1,0 +1,63 @@
+# Location from Rust (ferrotwin-location): "Where am I?" asks while-using first (the system's
+# prompt, only because the app asked), then one fix of the location Maestro set. "Follow" holds
+# a watch: two more locations, and the count goes up; "Stop" drops it.
+appId: dev.ferrotwin.capabilities
+---
+- launchApp:
+    clearState: true
+    # Maestro grants every permission unless told: the app's own prompt is what's tested.
+    permissions:
+      all: unset
+- setLocation:
+    latitude: 37.4220
+    longitude: -122.0841
+- scrollUntilVisible:
+    element:
+      id: location-current
+- assertVisible:
+    id: location-permission
+    text: 'Location: NotAsked'
+- tapOn:
+    id: location-current
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: While using the app
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Allow While Using App
+- extendedWaitUntil:
+    visible:
+      id: location-fix
+      text: '37\.4220, -122\.0841.*'
+    timeout: 30000
+- assertVisible:
+    id: location-permission
+    text: 'Location: WhileUsing.*'
+- tapOn:
+    id: location-follow
+- setLocation:
+    latitude: 37.4300
+    longitude: -122.0900
+- extendedWaitUntil:
+    visible:
+      id: location-fix
+      text: '37\.4300, -122\.0900.*'
+    timeout: 30000
+- setLocation:
+    latitude: 37.4400
+    longitude: -122.1000
+- extendedWaitUntil:
+    visible:
+      id: location-fix
+      text: '37\.4400, -122\.1000.*'
+    timeout: 30000
+- assertVisible:
+    id: location-count
+    text: '([2-9]|[1-9][0-9]+) fixes'
+- tapOn:
+    id: location-stop
+- takeScreenshot: ${OUT}-location

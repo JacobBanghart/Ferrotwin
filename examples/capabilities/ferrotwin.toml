@@ -1,5 +1,6 @@
 # The capabilities example: ferrotwin-contacts, ferrotwin-photos, ferrotwin-haptics, ferrotwin-posthog,
-# ferrotwin-share and ferrotwin-secure, one button each, and what each answered. flows/ drives the real adapters on a phone.
+# ferrotwin-share, ferrotwin-secure and ferrotwin-location, one button each, and what each answered. flows/
+# drives the real adapters on a phone.
 
 [app]
 id = "dev.ferrotwin.capabilities"
@@ -28,3 +29,7 @@ library-reason = "Your photo library is where you pick the photo this example sh
 [contacts]
 # iOS shows this when it asks to read the address book (ferrotwin_contacts::find).
 contacts-reason = "This example looks people up by name in your contacts when you ask it to."
+
+[location]
+# iOS shows this when it asks "while using the app" (ferrotwin_location::request_permission).
+when-in-use-reason = "This example shows where your phone is when you tap Where am I? or Follow."
