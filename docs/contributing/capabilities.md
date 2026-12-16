@@ -84,6 +84,7 @@ What the CLI does with each (all in `crates/ferrotwin-cli/src/`):
 | `android-cxx-shared` | `cargo ndk --link-libcxx-shared`: the NDK's `libc++_shared.so` ships beside the app's library (native C++ inside, ferrotwin-whisper's whisper.cpp) | — |
 | `android-features.<feature>` | dependencies, repositories, network-security and `permissions` (`<uses-permission>` in the app's own manifest) only when the app turns that Cargo feature on (ferrotwin-http's `platform-verifier`, ferrotwin-contacts' `address-book`). A permission only some of a capability's API needs goes here, not in its module's manifest, which every app would merge | — |
 | `ios-install` | — | `<that>()` in `TwinApp.init` |
+| `ios-delegate` | — | a Swift expression for the capability's `TwinApplicationDelegate` (`TwinPush.delegate`). With one, App.swift gives the app a `TwinAppDelegate` (`@UIApplicationDelegateAdaptor`) that forwards the remote-notification registration (the device token, or the error) and remote notifications to each, in their packages' name order; the first that returns true from `didReceiveRemoteNotification` calls the completion, and with none it's `.noData`. The protocol is generated with it, so only an app with such a capability has it |
 | `ios-frameworks` | — | `-framework` linker flags |
 | `ios-entitlements` | — | `<App>.entitlements` (`entitlements.rs`). A list of keys, each `<true/>`; or a table of key → value: `true`, a string, a list of strings, `{ setting = "key" }` (the capability's ferrotwin.toml value: a string, a list or a boolean, required), or `{ debug = …, release = … }` when Debug and an archive differ (`"aps-environment" = { debug = "development", release = "production" }`). The Release configuration (`build ios --archive`) takes `release` in a second file, `<App>.release.entitlements`, only when a distribution profile signs the archive: `[ios] profile` named and `export` not `development`. Automatic signing archives with the team's development profile and takes Debug's (exporting for distribution re-signs it with the distribution profile's values), as does a development export. Two capabilities giving one key two values is an error naming both. `ferrotwin doctor` checks the profile grants each with its value (a profile's value ending in `*` grants what it starts; a value with an Xcode `$(…)` is checked by key): the one named in `[ios] profile` against Release's, automatic signing's development profile against Debug's |
 | `ios-info` | — | `INFOPLIST_KEY_<key>` build settings from ferrotwin.toml, and `InfoPlist.strings` per language when the value is `{ t = "ns:key" }` |
@@ -238,6 +239,34 @@ enum TwinHaptics {
 - UIKit only on the main queue.
 - `@unchecked Sendable`: UniFFI's Swift wants the implementation Sendable. Guard shared state
   with a lock yourself (`NSLock` in TwinNotifications.swift and TwinPostHog.swift).
+
+A capability that needs the application delegate (remote notifications) names, as `ios-delegate`,
+a `TwinApplicationDelegate`. That protocol is generated into App.swift; `TwinAppDelegate` is the
+app's own delegate, which calls it. Keep the conformance on its own `@MainActor` type, apart from
+the UniFFI adapter, which is `Sendable` and called from any thread:
+
+```swift
+enum TwinPush {
+    @MainActor static let delegate = Delegate()
+
+    @MainActor final class Delegate: TwinApplicationDelegate {
+        func didRegisterForRemoteNotifications(deviceToken: Data) {
+            pushRegistered(token: deviceToken.map { String(format: "%02x", $0) }.joined())
+        }
+
+        func didReceiveRemoteNotification(_ userInfo: [AnyHashable: Any], completion: @escaping (UIBackgroundFetchResult) -> Void) -> Bool {
+            guard userInfo["twin"] != nil else { return false }
+            // Hand `completion` to the Rust side; call it exactly once, from any thread.
+            return true
+        }
+    }
+}
+```
+
+- A method left out does nothing (the protocol's defaults), so a misspelt one is never called and
+  the compiler doesn't say: copy the signatures from the generated App.swift.
+- Background pushes need `UIBackgroundModes` `remote-notification` in the capability's
+  `ios/Info.plist` fragment (**G1**).
 
 ### How an app uses it
 
@@ -502,7 +531,7 @@ own commit before the capability that needs it.
 |---|---|---|---|
 | **G1** | **Done** (#26): a capability's `ios/Info.plist` fragment is merged into the app's partial Info.plist, with `$(ferrotwin:<key>)` values from ferrotwin.toml (the table above). | — | — |
 | **G2** | **Done** (#27): `ios-entitlements` takes values, settings and one per configuration (the table above). | — | — |
-| **G3** | **The iOS application delegate.** The generated `TwinApp` has no `UIApplicationDelegate`, so nothing receives `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` or `didReceiveRemoteNotification:fetchCompletionHandler:`. | `ios.rs`, `app_swift` | remote push |
+| **G3** | **Built** (#28; not yet built or run on a Mac): `ios-delegate` (table above) gives the app a generated `TwinAppDelegate` that forwards device-token registration and remote notifications. | — | — |
 | **G4** | **Done** (#29): `android-views = ["TwinMap"]` and `ios-views = ["TwinMap"]` in the metadata (table above). `Native("TwinMap", …)` is found in the capability, and the generated Kotlin imports it from the capability's namespace. A name shipped twice, or by a capability and the app, is an error naming both; so is a listed view its sources don't declare. | — | — |
 | **G5** | **Native arguments with values back** (C3: "callbacks with values"). A Native takes values, `bind(field)`, string and number literals, and actions without arguments (a row's index bound in). | `check.rs`, `NativeArg` | maps and web view, unless they use the controller pattern (below) |
 | **G6** | **Done** (#30; ferrotwin-posthog still on `from` until a Mac checks the current release): `ferrotwin doctor` lists each capability's `android-dependencies` (its features' too) and `ios-packages`, and `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`. | — | — |
@@ -511,8 +540,7 @@ own commit before the capability that needs it.
 
 Recommended shapes, for whoever builds them:
 
-- **G3:** a generated `TwinAppDelegate` (`@UIApplicationDelegateAdaptor`) that forwards the
-  delegate calls to a list capabilities register with (`ios-delegate = "TwinPush.delegate"`).
+- **G3:** done, as `ios-delegate` (the metadata table).
 - **G4:** done, as `android-views` and `ios-views` (the metadata table).
 - **G5:** see C3. The controller pattern below avoids needing it.
 

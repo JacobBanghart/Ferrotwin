@@ -155,8 +155,11 @@ the CLI writes `implementation("…")`, so no BoM)
 - `UIApplication.shared.registerForRemoteNotifications()` on the main thread. The token arrives in
   `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)` and failures in
   `…didFailToRegisterForRemoteNotificationsWithError:`. Both are **application delegate** methods,
-  and the generated app has no delegate: **G3**. The token is the `Data` as lower-case hex.
-- Background data: `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` (**G3**)
+  which reach the capability through `ios-delegate` (**G3**, done): its `TwinApplicationDelegate`
+  gets them. The token is the `Data` as lower-case hex.
+- Background data: `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` (also
+  through `ios-delegate`; it needs `UIBackgroundModes` `remote-notification`, from the
+  capability's `ios/Info.plist` fragment: **G1**)
   for `content-available: 1` pushes → `push_received`; Rust's `finished(new_data)` calls the
   completion handler with `.newData`/`.noData`. iOS gives about 30 s, throttles these, and doesn't
   deliver them to an app the user force-quit.
