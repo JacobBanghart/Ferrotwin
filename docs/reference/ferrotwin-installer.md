@@ -1,8 +1,11 @@
 # ferrotwin-installer
 
 Install an APK from Rust: an app updating itself, or installing another app, through
-`PackageInstaller` sessions. Android only (iOS can't; with no adapter, `install` answers
-`Failed { failure: Unavailable }`).
+`PackageInstaller` sessions. iOS can't install apps.
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## API
 

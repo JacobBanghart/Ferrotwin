@@ -2,8 +2,8 @@
 //! Rust as they're read, with a cancel flag. On Android it's `AudioRecord` with the
 //! `VOICE_RECOGNITION` source (the one tuned for speech to text: no echo cancellation or gain
 //! games), and a Bluetooth SCO or LE Audio headset is made the communication device while it
-//! records, so a driver's headset mic is the one heard; the route is put back after. iOS has no
-//! adapter yet: [`record`] answers [`MicError::Unavailable`] there.
+//! records, so a driver's headset mic is the one heard; the route is put back after. Android
+//! only for now: iOS has no adapter yet, and an iOS build that depends on it stops with a compile error.
 //!
 //! What to do with the frames (when the person has finished talking, say) is the app's: this
 //! crate only records.
@@ -33,6 +33,16 @@
 //!
 //! **Lifecycle.** A recording lives in the process: backgrounding may silence it (above), and
 //! process death ends it with nothing delivered.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-microphone is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};

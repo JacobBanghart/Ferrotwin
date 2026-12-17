@@ -4,9 +4,13 @@ The microphone from Rust: 16-bit mono PCM frames streamed into Rust as the platf
 with a cancel flag. Built for speech to text (ferrotwin-whisper) and a voice assistant's endpointing,
 which stays in the app's Rust.
 
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
+
 | | Android | iOS |
 |---|---|---|
-| Recorder | `AudioRecord` on a thread of the adapter's: `VOICE_RECOGNITION` source, or `VOICE_COMMUNICATION` (`MicSource::Communication`) | no adapter yet: `record` ends with `MicError::Unavailable` |
+| Recorder | `AudioRecord` on a thread of the adapter's: `VOICE_RECOGNITION` source, or `VOICE_COMMUNICATION` (`MicSource::Communication`) | no adapter yet: an iOS build stops with a compile error |
 | Echo, noise | `AcousticEchoCanceler`, `NoiseSuppressor` on the recording where the phone has them | — |
 | Background | a foreground service of type `microphone` with a Stop action (`start_foreground`) | — |
 | Headset | a Bluetooth SCO or LE Audio headset is made the communication device while recording (API 31+), cleared after | — |

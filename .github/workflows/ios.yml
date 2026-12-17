@@ -50,7 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [biglist, capabilities, driver, feed, gallery, navigation, notes, voice, starter]
+        # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
+        app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
     env:
       APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:
@@ -66,12 +67,17 @@ jobs:
           # Saved from main only: a PR's runs would fill the cache with keys main's never use.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: xcodebuild -version
-      # `ferrotwin new`'s app, made from this checkout with its lock file (as scripts/verify).
+      # `ferrotwin new`'s app, made from this checkout with its lock file (as scripts/verify). The
+      # cache restores target/, so a starter from an earlier run may be there: made again, its own
+      # target/ kept.
       - name: ferrotwin new
         if: matrix.app == 'starter'
         run: |
+          [ ! -d "$APP/target" ] || mv "$APP/target" "$RUNNER_TEMP/starter-target"
+          rm -rf "$APP"
           cargo run -q --locked -p ferrotwin-cli -- new "$APP" --path "$PWD"
           cp Cargo.lock "$APP/"
+          [ ! -d "$RUNNER_TEMP/starter-target" ] || mv "$RUNNER_TEMP/starter-target" "$APP/target"
       - run: cargo run -q --locked -p ferrotwin-cli -- doctor --platform ios --app "$APP"
       - run: cargo run -q --locked -p ferrotwin-cli -- build ios --app "$APP"
       # App Store Connect rejects an app that references CNContactStore without

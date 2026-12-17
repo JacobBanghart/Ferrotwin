@@ -16,6 +16,13 @@ use std::sync::Mutex;
 /// The running location watch, while "Follow" is on: dropping it stops the updates.
 static FOLLOWING: Mutex<Option<LocationUpdates>> = Mutex::new(None);
 
+/// Whether an app is installed, from ferrotwin-apps, which is Android only: so only off iOS, as its
+/// dependency (Cargo.toml).
+#[cfg(not(target_os = "ios"))]
+pub fn has_app(package: &str) -> bool {
+    ferrotwin_apps::installed(package).is_some()
+}
+
 /// A fix as the screen shows it.
 pub fn fix_line(fix: &LocationFix) -> String {
     format!("{:.4}, {:.4} (±{:.0} m)", fix.latitude, fix.longitude, fix.accuracy_m)

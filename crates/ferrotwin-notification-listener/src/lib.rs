@@ -1,6 +1,7 @@
 //! Other apps' notifications from Rust: each one posted and removed, with its messages, and its
-//! Reply and open actions. Android only: iOS doesn't let an app read other apps' notifications, so
-//! there every call answers [`ListenerError::Unavailable`] (or false, or nothing).
+//! Reply and open actions. Android only: iOS doesn't let an app read other apps' notifications,
+//! and an iOS build that depends on it stops with a compile error. Without a platform installed (a host test) every
+//! call answers [`ListenerError::Unavailable`] (or false, or nothing).
 //!
 //! ```ignore
 //! use ferrotwin_notification_listener::ListenerEvent;
@@ -32,6 +33,16 @@
 //! **Locked phone.** [`reply`] works with the phone locked: it fills in the app's own Reply
 //! action, and no screen is involved. [`open`] starts an activity, which a locked phone shows
 //! only after unlocking.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-notification-listener is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 

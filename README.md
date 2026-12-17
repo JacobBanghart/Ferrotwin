@@ -71,7 +71,6 @@ maestro test flows/
   light and dark colors, translations checked at compile time, a navigation stack in Rust with
   typed route parameters, tabs, deep links and navigation that survives the process, lifecycle
   hooks, background tasks, and `Native("Name", …)` for a view you write once per platform.
-- **Ten capabilities**, each a crate you add to Cargo.toml (three of them Android-only):
 - **Capabilities**, each a crate you add to Cargo.toml:
 
   | Crate | What |

@@ -1,9 +1,10 @@
 //! Send a text message from Rust, without the messages app: Android's `SmsManager`, split into
 //! parts when it's long, with whether it was sent and whether it was delivered. The app needn't
 //! be the default SMS app: Android writes what it sends into the messages provider, so it shows
-//! in the person's messages app as theirs. iOS doesn't let apps send texts: [`send`] answers
-//! [`SmsUpdate::Failed`] with [`SmsError::Unavailable`] there (ferrotwin-links' `compose_text` is
-//! the composer both have).
+//! in the person's messages app as theirs. Android only: iOS doesn't let apps send texts
+//! (ferrotwin-links' `compose_text` is the composer both have), and an iOS build that depends on it stops with a compile error.
+//! Without a platform installed (a host test) [`send`] answers [`SmsUpdate::Failed`] with
+//! [`SmsError::Unavailable`].
 //!
 //! ```ignore
 //! ferrotwin_sms::send("+15551234567", "Running late, there in 10", |update| match update {
@@ -20,6 +21,16 @@
 //!
 //! **Lifecycle.** The status arrives while the process lives. The message itself is the
 //! system's once it's handed over: it's sent even if the app dies straight after.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-sms is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

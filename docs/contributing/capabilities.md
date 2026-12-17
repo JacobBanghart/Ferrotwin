@@ -24,6 +24,14 @@ A capability can live outside this repository too, as a crate of its own. It dep
 release without waiting for it), names its own `repository`, and `ferrotwin doctor` doesn't count
 it among ferrotwin's crates, which must all be one release.
 
+A capability with an Android side and no iOS side yet starts its `lib.rs` with
+`#[cfg(target_os = "ios")] compile_error!(…)` (the eight Android-only crates have the wording), so
+an iOS build that depends on it stops rather than ship something that does nothing; a test in
+ferrotwin-cli (`android_only_crates_refuse_ios`) holds every crate to it. The iOS side, when it
+lands, removes it. The CLI leaves such a crate's Swift bindings out of the iOS project, for apps
+that take it under `cfg(not(target_os = "ios"))` (docs/using-ferrotwin.md, "Android-only
+capabilities").
+
 ```
 app's Rust ──► ferrotwin_haptics::play(Haptic::Warning)          the Rust API (src/lib.rs)
                     │  PLATFORM: RwLock<Option<Arc<dyn HapticsPlatform>>>

@@ -1,7 +1,7 @@
 //! Text to speech from Rust: the platform's voice, sentence by sentence, with an answer when it's
 //! done or stopped, and two short tones for the start and end of a conversation. Android uses
 //! `TextToSpeech` (the voice the person picked in settings, Google's by default) and
-//! `ToneGenerator`. iOS has no adapter yet: [`speak`] answers [`SpeechEnd::Unavailable`] there.
+//! `ToneGenerator`. Android only for now: iOS has no adapter yet, and an iOS build that depends on it stops with a compile error.
 //!
 //! ```ignore
 //! ferrotwin_speech::speak("You have two new messages. Want me to read them?", SpeakOptions::default(), |end| match end {
@@ -17,6 +17,16 @@
 //!
 //! **Lifecycle.** Speech plays in the background too (it's the app's audio). Process death ends
 //! it with nothing answered.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-speech is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

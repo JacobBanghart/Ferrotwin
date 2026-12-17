@@ -28,5 +28,10 @@ log = "0.4"
 serde_json = "1"
 uniffi.workspace = true
 
+# Android only (no iOS side): taken for every target but iOS, so an iOS build leaves it out and its
+# crate's compile_error! doesn't fire (docs/using-ferrotwin.md, "Android-only capabilities").
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+ferrotwin-apps = { path = "../../crates/ferrotwin-apps" }
+
 [lints]
 workspace = true
