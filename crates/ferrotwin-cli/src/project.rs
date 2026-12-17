@@ -1202,7 +1202,6 @@ mod tests {
         let features = ["default", "address-book", "x2", "unlisted"].map(String::from).into_iter().collect();
         let capability = Capability { package: "x".into(), crate_name: "x".into(), dir: PathBuf::new(), meta, features };
         assert_eq!(capability.swift_conditions(), ["FERROTWIN_WEB_VIEW_ADDRESS_BOOK", "FERROTWIN_WEB_VIEW_X2"]);
-
     }
 
     /// A Swift package is pinned one way: `exact` or `from`, never both or neither.
