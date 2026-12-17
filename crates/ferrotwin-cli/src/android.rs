@@ -326,10 +326,10 @@ fn foreign_components(bindings: &Path, lib: &str) -> Vec<String> {
         let Some(start) = text.find("fun findLibraryName(") else { continue };
         let library = text[start..].split("return \"").nth(1).and_then(|r| r.split('"').next());
         let component = text.split("findLibraryName(componentName = \"").nth(1).and_then(|r| r.split('"').next());
-        if let (Some(library), Some(component)) = (library, component) {
-            if library != lib && !out.iter().any(|c| c == component) {
-                out.push(component.to_string());
-            }
+        if let (Some(library), Some(component)) = (library, component)
+            && library != lib && !out.iter().any(|c| c == component)
+        {
+            out.push(component.to_string());
         }
     }
     out.sort();

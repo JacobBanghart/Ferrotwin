@@ -20,3 +20,6 @@ ferrotwin-notifications.workspace = true
 # permission (its manifest has none).
 ferrotwin-contacts = { path = "../../crates/ferrotwin-contacts", default-features = false }
 uniffi.workspace = true
+
+[lints]
+workspace = true

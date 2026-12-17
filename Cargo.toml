@@ -2,6 +2,11 @@
 resolver = "3"
 members = ["crates/*", "examples/notes", "examples/biglist", "examples/feed", "examples/gallery", "examples/navigation", "examples/capabilities", "examples/driver", "examples/voice"]
 
+[workspace.lints.clippy]
+# Callback slots (`Mutex<Option<Box<dyn FnOnce(T) + Send>>>`) read better spelled out than behind
+# an alias. Each member takes these with `[lints] workspace = true`.
+type_complexity = "allow"
+
 [workspace.package]
 edition = "2024"
 version = "0.5.0"

@@ -154,12 +154,12 @@ pub(crate) fn unescape(value: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' {
-            if let Some(byte) = value.get(i + 1..i + 3).and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
-                out.push(byte);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && let Some(byte) = value.get(i + 1..i + 3).and_then(|hex| u8::from_str_radix(hex, 16).ok())
+        {
+            out.push(byte);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -318,11 +318,11 @@ impl Nav {
             visible.pop();
             return true;
         }
-        if let Some(bar) = self.bar_mut() {
-            if bar.selected != 0 {
-                bar.selected = 0;
-                return true;
-            }
+        if let Some(bar) = self.bar_mut()
+            && bar.selected != 0
+        {
+            bar.selected = 0;
+            return true;
         }
         self.pop_root()
     }

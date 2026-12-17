@@ -13,3 +13,6 @@ crate-type = ["lib", "cdylib", "staticlib"]
 [dependencies]
 ferrotwin.workspace = true
 uniffi.workspace = true
+
+[lints]
+workspace = true

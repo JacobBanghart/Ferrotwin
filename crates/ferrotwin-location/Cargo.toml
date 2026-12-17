@@ -22,3 +22,6 @@ ios-install = "TwinLocation.install"
 ios-frameworks = ["CoreLocation"]
 # iOS shows this when it asks "while using the app": the app's [location] when-in-use-reason.
 ios-info = { NSLocationWhenInUseUsageDescription = "when-in-use-reason" }
+
+[lints]
+workspace = true

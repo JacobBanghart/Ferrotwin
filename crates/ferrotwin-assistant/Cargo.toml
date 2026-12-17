@@ -19,3 +19,6 @@ android-install = "dev.ferrotwin.assistant.TwinAssistant.install"
 android-resources = { "string/ferrotwin_assistant_status" = "status" }
 # Android only: on iOS an app can't be the assistant. With no platform installed every call
 # answers false or Unavailable.
+
+[lints]
+workspace = true

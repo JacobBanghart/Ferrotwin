@@ -137,11 +137,11 @@ pub fn markdown(vocabulary: &[Vocabulary]) -> String {
         for (attribute, kind) in attributes.iter().filter(|(a, _)| a != "id") {
             out.push_str(&format!("| `{attribute}` | {} | {} |\n", takes(kind).replace('|', "\\|"), doc(element, attribute)));
         }
-        if *element == "List" {
-            if let Some((_, header)) = vocabulary.iter().find(|(e, _)| e == "header") {
-                for (attribute, kind) in header {
-                    out.push_str(&format!("| `header({attribute})` | {} | {} |\n", takes(kind).replace('|', "\\|"), doc("header", attribute)));
-                }
+        if *element == "List"
+            && let Some((_, header)) = vocabulary.iter().find(|(e, _)| e == "header")
+        {
+            for (attribute, kind) in header {
+                out.push_str(&format!("| `header({attribute})` | {} | {} |\n", takes(kind).replace('|', "\\|"), doc("header", attribute)));
             }
         }
         out.push('\n');

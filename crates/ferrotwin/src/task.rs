@@ -386,10 +386,10 @@ mod executor {
             job.queued.store(false, Ordering::SeqCst);
             let waker = Waker::from(job.clone());
             let mut slot = job.future.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(future) = slot.as_mut() {
-                if future.as_mut().poll(&mut Context::from_waker(&waker)).is_ready() {
-                    *slot = None;
-                }
+            if let Some(future) = slot.as_mut()
+                && future.as_mut().poll(&mut Context::from_waker(&waker)).is_ready()
+            {
+                *slot = None;
             }
         }
     }

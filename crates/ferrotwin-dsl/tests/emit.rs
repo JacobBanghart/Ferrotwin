@@ -467,7 +467,7 @@ fn split_from(screen: &ferrotwin_dsl::Screen, lines: usize) -> (String, String) 
 /// element, in components' functions too.
 #[test]
 fn split_screens_are_the_whole_screens_cut_up() {
-    use ferrotwin_dsl::lower::{ART_LIMIT, PART_BUDGET, SPLIT_LINES};
+    use ferrotwin_dsl::lower::{PART_BUDGET, SPLIT_LINES};
     let options = ferrotwin_dsl::KotlinOptions { package: "p".into(), bindings_package: "b".into(), library: "l".into(), views: Default::default() };
     // Where it's cut (lines, weight); then, for each, the pieces and (Compose's, SwiftUI's) pieces
     // out of rows.
@@ -541,7 +541,7 @@ fn split_screens_are_the_whole_screens_cut_up() {
         // (4,938 code units), under the budget.
         if (split_at, budget) == cut_at[0] {
             for (function, weight) in ferrotwin_dsl::kotlin::print_weighed(&lowered, &options).1 {
-                assert!(weight <= PART_BUDGET + 1_000 && weight < ART_LIMIT, "{name}: {function} weighs {weight}");
+                assert!(weight <= PART_BUDGET + 1_000, "{name}: {function} weighs {weight}");
             }
         }
         if (split_at, budget) == cut_at[0] && name != "Notes" {

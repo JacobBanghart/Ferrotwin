@@ -16,3 +16,6 @@ android-install = "dev.ferrotwin.haptics.TwinHaptics.install"
 ios-install = "TwinHaptics.install"
 # kSystemSoundID_Vibrate, the alarm's long buzz.
 ios-frameworks = ["AudioToolbox"]
+
+[lints]
+workspace = true

@@ -102,6 +102,8 @@ pub const ART_LIMIT: usize = 10_000;
 /// [`ART_LIMIT`] for the estimate being off. Under this the examples' other screens aren't cut:
 /// the biggest, Notes' list header, is 4,938. Compose only: SwiftUI has no such limit.
 pub const PART_BUDGET: usize = 6_000;
+// A part over its budget by an estimate's error still stays under ART's limit.
+const _: () = assert!(PART_BUDGET + 1_000 < ART_LIMIT);
 
 /// What a call to a piece or a run weighs where it's called.
 pub const PART_CALL: usize = 12;
@@ -520,6 +522,8 @@ impl Ink {
 }
 
 /// A place in a screen's overlay.
+// Only while code is generated (the macro, the CLI), never in an app: as check::Control's.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Overlay {
     /// A Modal, or a use of a component that's one, at the root.
@@ -639,10 +643,10 @@ fn landmark(elements: &[Element]) -> String {
     let mut id = None;
     for element in elements {
         element.visit(&mut |e| {
-            if let (None, Element::Styled { style, .. }) = (&id, e) {
-                if let Some(TextSource::Literal(tag)) = &style.id {
-                    id = Some(tag.clone());
-                }
+            if let (None, Element::Styled { style, .. }) = (&id, e)
+                && let Some(TextSource::Literal(tag)) = &style.id
+            {
+                id = Some(tag.clone());
             }
         });
     }

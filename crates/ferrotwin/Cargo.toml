@@ -53,3 +53,6 @@ android-install = "dev.ferrotwin.runtime.TwinRuntime.install"
 # TwinResult: activity results capabilities ask for outside composition.
 # TwinLifecycle: the activity's lifecycle in composition.
 android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "androidx.lifecycle:lifecycle-runtime-compose:2.9.4"]
+
+[lints]
+workspace = true

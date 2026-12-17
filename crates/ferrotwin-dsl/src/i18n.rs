@@ -163,10 +163,10 @@ impl Catalog {
                     message.plain = true;
                 }
             }
-            if let Some(context) = context {
-                if !message.contexts.iter().any(|c| c == context) {
-                    message.contexts.push(context.to_owned());
-                }
+            if let Some(context) = context
+                && !message.contexts.iter().any(|c| c == context)
+            {
+                message.contexts.push(context.to_owned());
             }
             message.placeholders.extend(placeholders(text));
         }

@@ -115,13 +115,13 @@ pub fn run(app: &Path, platform: Option<Platform>) -> Result<(), String> {
             let state = if line.state == State::Fail && !counted { State::Missing } else { line.state };
             println!("  {:<7} {}", state.word(), line.text);
         }
-        if name == Platform::Ios {
-            if let Some(project) = &ios_signing {
-                println!("iOS signing (ferrotwin build ios --archive):");
-                let signing = crate::ios_ship::doctor(project);
-                if counted {
-                    failing.extend(std::iter::repeat_n(name, signing));
-                }
+        if name == Platform::Ios
+            && let Some(project) = &ios_signing
+        {
+            println!("iOS signing (ferrotwin build ios --archive):");
+            let signing = crate::ios_ship::doctor(project);
+            if counted {
+                failing.extend(std::iter::repeat_n(name, signing));
             }
         }
         if counted {
@@ -340,7 +340,7 @@ fn ios_tools(host: &impl Host) -> Vec<Line> {
         lines.push(tool(host, "xcodegen (ferrotwin build ios; brew install xcodegen)", "xcodegen", &["--version"], true));
         // `ferrotwin run ios` needs a simulator runtime; building doesn't.
         let runtimes = host.output("xcrun", &["simctl", "list", "runtimes", "available"]).unwrap_or_default();
-        lines.push(match runtimes.lines().filter(|l| l.starts_with("iOS ")).last() {
+        lines.push(match runtimes.lines().rfind(|l| l.starts_with("iOS ")) {
             Some(runtime) => line(State::Ok, format!("simulator runtime {} (ferrotwin run ios)", runtime.split(" (").next().unwrap_or(runtime))),
             None => line(State::Missing, "an iOS simulator runtime (ferrotwin run ios): xcodebuild -downloadPlatform iOS"),
         });

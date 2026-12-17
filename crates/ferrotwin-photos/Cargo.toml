@@ -23,3 +23,6 @@ ios-frameworks = ["UIKit"]
 # iOS asks before the camera and the library; the app gives its reasons in ferrotwin.toml as
 # [photos] camera-reason and library-reason.
 ios-info = { NSCameraUsageDescription = "camera-reason", NSPhotoLibraryUsageDescription = "library-reason" }
+
+[lints]
+workspace = true

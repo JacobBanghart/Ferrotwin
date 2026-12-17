@@ -261,7 +261,7 @@ mod tests {
         // The process that wrote it: its own state is current.
         let restored = Arc::new(Mutex::new(Vec::new()));
         let into = restored.clone();
-        __register("Made", || Vec::new(), move |fields| into.lock().unwrap().extend(fields.clone()));
+        __register("Made", Vec::new, move |fields| into.lock().unwrap().extend(fields.clone()));
         saved_restore(saved.clone());
         assert!(restored.lock().unwrap().is_empty());
 

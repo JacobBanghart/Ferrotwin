@@ -21,3 +21,6 @@ ferrotwin-assistant = { path = "../../crates/ferrotwin-assistant" }
 ferrotwin-notification-listener = { path = "../../crates/ferrotwin-notification-listener" }
 log = "0.4"
 uniffi.workspace = true
+
+[lints]
+workspace = true

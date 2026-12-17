@@ -102,13 +102,13 @@ impl Signing {
         if env_team.is_some() {
             signing.team = env_team;
         }
-        if let Some(team) = &signing.team {
-            if team.len() != 10 || !team.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
-                return Err(format!(
-                    "ferrotwin.toml [ios] team = \"{team}\" isn't a team id: it's 10 letters and digits (ABCDE12345), the OU of the team's certificates \
-                     (`ferrotwin doctor` lists them) or developer.apple.com › Membership"
-                ));
-            }
+        if let Some(team) = &signing.team
+            && (team.len() != 10 || !team.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+        {
+            return Err(format!(
+                "ferrotwin.toml [ios] team = \"{team}\" isn't a team id: it's 10 letters and digits (ABCDE12345), the OU of the team's certificates \
+                 (`ferrotwin doctor` lists them) or developer.apple.com › Membership"
+            ));
         }
         Ok(signing)
     }

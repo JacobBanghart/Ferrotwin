@@ -10,3 +10,6 @@ proc-macro = true
 
 [dependencies]
 ferrotwin-dsl.workspace = true
+
+[lints]
+workspace = true

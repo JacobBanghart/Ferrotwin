@@ -15,3 +15,6 @@ android-install = "dev.ferrotwin.secure.TwinSecure.install"
 ios-install = "TwinSecure.install"
 # Keychain Services.
 ios-frameworks = ["Security"]
+
+[lints]
+workspace = true

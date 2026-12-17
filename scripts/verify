@@ -7,6 +7,8 @@
 #   rust      cargo test --workspace --locked: the checker, emitters, goldens of every example's
 #             generated code (crates/ferrotwin-dsl/tests/examples.rs), the gallery's coverage of
 #             every element, attribute and keyword (tests/coverage.rs), the examples' model tests
+#   clippy    cargo clippy --workspace --all-targets with every warning an error (the lints the
+#             workspace allows are in Cargo.toml's [workspace.lints])
 #   editor    scripts/editor-check: rust-analyzer started on the gallery, asked for hover, go to
 #             definition and completion inside `view { }`, and held to the answers (D2)
 #   swift     scripts/swift-check-linux: every example generated for iOS, its Swift parsed, the
@@ -23,7 +25,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 stages=("$@")
 if [ ${#stages[@]} -eq 0 ]; then
-  stages=(rust editor swift android semver)
+  stages=(rust clippy editor swift android semver)
   [ "$(uname)" != Darwin ] || stages+=(ios)
 fi
 cli() { nice -n 10 mise exec -- cargo run -q --locked -p ferrotwin-cli -- "$@"; }
@@ -43,6 +45,11 @@ for stage in "${stages[@]}"; do
   echo "== verify: $stage"
   case "$stage" in
     rust) nice -n 10 mise exec -- cargo test --workspace --locked ;;
+    clippy)
+      # As the editor stage's rust-analyzer: a minimal toolchain (GitHub's runners) has no clippy.
+      mise exec -- rustup component add clippy
+      nice -n 10 mise exec -- cargo clippy --workspace --all-targets --locked -- -D warnings
+      ;;
     editor)
       # mise.toml asks for these, but mise leaves a toolchain it already has alone, and a
       # persistent runner has one.

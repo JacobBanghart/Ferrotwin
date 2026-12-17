@@ -173,6 +173,18 @@ fn allowed(command: &str, platform: &str, device: bool, archive: bool, perf: boo
     Ok(())
 }
 
+/// twinui's `TWINUI_*` variables are `FERROTWIN_*` now. A release build that still set only the
+/// old ones would come out unsigned, so any of them is an error that names the new ones.
+fn old_variables(names: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut old: Vec<String> = names.filter(|name| name.starts_with("TWINUI_")).collect();
+    if old.is_empty() {
+        return Ok(());
+    }
+    old.sort();
+    let new: Vec<String> = old.iter().map(|name| name.replacen("TWINUI_", "FERROTWIN_", 1)).collect();
+    Err(format!("twinui is ferrotwin now: set {} in place of {} (docs/upgrading.md, \"twinui is now ferrotwin\")", new.join(", "), old.join(", ")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{allowed, old_variables, options};
@@ -233,16 +245,4 @@ mod tests {
         assert!(parse(&["--platform", "web"]).unwrap_err().starts_with("--platform web: android or ios"));
         assert!(parse(&[]).unwrap().only.is_none());
     }
-}
-
-/// twinui's `TWINUI_*` variables are `FERROTWIN_*` now. A release build that still set only the
-/// old ones would come out unsigned, so any of them is an error that names the new ones.
-fn old_variables(names: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut old: Vec<String> = names.filter(|name| name.starts_with("TWINUI_")).collect();
-    if old.is_empty() {
-        return Ok(());
-    }
-    old.sort();
-    let new: Vec<String> = old.iter().map(|name| name.replacen("TWINUI_", "FERROTWIN_", 1)).collect();
-    Err(format!("twinui is ferrotwin now: set {} in place of {} (docs/upgrading.md, \"twinui is now ferrotwin\")", new.join(", "), old.join(", ")))
 }

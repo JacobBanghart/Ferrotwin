@@ -114,12 +114,11 @@ pub fn read(trace: &[u8], package: &str, pid: Option<u32>) -> Result<Iteration, 
         match tag.as_str() {
             // "Start proc 4242:com.example.app/u0a190 for next-top-activity {…}"
             "ActivityManager" => {
-                if let Some(rest) = message.strip_prefix("Start proc ") {
-                    if let Some(at) = rest.find(&start_proc) {
-                        if let Ok(p) = rest[..at].parse() {
-                            it.pid = Some(p);
-                        }
-                    }
+                if let Some(rest) = message.strip_prefix("Start proc ")
+                    && let Some(at) = rest.find(&start_proc)
+                    && let Ok(p) = rest[..at].parse()
+                {
+                    it.pid = Some(p);
                 }
             }
             // "Displayed com.example.app/.MainActivity for user 0: +612ms"
@@ -138,10 +137,10 @@ pub fn read(trace: &[u8], package: &str, pid: Option<u32>) -> Result<Iteration, 
     if let Some(pid) = it.pid {
         it.main_cpu_ms = main_thread_cpu_ns(&mut switches, pid).map(|ns| ns as f64 / 1e6);
         for (cookie, end) in frame_ends {
-            if let Some(&(start, frame_pid, jank)) = frame_starts.get(&cookie) {
-                if frame_pid == Some(pid) && end >= start {
-                    it.frames.push(Frame { start_ns: start, dur_ns: end - start, janky: jank & JANK_APP_DEADLINE_MISSED != 0 });
-                }
+            if let Some(&(start, frame_pid, jank)) = frame_starts.get(&cookie)
+                && frame_pid == Some(pid) && end >= start
+            {
+                it.frames.push(Frame { start_ns: start, dur_ns: end - start, janky: jank & JANK_APP_DEADLINE_MISSED != 0 });
             }
         }
         it.frames.sort_by_key(|f| f.start_ns);
