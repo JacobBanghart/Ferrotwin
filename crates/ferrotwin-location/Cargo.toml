@@ -4,6 +4,8 @@ description = "Where the phone is, from Rust: one fix, or fixes while a screen s
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

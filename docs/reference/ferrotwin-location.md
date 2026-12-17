@@ -9,7 +9,7 @@ docs/contributing/capabilities/location.md).
 
 ```toml
 # Cargo.toml
-ferrotwin-location = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin-location = "=0.6.0"
 ```
 
 ```toml

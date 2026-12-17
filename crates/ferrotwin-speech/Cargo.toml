@@ -4,6 +4,8 @@ description = "Text to speech from Rust: the platform's voice sentence by senten
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

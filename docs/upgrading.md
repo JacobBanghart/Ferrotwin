@@ -10,9 +10,10 @@ stops when they differ: another version, or another checkout for a path dependen
 
 1. Read the release's section in CHANGELOG.md (**Breaking** says what the app changes;
    docs/versioning.md what counts). Move every ferrotwin crate in the app's Cargo.toml to the new
-   tag (`tag = "v0.5.0"`), and install the CLI of the same tag (`cargo install --locked --git
-   https://github.com/JacobBanghart/ferrotwin --tag v0.5.0 ferrotwin-cli`), or `cargo run -p
-   ferrotwin-cli` in the checkout an app takes by path.
+   release (`ferrotwin = "=0.6.0"`; from git, `tag = "v0.6.0"`), and install the CLI of the same
+   release (`cargo install --locked ferrotwin-cli --version =0.6.0`; from git, `cargo install
+   --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.0 ferrotwin-cli`), or
+   `cargo run -p ferrotwin-cli` in the checkout an app takes by path.
 2. `ferrotwin doctor --app <dir>`: the versions match, the tools are there, and what the generated
    projects are pinned to (AGP, Gradle, Kotlin, Compose BOM, compileSdk/targetSdk, the iOS
    deployment target). Those move with ferrotwin, not with the app.
@@ -22,6 +23,14 @@ stops when they differ: another version, or another checkout for a path dependen
    and diff after `ferrotwin generate android` / `generate ios`.
 4. Build both platforms and run the app's UI tests. Nothing under `target/ferrotwin/` survives a
    generate: a fix there is lost; it belongs in ferrotwin.
+
+### From the git tag to crates.io (0.6.0)
+
+From 0.6.0 every ferrotwin crate is on crates.io. An app may stay on git tags; to move, replace
+each ferrotwin line's `{ git = "…", tag = "v0.6.0" }` with `"=0.6.0"` (all of them: a mix of the
+two is two sources, and `ferrotwin doctor` refuses it), and install the CLI from crates.io
+(`cargo install --locked ferrotwin-cli --version =0.6.0`). A `[patch]` or a `.cargo/config.toml`
+of the app's that points the ferrotwin crates at a checkout still works the same way.
 
 ### Theming (the roles release)
 

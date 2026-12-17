@@ -4,6 +4,11 @@ description = "ferrotwin: builds an app written in Rust into an Android and an i
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["android", "ios", "compose", "swiftui", "mobile"]
+categories = ["command-line-utilities", "development-tools::build-utils"]
 
 [[bin]]
 name = "ferrotwin"

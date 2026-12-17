@@ -24,7 +24,7 @@ way to the same toolchain (`mise install`, then `sdkmanager --install "ndk;29.0.
 ## A new app
 
 `ferrotwin new <dir>` writes a starter app with all of this (two screens, a theme, a catalog, tests and
-a flow), pinned to the CLI's own commit: [getting-started.md](getting-started.md) walks through it.
+a flow), pinned to the CLI's own release (or, for a CLI built from git, its commit): [getting-started.md](getting-started.md) walks through it.
 This section is what's in it, by hand.
 
 ### 1. The CLI, of the release you use
@@ -32,9 +32,11 @@ This section is what's in it, by hand.
 Pick a release from [CHANGELOG.md](../CHANGELOG.md). The CLI and the crates must be the same one:
 
 ```sh
-cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.5.0 ferrotwin-cli
-ferrotwin --version                # ferrotwin 0.5.0
+cargo install --locked ferrotwin-cli --version =0.6.0
+ferrotwin --version                # ferrotwin 0.6.0
 ```
+
+(Or from git, any release or commit: [versioning.md](versioning.md#pinning-an-app-to-a-release).)
 
 ### 2. The crate
 
@@ -55,7 +57,8 @@ edition = "2024"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+# Exactly the CLI's release: the crates and the CLI move together (versioning.md).
+ferrotwin = "=0.6.0"
 # On ferrotwin's UniFFI minor version: one library, one set of bindings (ferrotwin doctor fails on two).
 uniffi = "=0.33.0"
 ```
@@ -402,7 +405,7 @@ tag as ferrotwin, and call its Rust API; the CLI puts its Android and iOS side, 
 entitlements into the generated projects.
 
 ```toml
-ferrotwin-notifications = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin-notifications = "=0.6.0"
 ```
 
 | Crate | What | ferrotwin.toml |

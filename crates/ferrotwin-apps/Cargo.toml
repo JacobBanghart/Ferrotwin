@@ -4,6 +4,8 @@ description = "The other apps on the phone: which are installed, their names, an
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 uniffi.workspace = true

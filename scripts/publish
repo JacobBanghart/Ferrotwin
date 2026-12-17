@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Publishes a release's crates to crates.io: every crate under crates/ (the examples are
+# `publish = false`), in dependency order, with `cargo publish --workspace`. On the release's tag,
+# after it's pushed (docs/releasing.md). Crates already on crates.io at this version are skipped, so
+# running it again after a failure goes on where it stopped.
+#
+#   CARGO_REGISTRY_TOKEN=… scripts/publish 0.6.0    a token with publish-new and publish-update
+#   DRY_RUN=1 scripts/publish 0.6.0                 packages and builds each crate, uploads nothing
+set -euo pipefail
+cd "$(dirname "$0")/.."
+die() { echo "publish: $*" >&2; exit 1; }
+
+version="${1:?usage: scripts/publish <version>, e.g. 0.6.0}"
+tag="v$version"
+[ "$(git describe --exact-match --tags HEAD 2>/dev/null)" = "$tag" ] || die "HEAD isn't $tag: git switch --detach $tag"
+[ -z "$(git status --porcelain)" ] || die "the tree isn't clean"
+[ -n "${DRY_RUN:-}" ] || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null \
+  || die "$tag isn't on origin: push it first (git push origin main $tag)"
+[ -n "${DRY_RUN:-}" ] || [ -n "${CARGO_REGISTRY_TOKEN:-}" ] || die "no CARGO_REGISTRY_TOKEN"
+
+args=(--workspace --locked)
+for manifest in examples/*/Cargo.toml; do
+  args+=(--exclude "$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -n 1)")
+done
+for manifest in crates/*/Cargo.toml; do
+  name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -n 1)
+  status=$(curl -s -o /dev/null -w '%{http_code}' -A 'ferrotwin-publish' "https://crates.io/api/v1/crates/$name/$version")
+  if [ "$status" = 200 ]; then
+    echo "publish: $name $version is on crates.io already"
+    args+=(--exclude "$name")
+  fi
+done
+[ -z "${DRY_RUN:-}" ] || args+=(--dry-run)
+nice -n 10 mise exec -- cargo publish "${args[@]}"
+echo "publish: ferrotwin $version is on crates.io${DRY_RUN:+ (dry run: not uploaded)}"

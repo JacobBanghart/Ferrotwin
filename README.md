@@ -47,6 +47,7 @@ running on an Android emulator and an iOS simulator, then through a screen of yo
 capability, a UI test and release builds:
 
 ```sh
+cargo install --locked ferrotwin-cli
 ferrotwin new places --id com.yourname.places && cd places
 ferrotwin doctor
 ferrotwin run android        # or, on a Mac: ferrotwin run ios
@@ -117,7 +118,6 @@ simulator.
 - **iOS's edge swipe back** is unproven: XCTest's synthesized drags don't start it on the
   simulator, so no flow covers it. Each screen's own back button works on both platforms.
 - **No hot reload and no previews:** a change means a rebuild. Phones only: no desktop or web.
-- **No releases yet.** Nothing is tagged or on crates.io: apps pin a commit (docs/versioning.md).
 
 ## How it compares
 

@@ -4,6 +4,8 @@ description = "HTTP from Rust, through a Rust client (ureq + rustls) or the plat
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [features]
 # The platform's client only, by default: the Rust client is opt-in (docs/spikes/networking.md's

@@ -4,6 +4,8 @@ description = "Read other apps' notifications from Rust (Android): posts, remova
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

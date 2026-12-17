@@ -30,6 +30,9 @@ newest=$(printf '%s\n%s\n' "${previous#v}" "$version" | sort -V | tail -1)
 for manifest in crates/*/Cargo.toml; do
   grep -q '^version.workspace = true' "$manifest" || die "$manifest has its own version; it takes version.workspace = true"
 done
+# And depends on the others at exactly that version (crates.io needs one; `edit` below moves it).
+odd=$(sed -n '/^\[workspace.dependencies\]/,/^\[/p' Cargo.toml | grep '^ferrotwin' | grep -v "version = \"=$current\"" || true)
+[ -z "$odd" ] || die "in Cargo.toml's [workspace.dependencies], not version = \"=$current\": $odd"
 
 # CHANGELOG.md: an [Unreleased] section with entries, and no Breaking group in a release that
 # semver says can't break (0.x: the minor is the breaking number).
@@ -58,6 +61,8 @@ echo "release: $tag from $branch at $(git rev-parse --short HEAD) (now $current;
 # -- the version, everywhere ------------------------------------------------------------------
 edit() {
   sed -i "/^\[workspace.package\]/,/^\[/s/^version = \".*\"/version = \"$version\"/" Cargo.toml
+  # The crates' dependencies on each other: exactly this release (crates.io needs a version).
+  sed -i "/^\[workspace.dependencies\]/,/^\[/s/^\(ferrotwin[a-z-]* = { path = \"[^\"]*\", version = \"=\)[^\"]*\"/\1$version\"/" Cargo.toml
   # Cargo.lock: the workspace's own packages take the new version (no other change: --offline,
   # and nothing else is updated).
   mise exec -- cargo update --workspace --offline -q
@@ -94,7 +99,7 @@ notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" { on = 1; next } /^## \[/ { 
 git tag -a --cleanup=verbatim "$tag" -m "ferrotwin $version" -m "$notes"
 echo "release: committed and tagged $tag ($(git rev-parse --short HEAD))."
 cat <<EOF
-Not run here (docs/releasing.md): ferrotwin build ios on a Mac.
-Then publish it:
+Then publish it, once CI's ios run on the commit you released from has passed (docs/releasing.md):
   git push origin $branch $tag
+  scripts/publish $version
 EOF

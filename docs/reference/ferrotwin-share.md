@@ -9,7 +9,7 @@ popover anchored on the screen's centre on iPad.
 
 ```toml
 # Cargo.toml
-ferrotwin-share = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin-share = "=0.6.0"
 ```
 
 No ferrotwin.toml keys, no permission on either platform. The crate's Android manifest adds a

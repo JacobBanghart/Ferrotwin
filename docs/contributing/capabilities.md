@@ -273,7 +273,7 @@ enum TwinPush {
 
 ```toml
 # the app's Cargo.toml
-ferrotwin-haptics = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin-haptics = "=0.6.0"
 ```
 
 ```rust

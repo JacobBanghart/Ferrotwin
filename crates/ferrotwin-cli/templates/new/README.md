@@ -25,9 +25,9 @@ ferrotwin run ios                   # on a Mac: build, boot a simulator, install
 maestro test flows/places.yaml   # the UI test, on whichever is running
 ```
 
-`ferrotwin doctor` and every build check that the `ferrotwin` CLI is the same commit as the ferrotwin in
-`Cargo.toml`. To move to another ferrotwin, change the `rev` on every ferrotwin line and install that
-commit's CLI.
+`ferrotwin doctor` and every build check that the `ferrotwin` CLI is the same ferrotwin as the one in
+`Cargo.toml`. To move to another ferrotwin, change every ferrotwin line and install the CLI that
+matches (the comment above them in `Cargo.toml` says how).
 
 The id, `__ID__`, is the Android application id and the iOS bundle id. The stores refuse
 `com.example` ids and an id can't change after the first upload, so make it yours first.
