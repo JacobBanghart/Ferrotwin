@@ -1141,10 +1141,10 @@ mod tests {
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
     }
 
-    /// The line project.yml gets: the capabilities example's contacts with `address-book` (by
-    /// default), and nothing for Notes, which turns it off.
+    /// The Swift bindings the iOS project leaves out: a crate the app takes for every platform but
+    /// iOS (the capabilities example's ferrotwin-apps), and nothing for Notes.
     #[test]
-    fn the_ios_project_leaves_out_what_the_ios_library_does() {
+    fn the_ios_project_leaves_out_what_the_ios_library_doesnt_link() {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
         let ferrotwin_left_out = |app: &str| {
             let mut left_out: Vec<String> = super::not_on_ios(&crate::project::Project::load(&examples.join(app)).unwrap())
@@ -1160,6 +1160,8 @@ mod tests {
         assert!(ferrotwin_left_out("notes").is_empty());
     }
 
+    /// The line project.yml gets: the capabilities example's contacts with `address-book` (by
+    /// default), and nothing for Notes, which turns it off.
     #[test]
     fn swift_conditions_in_project_yml() {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
