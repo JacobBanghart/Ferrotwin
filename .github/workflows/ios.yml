@@ -54,7 +54,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { key: "ios-${{ matrix.app }}" }
       - run: xcodebuild -version
-      - run: cargo run -q --locked -p ferrotwin-cli -- doctor --app examples/${{ matrix.app }}
+      - run: cargo run -q --locked -p ferrotwin-cli -- doctor --platform ios --app examples/${{ matrix.app }}
       - run: cargo run -q --locked -p ferrotwin-cli -- build ios --app examples/${{ matrix.app }}
       # App Store Connect rejects an app that references CNContactStore without
       # NSContactsUsageDescription (ITMS-90683). examples/notes has ferrotwin-contacts without its
