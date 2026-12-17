@@ -34,7 +34,6 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 ### Generated code
 
 - Each screen's desktop view is a golden too: `tests/golden/examples/<app>/<Screen>Screen.desktop.rs`. Every `screen!` now also writes its GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only with ferrotwin's `unstable-gpui` feature: without the feature (an Android or iOS build) nothing of it is compiled.
-- project.yml: an app with a capability's `ios-features` feature on (ferrotwin-contacts' default `address-book`) has `SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']` in its target's settings.
 
 ### Platforms
 
@@ -42,7 +41,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
-- ferrotwin-contacts (#7): an app with `default-features = false` (only `pick_phone`) no longer compiles CNContactStore into its iOS binary, which App Store Connect rejected without NSContactsUsageDescription (ITMS-90683). Such an app can drop the string it had to add to `[ios] info`.
+- ferrotwin-contacts (#7): an app with `default-features = false` (only `pick_phone`) no longer compiles CNContactStore into its iOS binary, which App Store Connect rejected without NSContactsUsageDescription (ITMS-90683). Not yet confirmed by an upload: keep the string in `[ios] info` until a build without it passes App Store Connect.
 
 ### Maintainers
 

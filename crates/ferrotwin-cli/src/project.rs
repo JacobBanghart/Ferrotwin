@@ -1190,8 +1190,8 @@ mod tests {
     }
 
     /// Each `ios-features` feature the app turns on is a Swift condition named for the capability
-    /// and the feature; a feature not listed there isn't one. As the apps have them: Notes picks
-    /// numbers only.
+    /// and the feature; a feature not listed there isn't one. (ios.rs has the examples' project.yml
+    /// line.)
     #[test]
     fn swift_conditions_are_the_ios_features_on() {
         let meta: CapabilityMeta = serde_json::from_value(serde_json::json!({
@@ -1203,13 +1203,6 @@ mod tests {
         let capability = Capability { package: "x".into(), crate_name: "x".into(), dir: PathBuf::new(), meta, features };
         assert_eq!(capability.swift_conditions(), ["FERROTWIN_WEB_VIEW_ADDRESS_BOOK", "FERROTWIN_WEB_VIEW_X2"]);
 
-        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-        let contacts = |app: &str| {
-            let project = Project::load(&examples.join(app)).unwrap();
-            project.capabilities.iter().find(|c| c.package == "ferrotwin-contacts").unwrap().swift_conditions()
-        };
-        assert_eq!(contacts("capabilities"), ["FERROTWIN_CONTACTS_ADDRESS_BOOK"]);
-        assert!(contacts("notes").is_empty());
     }
 
     /// A Swift package is pinned one way: `exact` or `from`, never both or neither.
