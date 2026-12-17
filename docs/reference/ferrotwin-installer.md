@@ -20,8 +20,7 @@ pub fn failure_from_status(status: i32, message: String) -> InstallFailure;
 
 Every session asks `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` (API 31+). Android honours it
 when this app is the installer of record of the app it updates, or the app updates itself, and it
-holds `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (declared here). Measured on API 36
-(~/github/.vma-evidence/P3/b/installer/):
+holds `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (declared here). Measured on API 36:
 
 - A new app: 3 taps the first time (Settings in Android's "not allowed" dialog → "Allow from this
   source" → Install); 1 (Install) once the switch is on. Rust hears `PendingUserAction`, then

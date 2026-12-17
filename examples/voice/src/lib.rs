@@ -341,5 +341,5 @@ ferrotwin::screen! {
     }
 }
 
-/// What phrase.wav says (voice-message-assistant's own test request).
+/// What phrase.wav says (a test request for an assistant).
 pub const PHRASE: &str = "Read me the last five messages.";

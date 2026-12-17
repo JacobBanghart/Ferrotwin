@@ -307,7 +307,7 @@ twinui-notifications 4); the runtime crate `twinui` passes.
 - **twinui-accessibility:** `A11yNode::source`, the platform node's id (window id and source node
   id), the same across reads, so a node is found again in a newer tree.
 - **Three Android-only capabilities** for apps that drive the phone (each with a reference page in
-  docs/reference/ and examples/driver, which drives VMA's Fixture Chat on the emulator):
+  docs/reference/ and examples/driver, which drives Fixture Chat, a stand-in chat app, on the emulator):
   `twinui-accessibility` (an accessibility service: windows, node trees, actions, gestures, Back,
   the accessibility button, screen and lock state), `twinui-assistant` (the digital assistant's
   session as a bottom status card, and a fallback card activity) and

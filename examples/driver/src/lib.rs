@@ -1,6 +1,6 @@
 //! The screen-driver example: ferrotwin-accessibility, ferrotwin-assistant and
-//! ferrotwin-notification-listener against another app (VMA's Fixture Chat), each test started by a
-//! link so adb can drive it with the chat app in front:
+//! ferrotwin-notification-listener against another app (Fixture Chat, a stand-in chat app), each
+//! test started by a link so adb can drive it with the chat app in front:
 //!
 //! - `driver://a11y?delay=3000&text=test:+hi` waits (time to bring the chat to front), reads the
 //!   top app's tree, types into its message box, presses Send, and checks the message arrived;
@@ -232,7 +232,7 @@ fn windows() -> String {
         .join(" ")
 }
 
-/// Every node, one line each, as the outline VMA's debug builds print.
+/// Every node, one line each: the tree's outline, for the log.
 fn dump(tree: &A11yTree) {
     report(format!("tree {} of {} ({} nodes, truncated={})", tree.id, tree.package_name, tree.nodes.len(), tree.truncated));
     for n in &tree.nodes {

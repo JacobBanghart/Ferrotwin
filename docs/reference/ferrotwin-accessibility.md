@@ -24,7 +24,7 @@ screenshots = false   # optional: true lets the service take screenshots of read
 **Which apps it reads.** Always the app's own windows. Besides those, by default, `packages`:
 `set_readable` only narrows that list (an app the user turns off), and a package it doesn't name
 is ignored with a warning. With `dynamic = true` the app keeps the list at run time instead, for
-an app whose user picks the apps it may read (VMA's Apps page):
+an app whose user picks the apps it may read (a settings page listing them):
 
 - `set_readable(list)` makes exactly `list` readable, whatever `packages` names (repeats and blanks
   dropped); an empty list leaves only the app's own;
@@ -65,7 +65,7 @@ Setting `enabled_accessibility_services` replaces the list: include the services
 | `tree(window_id)`, `top_tree() -> Result<A11yTree, A11yError>` | a copy of a readable window's nodes (depth first, `parent` indices; 40 deep, 5,000 nodes at most) |
 | `refresh(&tree, index) -> Result<A11yNode, _>` | one node read again |
 | `perform(tree.id, index, A11yAction)` | `Click`, `LongClick`, `SetText { text }`, `ScrollForward`, `ScrollBackward`, `Focus`, `ImeEnter` (the keyboard's Enter on a focused box: search, go, send; Android 11+, `Refused` before) |
-| `gesture(A11yGesture, answer)`, `gesture_wait(A11yGesture, timeout)` | `Tap { x, y, duration_ms }`, `Drag { …, duration_ms, hold_ms }`; `scroll_drag(list_bounds, toward_start)` makes the drag VMA scrolls chats with |
+| `gesture(A11yGesture, answer)`, `gesture_wait(A11yGesture, timeout)` | `Tap { x, y, duration_ms }`, `Drag { …, duration_ms, hold_ms }`; `scroll_drag(list_bounds, toward_start)` makes the drag a chat list scrolls with |
 | `global_action(A11yGlobalAction)` | `Back`, `Home`, `Recents`, `Notifications`, `QuickSettings` |
 | `device_state() -> A11yDeviceState` | `screen_on`, `locked` (no service needed) |
 | `change_count()` | counts content, scroll and window events from readable apps: note it, act, wait for it to move |
@@ -122,7 +122,7 @@ bounds, and `clickable`, `long_clickable`, `editable`, `password`, `scrollable`,
 covered only by this app's own windows. A voice card over the bottom of a chat covers the message
 box, which Android then reports as not visible; `shown` counts it.
 
-## Behaviour carried over from VMA's Kotlin service
+## What the service does on purpose
 
 - `clearCache()` before every read and refresh on Android 14+, and window, content and scroll
   events subscribed: without both, a read after a scroll returns the old tree.
@@ -142,8 +142,8 @@ on, starting the app's process at boot; trees die with the process.
 ## Testing
 
 `cargo test -p ferrotwin-accessibility` runs the crate with a fake platform (the `Fake` in
-`src/tests.rs` is the template for an app's). `examples/driver` drives VMA's Fixture Chat on the
-emulator: `adb shell am start -a android.intent.action.VIEW -d 'driver://a11y?delay=4000&text=…'`,
+`src/tests.rs` is the template for an app's). `examples/driver` drives Fixture Chat, a stand-in chat
+app, on the emulator: `adb shell am start -a android.intent.action.VIEW -d 'driver://a11y?delay=4000&text=…'`,
 then bring Fixture Chat to front; logcat's `driver:` lines say what it read, typed and pressed.
 `driver://screenshot` takes a screenshot of the top readable window, saves it in the app's files
 (`run-as dev.ferrotwin.driver cat files/screenshot.jpg`) and logs its size; with Fixture Chat's

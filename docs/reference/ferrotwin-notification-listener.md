@@ -31,7 +31,7 @@ category, channel id, shortcut id, title, text, sub-text, MessagingStyle's conve
 `group_conversation` and messages (`sender` None for the phone's user), `can_reply` and
 `can_open`; `conversation()` and `is_message()` are the usual questions.
 
-## Behaviour carried over from VMA's Kotlin listener
+## What the listener does on purpose
 
 - The Reply action is the one marked `SEMANTIC_ACTION_REPLY`, else the first that takes typed
   text, else one in the Wear extension. It works with the phone locked: no screen is involved.
