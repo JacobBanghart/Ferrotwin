@@ -4,6 +4,8 @@ description = "Pick a person from the address book with the platform's own picke
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

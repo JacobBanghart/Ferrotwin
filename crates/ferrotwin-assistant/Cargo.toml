@@ -4,6 +4,8 @@ description = "Be the phone's digital assistant from Rust: the assist gesture op
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

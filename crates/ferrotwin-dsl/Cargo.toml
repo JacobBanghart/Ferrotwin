@@ -4,6 +4,8 @@ description = "The screen! language: parser, checker, and the Rust, SwiftUI and 
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 # The one casing UniFFI's Kotlin and Swift bindings use, so a name the emitters write is theirs.

@@ -4,6 +4,8 @@ description = "Web pages from Rust without leaving the app: the system's in-app 
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

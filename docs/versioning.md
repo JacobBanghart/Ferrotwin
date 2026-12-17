@@ -2,34 +2,45 @@
 
 ferrotwin is released as one unit: every crate in `crates/` (the runtime `ferrotwin`, `ferrotwin-dsl`,
 `ferrotwin-macros`, the CLI `ferrotwin-cli` and each capability) has the workspace's one version, and a
-release is the git tag `v<version>` on the commit that sets it (docs/releasing.md). An app takes
-all of its ferrotwin crates and its CLI from the same tag; `ferrotwin doctor` checks that, and
-`ferrotwin generate|build|run` refuses a mix.
+release is the git tag `v<version>` on the commit that sets it, published to crates.io from that
+tag (docs/releasing.md). An app takes all of its ferrotwin crates and its CLI from the same
+release; `ferrotwin doctor` checks that, and `ferrotwin generate|build|run` refuses a mix.
 
 ## Pinning an app to a release
 
-Nothing is on crates.io. An app depends on the tag:
+From 0.6.0, the crates are on crates.io. An app depends on a release exactly (`=`), the way the
+crates depend on each other:
 
 ```toml
 [dependencies]
-ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
-# Each capability from the same tag:
-ferrotwin-links = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin = "=0.6.0"
+# Each capability of the same release:
+ferrotwin-links = "=0.6.0"
 # ferrotwin's UniFFI, exactly (one library, one set of bindings): `ferrotwin doctor` prints it.
 uniffi = "=0.33.0"
 ```
 
-and installs the CLI of that tag:
+and installs the CLI of that release:
 
 ```sh
-cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.5.0 ferrotwin-cli
+cargo install --locked ferrotwin-cli --version =0.6.0
 ```
 
-Cargo.lock records the tag's commit, so a build is reproducible until the app changes the tag.
-A `branch =` or `rev =` pin works too, but only a tag is a release with a changelog section;
-`ferrotwin doctor` says which one the app has (`ferrotwin 0.5.0: the app asks for tag v0.5.0 of …`) and
-fails when the tag's crates carry another version. A ferrotwin checkout as a path dependency (what
-the examples in this repository do) is for working on ferrotwin itself.
+The `=` keeps `cargo update` from moving one crate to the next patch release without the others
+and the CLI. `ferrotwin doctor` says which release the app has (`ferrotwin 0.6.0: the app asks for
+version =0.6.0`).
+
+Releases before 0.6.0 are git tags only, and any release can be taken from its tag instead:
+
+```toml
+ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.6.0" }
+```
+
+with `cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.6.0
+ferrotwin-cli`. Cargo.lock records the tag's commit. A `branch =` or `rev =` pin works too, but
+only a release has a changelog section; `ferrotwin doctor` fails when a tag's crates carry another
+version. A ferrotwin checkout as a path dependency (what the examples in this repository do) is
+for working on ferrotwin itself.
 
 ## The version number
 

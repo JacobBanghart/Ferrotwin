@@ -4,6 +4,8 @@ description = "Small secrets kept encrypted on the phone from Rust: the iOS Keyc
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 uniffi.workspace = true

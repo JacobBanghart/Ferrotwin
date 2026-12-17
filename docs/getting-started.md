@@ -13,20 +13,18 @@ which is locked over SSH; it needs a Terminal on the Mac (step 10).
 
 ## 1. Install the tools
 
-**Fetching.** Cargo fetches ferrotwin from GitHub with the git CLI, so git's own settings (a proxy,
-an `insteadOf`) apply.
-
-**Rust and the ferrotwin CLI.** Install Rust with [rustup](https://rustup.rs). Then install the CLI at
-the commit you're told to use. There are no release tags yet, so it's a commit for now:
+**Rust and the ferrotwin CLI.** Install Rust with [rustup](https://rustup.rs). Then install the CLI of
+the newest release in [CHANGELOG.md](../CHANGELOG.md), from crates.io:
 
 ```sh
-CARGO_NET_GIT_FETCH_WITH_CLI=true cargo install --locked \
-  --git https://github.com/JacobBanghart/ferrotwin --rev <commit> ferrotwin-cli
+cargo install --locked ferrotwin-cli --version =0.6.0
 ferrotwin --version
 ```
 
-The CLI and the ferrotwin your app depends on must be the same commit. `ferrotwin new` pins the app to
-the CLI's own commit, and `ferrotwin doctor` and every build check that they match.
+The CLI and the ferrotwin your app depends on must be the same release. `ferrotwin new` pins the app
+to the CLI's own release (`ferrotwin = "=0.6.0"`), and `ferrotwin doctor` and every build check that
+they match. To work from a commit instead, install the CLI from git
+([versioning.md](versioning.md#pinning-an-app-to-a-release)); `ferrotwin new` then pins that commit.
 
 **The rest, with mise (recommended).** The app `ferrotwin new` makes has a `mise.toml` that pins what
 ferrotwin is built with: Rust with the Android and iOS targets, a JDK 17, the Android command-line
@@ -83,8 +81,8 @@ What you get:
 | `assets/icon.png` | the icon: 1024 px, opaque (replace it) |
 | `tests/model.rs` | the screens' logic, tested without a phone |
 | `flows/places.yaml` | a UI test for both platforms |
-| `Cargo.toml` | ferrotwin as a git dependency at one commit |
-| `mise.toml`, `.cargo/config.toml` | the toolchain; cargo fetching ferrotwin with git |
+| `Cargo.toml` | ferrotwin from crates.io, at the CLI's release exactly |
+| `mise.toml`, `.cargo/config.toml` | the toolchain; cargo fetching git dependencies with the git CLI |
 
 ## 3. Check it
 
@@ -93,7 +91,7 @@ ferrotwin doctor
 cargo test
 ```
 
-`doctor` checks that the CLI and the app's ferrotwin are the same commit, that there's one UniFFI, and
+`doctor` checks that the CLI and the app's ferrotwin are the same release, that there's one UniFFI, and
 that each platform's tools are there, under a heading per platform (`Android (ferrotwin build
 android): ready`). It also lists what the generated projects are pinned to. It ends with
 `all good for Android and iOS`, or a FAIL line for each thing to fix and an exit code that isn't 0.
@@ -261,11 +259,11 @@ A capability is what the phone does beyond the screen, such as opening links, no
 contacts, photos or HTTP. Each one is a crate. Depending on it is the whole install: the CLI adds
 its Kotlin and Swift, its permissions and its entitlements to the generated projects.
 
-The app's `Cargo.toml` already has a line for `ferrotwin-links`, commented out, from the same commit
+The app's `Cargo.toml` already has a line for `ferrotwin-links`, commented out, from the same release
 as ferrotwin. Uncomment it:
 
 ```toml
-ferrotwin-links = { git = "https://github.com/JacobBanghart/ferrotwin", rev = "<the same commit>" }
+ferrotwin-links = "=0.6.0"
 ```
 
 Detail gets a button that shows the place on a map. Add a field to `Detail`:

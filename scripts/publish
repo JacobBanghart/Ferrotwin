@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Publishes a release's crates to crates.io: every crate under crates/ (the examples are
+# `publish = false`), one at a time, each after the ones it depends on. On the release's tag, after
+# it's pushed (docs/releasing.md). Crates already on crates.io at this version are skipped, so
+# running it again after a failure goes on where it stopped.
+#
+#   CARGO_REGISTRY_TOKEN=… scripts/publish 0.6.0    a token with publish-new and publish-update
+#   DRY_RUN=1 scripts/publish 0.6.0                 packages and builds every crate, uploads nothing
+#   NO_VERIFY=1 CARGO_REGISTRY_TOKEN=… scripts/publish 0.6.0
+#                                                   uploads without building each package again
+#                                                   (after a DRY_RUN of the same tag passed)
+#
+# crates.io limits how fast new crates (a first version) can be published: past a few at once,
+# one every several minutes. When it answers that limit, this waits and tries again
+# (RATE_LIMIT_WAIT seconds, 610 by default), so a release with many new crates takes hours; ask
+# help@crates.io for a raise beforehand to skip the wait.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+die() { echo "publish: $*" >&2; exit 1; }
+
+version="${1:?usage: scripts/publish <version>, e.g. 0.6.0}"
+tag="v$version"
+[ "$(git describe --exact-match --tags HEAD 2>/dev/null)" = "$tag" ] || die "HEAD isn't $tag: git switch --detach $tag"
+[ -z "$(git status --porcelain)" ] || die "the tree isn't clean"
+
+# The crates under crates/, each after the ones it depends on (any kind of dependency).
+order=$(mise exec -- cargo metadata --format-version 1 --no-deps --locked | python3 -I -c '
+import json, sys
+metadata = json.load(sys.stdin)
+crates = metadata["workspace_root"] + "/crates/"
+packages = {p["name"]: p for p in metadata["packages"] if p["manifest_path"].startswith(crates)}
+done = []
+def visit(name, path=()):
+    if name in done: return
+    if name in path: sys.exit("publish: a dependency cycle through " + name)
+    for dep in packages[name]["dependencies"]:
+        if dep["name"] in packages: visit(dep["name"], path + (name,))
+    done.append(name)
+for name in sorted(packages): visit(name)
+print("\n".join(done))')
+
+if [ -n "${DRY_RUN:-}" ]; then
+  # Unpublished crates can't be resolved from crates.io one at a time: the workspace's publish
+  # resolves them against each other's packages.
+  args=(--workspace --locked --dry-run)
+  for manifest in examples/*/Cargo.toml; do
+    args+=(--exclude "$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -n 1)")
+  done
+  nice -n 10 mise exec -- cargo publish "${args[@]}"
+  # And the first crate as the upload runs it (one at a time, --locked), against crates.io.
+  nice -n 10 mise exec -- cargo publish -p "$(head -n 1 <<<"$order")" --locked --dry-run
+  echo "publish: dry run of ferrotwin $version passed: $(wc -l <<<"$order") crates; nothing uploaded"
+  exit 0
+fi
+
+git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || die "$tag isn't on origin: push it first (git push origin main $tag)"
+[ -n "${CARGO_REGISTRY_TOKEN:-}" ] || die "no CARGO_REGISTRY_TOKEN"
+on_crates_io() {
+  local status
+  status=$(curl -s -o /dev/null -w '%{http_code}' -A 'ferrotwin-publish' "https://crates.io/api/v1/crates/$1/$version")
+  case "$status" in
+    200) return 0 ;;
+    404) return 1 ;;
+    *) die "crates.io answered $status for $1 $version" ;;
+  esac
+}
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+while read -r name; do
+  if on_crates_io "$name"; then
+    echo "publish: $name $version is on crates.io already"
+    continue
+  fi
+  while :; do
+    echo "publish: $name $version"
+    if nice -n 10 mise exec -- cargo publish -p "$name" --locked ${NO_VERIFY:+--no-verify} 2>&1 | tee "$log"; [ "${PIPESTATUS[0]}" = 0 ]; then
+      break
+    fi
+    grep -q -i -E 'status 429|too many requests' "$log" || die "$name failed (above); run it again to go on from there"
+    echo "publish: crates.io's rate limit; trying $name again in ${RATE_LIMIT_WAIT:-610}s"
+    sleep "${RATE_LIMIT_WAIT:-610}"
+  done
+done <<<"$order"
+echo "publish: ferrotwin $version is on crates.io: $(wc -l <<<"$order") crates"

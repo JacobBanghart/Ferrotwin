@@ -24,7 +24,7 @@ way to the same toolchain (`mise install`, then `sdkmanager --install "ndk;29.0.
 ## A new app
 
 `ferrotwin new <dir>` writes a starter app with all of this (two screens, a theme, a catalog, tests and
-a flow), pinned to the CLI's own commit: [getting-started.md](getting-started.md) walks through it.
+a flow), pinned to the CLI's own release (or, for a CLI built from git, its commit): [getting-started.md](getting-started.md) walks through it.
 This section is what's in it, by hand.
 
 ### 1. The CLI, of the release you use
@@ -32,9 +32,11 @@ This section is what's in it, by hand.
 Pick a release from [CHANGELOG.md](../CHANGELOG.md). The CLI and the crates must be the same one:
 
 ```sh
-cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.5.0 ferrotwin-cli
-ferrotwin --version                # ferrotwin 0.5.0
+cargo install --locked ferrotwin-cli --version =0.6.0
+ferrotwin --version                # ferrotwin 0.6.0
 ```
+
+(Or from git, any release or commit: [versioning.md](versioning.md#pinning-an-app-to-a-release).)
 
 ### 2. The crate
 
@@ -55,7 +57,8 @@ edition = "2024"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
-ferrotwin = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+# Exactly the CLI's release: the crates and the CLI move together (versioning.md).
+ferrotwin = "=0.6.0"
 # On ferrotwin's UniFFI minor version: one library, one set of bindings (ferrotwin doctor fails on two).
 uniffi = "=0.33.0"
 ```
@@ -397,12 +400,12 @@ capabilities') are an error.
 
 ## Capabilities
 
-What the phone does beyond the screen comes from capability crates. Depend on one, from the same
-tag as ferrotwin, and call its Rust API; the CLI puts its Android and iOS side, permissions and
+What the phone does beyond the screen comes from capability crates. Depend on one, of the same
+release as ferrotwin, and call its Rust API; the CLI puts its Android and iOS side, permissions and
 entitlements into the generated projects.
 
 ```toml
-ferrotwin-notifications = { git = "https://github.com/JacobBanghart/ferrotwin", tag = "v0.5.0" }
+ferrotwin-notifications = "=0.6.0"
 ```
 
 | Crate | What | ferrotwin.toml |
@@ -559,10 +562,10 @@ simulator says which app is faster and by about how much, a phone says how fast.
 
 ## Upgrading ferrotwin
 
-Releases are tags; [CHANGELOG.md](../CHANGELOG.md) says what each one changes, with a **Breaking**
+Releases are on crates.io (and tagged in git); [CHANGELOG.md](../CHANGELOG.md) says what each one changes, with a **Breaking**
 group that says what your app must change. [docs/versioning.md](versioning.md) is what counts as
 breaking (the view language, theme.toml and ferrotwin.toml keys, test IDs, capability traits, CLI
-flags, minimum SDKs). To upgrade: change the tag on every ferrotwin crate, install that tag's CLI,
+flags, minimum SDKs). To upgrade: change the version on every ferrotwin crate, install that release's CLI,
 then follow [docs/upgrading.md](upgrading.md) (doctor, read what changed in the generated code,
 build both platforms, run your UI tests).
 

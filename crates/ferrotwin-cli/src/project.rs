@@ -660,7 +660,7 @@ impl Project {
         let mut family: Vec<Resolved> = metadata
             .packages
             .iter()
-            .filter(|p| seen.contains(p.id.as_str()) && (p.name == "ferrotwin" || p.name.starts_with("ferrotwin-")))
+            .filter(|p| seen.contains(p.id.as_str()) && p.ours())
             .map(Package::resolved)
             .collect();
         family.sort_by(|a, b| (a.name != "ferrotwin", &a.name).cmp(&(b.name != "ferrotwin", &b.name)));
@@ -926,6 +926,12 @@ fn matching_cli(dsl: &Resolved) -> String {
     }
 }
 
+/// Whether a `repository` is ferrotwin's.
+fn is_ours(repository: &str) -> bool {
+    let repository = repository.trim_end_matches('/').trim_end_matches(".git");
+    repository.eq_ignore_ascii_case(crate::new::REPOSITORY)
+}
+
 /// Ferrotwin crates of more than one release in one app (a capability pinned to another tag than
 /// ferrotwin, or taken from another checkout): their Rust and their Kotlin/Swift adapters, or the
 /// runtime's, may not agree.
@@ -937,14 +943,15 @@ pub fn family_problem(family: &[Resolved]) -> Option<String> {
         .iter()
         .filter(|r| {
             r.version != ferrotwin.version
-                || (r.source.starts_with("git+") && r.source != ferrotwin.source)
+                // crates.io, or git: the same source (a registry, or a repository at one commit).
+                || (!Path::new(&r.source).is_absolute() && r.source != ferrotwin.source)
                 || (Path::new(&r.source).is_absolute() && Path::new(&ferrotwin.source).is_absolute() && checkout(r) != checkout(ferrotwin))
         })
         .map(|r| format!("{} {} ({})", r.name, r.version, r.source))
         .collect();
     (!odd.is_empty()).then(|| {
         format!(
-            "ferrotwin crates from more than one release: ferrotwin {} ({}), but {}; take every ferrotwin crate from the same tag (docs/versioning.md)",
+            "ferrotwin crates from more than one release: ferrotwin {} ({}), but {}; take every ferrotwin crate from the same release, all from crates.io or all from the same tag (docs/versioning.md)",
             ferrotwin.version,
             ferrotwin.source,
             odd.join(", ")
@@ -1016,6 +1023,9 @@ struct Package {
     version: String,
     /// None for a path dependency; "registry+…" or "git+…" otherwise.
     source: Option<String>,
+    /// Its manifest's `repository`.
+    #[serde(default)]
+    repository: Option<String>,
     manifest_path: String,
     targets: Vec<Target>,
     metadata: Option<serde_json::Value>,
@@ -1024,6 +1034,13 @@ struct Package {
 }
 
 impl Package {
+    /// One of ferrotwin's crates: named `ferrotwin` or `ferrotwin-…`, from ferrotwin's repository (a
+    /// crate of that name from elsewhere, a capability someone else publishes, isn't). Releases
+    /// before 0.6.0 name no repository.
+    fn ours(&self) -> bool {
+        (self.name == "ferrotwin" || self.name.starts_with("ferrotwin-")) && self.repository.as_deref().is_none_or(is_ours)
+    }
+
     fn resolved(&self) -> Resolved {
         Resolved {
             name: self.name.clone(),
@@ -1169,6 +1186,31 @@ mod tests {
         assert!(family_problem(&checkouts).is_some());
         let checkout = [resolved("ferrotwin", "0.2.0", "/a/ferrotwin/crates/ferrotwin"), resolved("ferrotwin-links", "0.2.0", "/a/ferrotwin/crates/ferrotwin-links")];
         assert!(family_problem(&checkout).is_none());
+        let crates_io = "registry+https://github.com/rust-lang/crates.io-index";
+        let registry = [resolved("ferrotwin", "0.6.0", crates_io), resolved("ferrotwin-links", "0.6.0", crates_io)];
+        assert!(family_problem(&registry).is_none());
+        let half = [resolved("ferrotwin", "0.6.0", crates_io), resolved("ferrotwin-links", "0.6.0", "git+https://github.com/o/ferrotwin?tag=v0.6.0#abc")];
+        assert!(family_problem(&half).unwrap().contains("ferrotwin-links 0.6.0"));
+        let other_half = [resolved("ferrotwin", "0.6.0", "git+https://github.com/o/ferrotwin?tag=v0.6.0#abc"), resolved("ferrotwin-links", "0.6.0", crates_io)];
+        assert!(family_problem(&other_half).is_some());
+    }
+
+    /// A `ferrotwin-…` crate from another repository (a capability someone else publishes) isn't one
+    /// of ferrotwin's; one naming no repository (releases before 0.6.0) is.
+    #[test]
+    fn ferrotwin_crates_are_ferrotwins_repository() {
+        let package = |name: &str, repository: Option<&str>| {
+            serde_json::from_value::<super::Package>(serde_json::json!({
+                "id": name, "name": name, "version": "0.6.0", "source": null, "repository": repository,
+                "manifest_path": "/x/Cargo.toml", "targets": [], "metadata": null,
+            }))
+            .unwrap()
+        };
+        assert!(package("ferrotwin-links", Some("https://github.com/JacobBanghart/ferrotwin")).ours());
+        assert!(package("ferrotwin", Some("https://github.com/jacobbanghart/ferrotwin.git")).ours());
+        assert!(package("ferrotwin-links", None).ours());
+        assert!(!package("ferrotwin-maps", Some("https://github.com/someone/ferrotwin-maps")).ours());
+        assert!(!package("serde", None).ours());
     }
 
     /// The Android project takes what a crate declares only for its features: without

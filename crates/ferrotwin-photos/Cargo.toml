@@ -4,6 +4,8 @@ description = "A photo from the library or the camera, cropped square, with the 
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

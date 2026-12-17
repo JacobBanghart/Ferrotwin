@@ -4,6 +4,8 @@ description = "Rust work while the app isn't open, when the system allows: Andro
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 log = "0.4"

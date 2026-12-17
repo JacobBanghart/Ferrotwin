@@ -4,6 +4,10 @@ description = "Rust state, native SwiftUI/Compose UI, and wgpu canvases in betwe
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["android", "ios", "compose", "swiftui", "mobile"]
+categories = ["gui"]
 
 [features]
 # GPU canvases (the Canvas element): wgpu, with Metal on Apple and Vulkan/GLES on Android.

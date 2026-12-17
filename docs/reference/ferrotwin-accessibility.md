@@ -10,7 +10,7 @@ are the detail; this page is the overview.
 
 ```toml
 # Cargo.toml
-ferrotwin-accessibility = { git = "https://github.com/JacobBanghart/ferrotwin", rev = "…" }
+ferrotwin-accessibility = "=0.6.0"
 
 # ferrotwin.toml (the first three required)
 [accessibility]

@@ -1,16 +1,17 @@
 //! `ferrotwin new <dir>`: a starter app that builds and runs on both platforms as it is. Two screens
 //! (a list, and a detail screen opened with a route parameter), a component, a theme with light
 //! and dark colors, a translation catalog, an icon, model tests, a Maestro flow and a README, from
-//! templates/new/. Its ferrotwin is pinned the way an app outside this repository takes it: a git
-//! dependency at the commit this CLI was built from (or `--rev`, `--tag`), or a checkout
-//! (`--path`, for working on ferrotwin and an app together).
+//! templates/new/. Its ferrotwin is pinned the way an app outside this repository takes it: from
+//! crates.io at this CLI's version when the CLI was installed from there (or `--version`), a git
+//! dependency at the commit this CLI was built from (or `--rev`, `--tag`), or a checkout (`--path`,
+//! for working on ferrotwin and an app together).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::util::write;
 
-pub const USAGE: &str = "usage: ferrotwin new <dir> [--name \"My App\"] [--id com.example.myapp] [--rev <commit> | --tag <tag> | --path <ferrotwin checkout>]";
+pub const USAGE: &str = "usage: ferrotwin new <dir> [--name \"My App\"] [--id com.example.myapp] [--version <version> | --rev <commit> | --tag <tag> | --path <ferrotwin checkout>]";
 
 /// Where ferrotwin is.
 pub const REPOSITORY: &str = "https://github.com/JacobBanghart/ferrotwin";
@@ -42,6 +43,8 @@ const ICON_BACKGROUND: [u8; 3] = [0x16, 0x57, 0x4A];
 /// What the app takes ferrotwin from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ferrotwin {
+    /// crates.io, at a release: `=<version>`.
+    Version(String),
     /// The repository at a commit.
     Rev(String),
     /// The repository at a release tag.
@@ -71,6 +74,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (dir, starter) = parse(args)?;
     create(&dir, &starter)?;
     let pin = match &starter.ferrotwin {
+        Ferrotwin::Version(version) => format!("ferrotwin {version} from crates.io"),
         Ferrotwin::Rev(rev) => format!("ferrotwin at commit {}", &rev[..rev.len().min(12)]),
         Ferrotwin::Tag(tag) => format!("ferrotwin {tag}"),
         Ferrotwin::Path(path) => format!("ferrotwin from the checkout at {}", path.display()),
@@ -102,6 +106,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(PathBuf, Starter), S
                 id = Some(value);
                 continue;
             }
+            "--version" => Ferrotwin::Version(value),
             "--rev" => Ferrotwin::Rev(value),
             "--tag" => Ferrotwin::Tag(value),
             "--path" => {
@@ -114,15 +119,18 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(PathBuf, Starter), S
             _ => return Err(format!("unknown option {arg}\n{USAGE}")),
         };
         if ferrotwin.replace(pin).is_some() {
-            return Err(format!("one of --rev, --tag and --path\n{USAGE}"));
+            return Err(format!("one of --version, --rev, --tag and --path\n{USAGE}"));
         }
     }
     let dir = dir.ok_or_else(|| USAGE.to_string())?;
     let ferrotwin = match ferrotwin {
         Some(ferrotwin) => ferrotwin,
+        // A CLI from crates.io (its source in cargo's registry) is that release; one built from git
+        // (a checkout, or `cargo install --git`) knows its commit. Anything else is asked.
+        None if from_registry(Path::new(env!("CARGO_MANIFEST_DIR"))) => Ferrotwin::Version(env!("CARGO_PKG_VERSION").to_string()),
         None => Ferrotwin::Rev(own_commit().ok_or_else(|| {
             format!(
-                "which ferrotwin commit is this CLI? Its source ({}) isn't a git checkout: say which with --rev <commit> or --tag <tag>, or --path <a ferrotwin checkout>",
+                "which ferrotwin is this CLI? Its source ({}) is neither from crates.io nor a git checkout: say which with --version <version>, --rev <commit> or --tag <tag>, or --path <a ferrotwin checkout>",
                 env!("CARGO_MANIFEST_DIR")
             )
         })?),
@@ -213,11 +221,27 @@ const JAVA_KEYWORDS: &[&str] = &[
 ];
 
 /// The commit this CLI was built from: its source's, a checkout or the one `cargo install --git`
-/// made (which keeps its .git).
+/// made (which keeps its .git). Only when that repository is ferrotwin's, the CLI at
+/// `crates/ferrotwin-cli` in it: a source inside some other repository (a home directory kept in
+/// git, around cargo's registry) has no commit of ferrotwin's.
 fn own_commit() -> Option<String> {
-    let output = Command::new("git").args(["-C", env!("CARGO_MANIFEST_DIR"), "rev-parse", "HEAD"]).output().ok()?;
-    let commit = String::from_utf8(output.stdout).ok()?.trim().to_owned();
-    (output.status.success() && commit.len() == 40).then_some(commit)
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let git = |args: &[&str]| {
+        let output = Command::new("git").arg("-C").arg(dir).args(args).output().ok()?;
+        output.status.success().then(|| String::from_utf8(output.stdout).ok()).flatten().map(|s| s.trim().to_owned())
+    };
+    let top = PathBuf::from(git(&["rev-parse", "--show-toplevel"])?).canonicalize().ok()?;
+    if dir.join("../..").canonicalize().ok()? != top {
+        return None;
+    }
+    git(&["rev-parse", "HEAD"]).filter(|commit| commit.len() == 40)
+}
+
+/// Whether a crate's source is in cargo's registry cache (`$CARGO_HOME/registry/src/<index>/<crate>-<version>`):
+/// the CLI was installed from crates.io.
+fn from_registry(dir: &Path) -> bool {
+    let mut parts = dir.components().rev().skip(2).map(|c| c.as_os_str());
+    parts.next() == Some("src".as_ref()) && parts.next() == Some("registry".as_ref())
 }
 
 /// Writes the app into `dir`, which must be empty or not there yet.
@@ -264,6 +288,11 @@ fn texts(starter: &Starter) -> Vec<(String, String)> {
 /// same place, commented out.
 fn dependency(ferrotwin: &Ferrotwin) -> String {
     let why = match ferrotwin {
+        Ferrotwin::Version(version) => format!(
+            "# ferrotwin from crates.io, at a release. Every ferrotwin crate is that one exactly (`=`), and so is\n\
+             # the ferrotwin CLI (cargo install --locked ferrotwin-cli --version ={version}): `ferrotwin doctor`\n\
+             # and every build check that. Upgrading: ferrotwin's docs/upgrading.md."
+        ),
         Ferrotwin::Rev(rev) => format!(
             "# ferrotwin from its repository, at one commit. Every ferrotwin crate comes from the same one, and so\n\
              # does the ferrotwin CLI (cargo install --locked --git {REPOSITORY} --rev {rev} ferrotwin-cli):\n\
@@ -289,7 +318,12 @@ fn dependency(ferrotwin: &Ferrotwin) -> String {
 
 /// ferrotwin's docs on GitHub, as of the ferrotwin the app pins (a checkout's: the default branch's).
 fn docs(ferrotwin: &Ferrotwin) -> String {
+    let version_tag;
     let at = match ferrotwin {
+        Ferrotwin::Version(version) => {
+            version_tag = format!("v{version}");
+            version_tag.as_str()
+        }
         Ferrotwin::Rev(rev) => rev.as_str(),
         Ferrotwin::Tag(tag) => tag.as_str(),
         Ferrotwin::Path(_) => "main",
@@ -300,6 +334,7 @@ fn docs(ferrotwin: &Ferrotwin) -> String {
 /// Where the ferrotwin crate `name` comes from, as an inline table.
 fn spec(ferrotwin: &Ferrotwin, name: &str) -> String {
     match ferrotwin {
+        Ferrotwin::Version(version) => format!("\"={version}\""),
         Ferrotwin::Rev(rev) => format!("{{ git = \"{REPOSITORY}\", rev = \"{rev}\" }}"),
         Ferrotwin::Tag(tag) => format!("{{ git = \"{REPOSITORY}\", tag = \"{tag}\" }}"),
         Ferrotwin::Path(checkout) => format!("{{ path = {} }}", toml::Value::String(checkout.join("crates").join(name).display().to_string())),
@@ -413,8 +448,9 @@ mod tests {
         assert!(file(&starter, "README.md").contains(&format!("({REPOSITORY}/blob/d3941a89de7d09e257ab6ff99e97ad444c97c930/docs/getting-started.md)")));
     }
 
-    /// The pin as an outside app writes it: a git dependency at a commit or a tag, with the same
-    /// line for a capability, commented out; or a checkout's crates by path.
+    /// The pin as an outside app writes it: crates.io at a release, exactly; a git dependency at a
+    /// commit or a tag, with the same line for a capability, commented out; or a checkout's crates
+    /// by path.
     #[test]
     fn ferrotwin_pinned_as_an_outside_app_pins_it() {
         let dependencies = |ferrotwin: Ferrotwin| {
@@ -425,16 +461,25 @@ mod tests {
             assert!(manifest.contains_key("workspace"));
             let dependencies = manifest["dependencies"].as_table().unwrap().clone();
             assert_eq!(dependencies["uniffi"].as_str(), Some("=0.33.0"));
-            (dependencies["ferrotwin"].as_table().unwrap().clone(), file(&starter, "Cargo.toml"))
+            (dependencies["ferrotwin"].clone(), file(&starter, "Cargo.toml"))
         };
+        let (ferrotwin, text) = dependencies(Ferrotwin::Version("0.6.0".into()));
+        assert_eq!(ferrotwin.as_str(), Some("=0.6.0"));
+        assert!(text.contains("cargo install --locked ferrotwin-cli --version =0.6.0"));
+        assert!(text.contains("# ferrotwin-links = \"=0.6.0\""));
+        let readme = file(&Starter { ferrotwin: Ferrotwin::Version("0.6.0".into()), ..starter_of("/tmp/my-app", None, None) }, "README.md");
+        assert!(readme.contains(&format!("({REPOSITORY}/blob/v0.6.0/docs/getting-started.md)")));
         let (ferrotwin, text) = dependencies(rev());
+        let ferrotwin = ferrotwin.as_table().unwrap().clone();
         assert_eq!(ferrotwin["git"].as_str(), Some(REPOSITORY));
         assert_eq!(ferrotwin["rev"].as_str(), Some("d3941a89de7d09e257ab6ff99e97ad444c97c930"));
         assert!(text.contains("--rev d3941a89de7d09e257ab6ff99e97ad444c97c930 ferrotwin-cli"));
         assert!(text.contains(&format!("# ferrotwin-links = {{ git = \"{REPOSITORY}\", rev = \"d3941a89de7d09e257ab6ff99e97ad444c97c930\" }}")));
         let (ferrotwin, _) = dependencies(Ferrotwin::Tag("v0.2.0".into()));
+        let ferrotwin = ferrotwin.as_table().unwrap().clone();
         assert_eq!((ferrotwin["git"].as_str(), ferrotwin["tag"].as_str()), (Some(REPOSITORY), Some("v0.2.0")));
         let (ferrotwin, text) = dependencies(Ferrotwin::Path("/src/ferrotwin".into()));
+        let ferrotwin = ferrotwin.as_table().unwrap().clone();
         assert_eq!(ferrotwin["path"].as_str(), Some("/src/ferrotwin/crates/ferrotwin"));
         assert!(text.contains("# ferrotwin-links = { path = \"/src/ferrotwin/crates/ferrotwin-links\" }"));
     }
@@ -454,6 +499,16 @@ mod tests {
         assert_eq!(app, workspace);
     }
 
+    /// crates.io's CLI is the one whose source is in cargo's registry cache; a git checkout's or a
+    /// copy elsewhere isn't.
+    #[test]
+    fn a_cli_from_crates_io_is_known_by_its_source() {
+        assert!(super::from_registry(Path::new("/u/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ferrotwin-cli-0.6.0")));
+        assert!(!super::from_registry(Path::new("/u/.cargo/git/checkouts/ferrotwin-0ab1/c96d867/crates/ferrotwin-cli")));
+        assert!(!super::from_registry(Path::new("/src/ferrotwin/crates/ferrotwin-cli")));
+        assert!(!super::from_registry(Path::new("/tmp/registry/src/ferrotwin-cli-0.6.0")));
+    }
+
     #[test]
     fn the_icon_is_what_ferrotwin_asks_for() {
         let png = image::load_from_memory(&icon()).unwrap();
@@ -468,7 +523,8 @@ mod tests {
         let (dir, starter) = parse(&["/tmp/x/notes", "--name", "Notes", "--tag", "v0.2.0"]).unwrap();
         assert_eq!((dir, starter.name.as_str(), starter.ferrotwin), (PathBuf::from("/tmp/x/notes"), "Notes", Ferrotwin::Tag("v0.2.0".into())));
         assert!(parse(&["a", "b"]).unwrap_err().starts_with("one directory, not two"));
-        assert!(parse(&["a", "--rev", "abc", "--tag", "v1"]).unwrap_err().starts_with("one of --rev, --tag and --path"));
+        assert!(parse(&["a", "--rev", "abc", "--tag", "v1"]).unwrap_err().starts_with("one of --version, --rev, --tag and --path"));
+        assert_eq!(parse(&["a", "--version", "0.6.0"]).unwrap().1.ferrotwin, Ferrotwin::Version("0.6.0".into()));
         assert!(parse(&["a", "--name"]).unwrap_err().starts_with("--name needs a value"));
         assert!(parse(&["a", "--colour", "x"]).unwrap_err().starts_with("unknown option --colour"));
         assert!(parse(&["--rev", "abc"]).unwrap_err().starts_with("usage: ferrotwin new"));
