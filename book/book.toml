@@ -1,0 +1,16 @@
+# The docs site (scripts/docs-site): mdBook over the pages book/SUMMARY.md lists, staged at their
+# repository paths so the links between them work on GitHub and on the site alike.
+[book]
+title = "ferrotwin"
+description = "Mobile screens written once in Rust, shipped as SwiftUI and Jetpack Compose."
+language = "en"
+src = "src"
+
+[output.html]
+site-url = "/ferrotwin/"
+git-repository-url = "https://github.com/JacobBanghart/ferrotwin"
+edit-url-template = "https://github.com/JacobBanghart/ferrotwin/edit/main/{path}"
+no-section-label = true
+
+[output.html.search]
+limit-results = 20

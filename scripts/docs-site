@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The docs site: the pages book/SUMMARY.md lists, built with mdBook into target/docs-site/book.
+#
+#   scripts/docs-site          build it, and check every link and anchor in it resolves
+#   scripts/docs-site serve    build it and serve it at http://localhost:3000 (run it again after an edit)
+#
+# scripts/docs_site.py stages the pages at their repository paths (a link to anything else in the
+# repository becomes its page on GitHub, a link to nothing is an error), then mdBook builds them.
+# The docs workflow runs it on pull requests, and deploys the site to GitHub Pages from main.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+MDBOOK_VERSION=0.5.4
+out=target/docs-site
+if command -v mdbook >/dev/null && mdbook --version 2>/dev/null | grep -qx "mdbook v$MDBOOK_VERSION"; then
+  mdbook() { command mdbook "$@"; }
+else
+  mdbook() { mise exec "mdbook@$MDBOOK_VERSION" -- mdbook "$@"; }
+fi
+case "${1:-build}" in build | serve) ;; *) echo "usage: scripts/docs-site [build|serve]" >&2; exit 2 ;; esac
+python3 -I scripts/docs_site.py stage "$root" "$out"
+case "${1:-build}" in
+  build)
+    mdbook build "$out"
+    python3 -I scripts/docs_site.py finish "$out/book"
+    echo "docs-site: $out/book/index.html"
+    ;;
+  serve)
+    mdbook serve "$out"
+    ;;
+esac

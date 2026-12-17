@@ -1,0 +1,50 @@
+# The docs site (scripts/docs-site): built and link-checked on every pull request, and deployed to
+# GitHub Pages (https://jacobbanghart.github.io/ferrotwin/) from main. It needs only Python and
+# mdBook, so it runs on GitHub-hosted Ubuntu (free for a public repository).
+
+name: docs
+
+# Every push and pull request: the pages link to files anywhere in the repository, and the build
+# takes seconds.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  # Never a deploy half done: only a pull request's older run is cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # scripts/docs-site's version, on the PATH, so the script needn't install mise.
+      - uses: taiki-e/install-action@v2
+        with: { tool: mdbook@0.5.4 }
+      - run: scripts/docs-site
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with: { path: target/docs-site/book }
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -150,7 +150,7 @@ pub const ATTRIBUTES: &[Attribute] = &[
     attr("label", Words, &["Button"], "What screen readers read, instead of the title."),
     attr("bind", Own("a bool field"), &["Toggle"], "The bool it shows and sets. Required."),
     attr("bind", Own("a u32 field, or a held record's"), &["Picker", "Segmented"], "The index of the option chosen, which it shows and sets. Required."),
-    attr("options", Own("[\"…\", t(\"ns:key\"), …], or a Vec<String> field or method"), &["Picker", "Segmented"], "What it chooses between, in order. Required."),
+    attr("options", Own("[\"…\", t(\"ns:key\"), …], or a `Vec<String>` field or method"), &["Picker", "Segmented"], "What it chooses between, in order. Required."),
     attr("bind", Own("an f64 field, or a held record's"), &["Slider"], "The number it shows and sets. Required."),
     attr("min", Number, &["Slider"], "The least it sets; may be negative. Default 0."),
     attr("max", Number, &["Slider"], "The most it sets. Default 1."),

@@ -133,6 +133,8 @@ The full comparison, WaterUI included, and how a screen becomes Compose and Swif
 
 ## Documentation
 
+The user-facing pages are also a website, with search: **https://jacobbanghart.github.io/ferrotwin/**.
+
 | | |
 |---|---|
 | [docs/getting-started.md](docs/getting-started.md) | from nothing to an app on both platforms |
