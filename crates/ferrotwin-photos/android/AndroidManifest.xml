@@ -1,12 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application>
-        <!-- The square cropper: an AppCompat activity, so it needs an AppCompat theme, and not
-             exported, so other apps can't invoke it (as expo-image-picker declares it). -->
+        <!-- The square cropper: an AppCompat activity, so it needs an AppCompat theme (one on the
+             app's colors, res/values/ferrotwin_photos.xml), and not exported, so other apps can't
+             invoke it (as expo-image-picker declares it). -->
         <activity
             android:name="com.canhub.cropper.CropImageActivity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.DayNight"
+            android:theme="@style/Theme.FerrotwinPhotos.Crop"
             tools:replace="android:exported" />
     </application>
 </manifest>

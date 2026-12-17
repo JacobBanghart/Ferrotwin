@@ -8,6 +8,14 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ## [Unreleased]
 
+### Generated code
+
+- `values/twin_splash.xml` and `values-night/twin_splash.xml` have `twin_text` beside `twin_window`: the color of content on the theme's `background` (its `on`, then `on_background`, then `text`; with none, Material's on-surface for a light window and its dark one for a dark window), for an activity the app doesn't draw (ferrotwin-photos' cropper) to take the app's colors and stay readable on them.
+
+### Fixed
+
+- ferrotwin-photos: Android's square cropper is in the app's colors instead of its library's (a white page around the photo, a grey toolbar, a light band behind the status bar in dark mode): its page, bars and toolbar are the theme's `background` and its icons and text `twin_text`, in the mode the app shows, and the bars' icons follow the background's lightness. Its activity's theme is `Theme.FerrotwinPhotos.Crop` (was AppCompat's DayNight), and the crate depends on AppCompat 1.7.0 itself, the version the cropper already brought. Apps change nothing; the crop button's id (`crop_image_menu_crop`) is the same.
+
 ## [0.6.0] - 2026-12-17
 
 ### Breaking

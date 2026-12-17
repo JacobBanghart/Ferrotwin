@@ -18,6 +18,10 @@
 //!
 //! The cropped photo is scaled and written off the UI thread on both platforms.
 //!
+//! Android's cropper takes the app's colors: its page, bars and toolbar are the theme's
+//! `background`, and its toolbar's icons and text the theme's `text`, in light and dark (the
+//! app's chosen appearance, as its own screens follow).
+//!
 //! On Android the picker, the camera and the cropper are other activities (the camera another
 //! app), and the OS may end the app's process while one is up. The answer then comes to a new
 //! process, where the closure that asked is gone: [`on_pick_after_restart`] takes it. Set it in

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material's dark background and text; the app's own win (values/ferrotwin_photos.xml). -->
+    <color name="twin_window">#141218</color>
+    <color name="twin_text">#E6E0E9</color>
+
+    <!-- Light bar icons on the usual dark background (values/ferrotwin_photos.xml). -->
+    <style name="Theme.FerrotwinPhotos.Crop" parent="Theme.FerrotwinPhotos.CropBase">
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The navigation bar on the app's background too, with dark icons (values-night-v27: light),
+         from Android 8.1, the first that has dark icons for it; below, it stays the platform's
+         dark bar, which its white icons read on. -->
+    <style name="Theme.FerrotwinPhotos.Crop" parent="Theme.FerrotwinPhotos.CropBase">
+        <item name="android:navigationBarColor">@color/twin_window</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
