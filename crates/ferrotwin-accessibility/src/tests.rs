@@ -150,6 +150,8 @@ struct Fake {
     shots: Mutex<Vec<A11yShot>>,
     /// When each screenshot reached the platform.
     shot_times: Mutex<Vec<std::time::Instant>>,
+    /// Every edge glow asked of the adapter, in order.
+    glows: Mutex<Vec<Option<u32>>>,
 }
 
 fn shot(window_id: i32) -> A11yShot {
@@ -231,6 +233,9 @@ impl AccessibilityPlatform for Fake {
             accessibility_screenshot_finished(id, answer);
         });
     }
+    fn edge_glow(&self, color: Option<u32>) {
+        self.glows.lock().unwrap().push(color);
+    }
 }
 
 fn install() -> Arc<Fake> {
@@ -238,6 +243,48 @@ fn install() -> Arc<Fake> {
     install_accessibility_platform(fake.clone());
     *READABLE.lock().unwrap() = None;
     fake
+}
+
+/// Hides the glow and drops the connections queued for a handler no test set.
+fn glow_done() {
+    edge_glow(None);
+    EVENTS.lock().unwrap_or_else(PoisonError::into_inner).waiting_connected.clear();
+}
+
+#[test]
+fn the_edge_glow_reaches_the_adapter_and_comes_back_after_a_reconnect() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let fake = install();
+    edge_glow(Some(0xff35c9a4));
+    edge_glow(None);
+    accessibility_connected(true);
+    assert_eq!(*fake.glows.lock().unwrap(), vec![Some(0xff35c9a4), None], "nothing to restore");
+    edge_glow(Some(0xff35c9a4));
+    accessibility_connected(true);
+    assert_eq!(fake.glows.lock().unwrap()[2..], [Some(0xff35c9a4), Some(0xff35c9a4)]);
+    glow_done();
+}
+
+#[test]
+fn a_disconnect_leaves_the_glow_alone() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    let fake = install();
+    edge_glow(Some(0x80ffffff));
+    accessibility_connected(false);
+    assert_eq!(*fake.glows.lock().unwrap(), vec![Some(0x80ffffff)], "nothing asked on a disconnect");
+    glow_done();
+}
+
+#[test]
+fn a_glow_asked_before_the_adapter_shows_once_it_connects() {
+    let _serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+    *PLATFORM.write().unwrap_or_else(PoisonError::into_inner) = None;
+    edge_glow(Some(0xff35c9a4));
+    let fake = install();
+    assert!(fake.glows.lock().unwrap().is_empty(), "installing alone shows nothing");
+    accessibility_connected(true);
+    assert_eq!(*fake.glows.lock().unwrap(), vec![Some(0xff35c9a4)]);
+    glow_done();
 }
 
 #[test]
@@ -450,6 +497,7 @@ fn a_screenshot_that_never_comes_back_times_out() {
             0
         }
         fn screenshot(&self, _: u64, _: i32, _: u32, _: A11yImageFormat) {}
+        fn edge_glow(&self, _: Option<u32>) {}
     }
     install_accessibility_platform(Arc::new(Silent));
     let result = screenshot(3, 1600, A11yImageFormat::Png, Duration::from_millis(50));

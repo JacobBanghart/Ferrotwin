@@ -64,7 +64,7 @@ Setting `enabled_accessibility_services` replaces the list: include the services
 | `top_app_window(&windows, skip_own)` | the top activity window, past the app's own (a voice card) |
 | `tree(window_id)`, `top_tree() -> Result<A11yTree, A11yError>` | a copy of a readable window's nodes (depth first, `parent` indices; 40 deep, 5,000 nodes at most) |
 | `refresh(&tree, index) -> Result<A11yNode, _>` | one node read again |
-| `perform(tree.id, index, A11yAction)` | `Click`, `LongClick`, `SetText { text }`, `ScrollForward`, `ScrollBackward`, `Focus` |
+| `perform(tree.id, index, A11yAction)` | `Click`, `LongClick`, `SetText { text }`, `ScrollForward`, `ScrollBackward`, `Focus`, `ImeEnter` (the keyboard's Enter on a focused box: search, go, send; Android 11+, `Refused` before) |
 | `gesture(A11yGesture, answer)`, `gesture_wait(A11yGesture, timeout)` | `Tap { x, y, duration_ms }`, `Drag { …, duration_ms, hold_ms }`; `scroll_drag(list_bounds, toward_start)` makes the drag VMA scrolls chats with |
 | `global_action(A11yGlobalAction)` | `Back`, `Home`, `Recents`, `Notifications`, `QuickSettings` |
 | `device_state() -> A11yDeviceState` | `screen_on`, `locked` (no service needed) |
@@ -72,6 +72,22 @@ Setting `enabled_accessibility_services` replaces the list: include the services
 | `on_button(Fn())` | the accessibility button's presses |
 | `screenshot(window_id, max_long_edge, A11yImageFormat, timeout) -> Result<A11yScreenshot, _>` | one readable window's pixels, scaled and encoded (`Jpeg { quality }` or `Png`); needs `screenshots = true` (below) |
 | `tap_gesture(x, y)` | the `Tap` gesture of a plain tap at a point (`TAP_MILLIS`) |
+| `edge_glow(Option<u32>)` | a glow breathing around the screen's edge in a color (`0xAARRGGBB`) while the app is at work, or None to hide it (below) |
+
+## The edge glow
+
+`edge_glow(Some(color))` shows that the app is at work, whatever app is on screen: rings in
+`color` fading inward from the screen's edge, following its rounded corners, slowly breathing.
+`edge_glow(None)` hides it. It's an accessibility overlay (`TYPE_ACCESSIBILITY_OVERLAY`), so it
+needs no permission beyond the service, and:
+
+- touches pass through it and it never takes focus;
+- Android leaves it out of every service's windows, so `windows()`, trees and TalkBack never
+  see it;
+- window screenshots never include it: on Android 14+ they're of the window alone, and on 11 to
+  13, where they're cut from the display, it's hidden for the few frames the screenshot takes
+  (so it blinks off for each one, and screenshots taken back to back make it flicker);
+- it shows only while the service is on, and comes back when the service reconnects.
 
 ## Screenshots
 

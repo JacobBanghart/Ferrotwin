@@ -4,24 +4,34 @@ import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.Application
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.Choreographer
 import android.view.Display
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
 import dev.ferrotwin.runtime.TwinRuntime
 import java.io.ByteArrayOutputStream
@@ -61,6 +71,8 @@ object TwinAccessibility {
     @Volatile private var chosen: Set<String>? = null
 
     internal val changes = AtomicLong()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun install(application: Application) {
         app = application
@@ -147,7 +159,12 @@ object TwinAccessibility {
                 val nodes = ArrayList<AccessibilityNodeInfo>()
                 val copies = ArrayList<A11yNode>()
                 val truncated = copy(root, null, 0, nodes, copies)
-                val own = windows.filter { it.root?.packageName?.toString() == app.packageName }.map { bounds(it) }
+                // The app's own windows. Android leaves the edge glow out of getWindows() (it takes no
+                // touches), but should a version list it, it covers everything and hides nothing.
+                val own = windows
+                    .filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
+                    .filter { it.root?.packageName?.toString() == app.packageName }
+                    .map { bounds(it) }
                 val id = keep(Kept(packageName, nodes, copies))
                 A11yRead.Tree(A11yTree(id.toULong(), windowId, packageName, copies, own, truncated))
             }.getOrElse { failed(it) }
@@ -182,6 +199,8 @@ object TwinAccessibility {
                     A11yAction.ScrollForward -> live.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     A11yAction.ScrollBackward -> live.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
                     A11yAction.Focus -> live.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    A11yAction.ImeEnter -> Build.VERSION.SDK_INT >= 30 &&
+                        live.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                 }
                 if (done) null else A11yError.Refused
             }.getOrElse { A11yError.Failed(it.toString()) }
@@ -214,6 +233,10 @@ object TwinAccessibility {
         )
 
         override fun changeCount(): ULong = changes.get().toULong()
+
+        override fun edgeGlow(color: UInt?) {
+            mainHandler.post { service?.glow(color?.toInt()) }
+        }
 
         override fun screenshot(id: ULong, windowId: Int, maxLongEdge: UInt, format: A11yImageFormat) {
             fun answer(shot: A11yShot) = accessibilityScreenshotFinished(id, shot)
@@ -373,7 +396,75 @@ class TwinAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    private val main = Handler(Looper.getMainLooper())
+    private var glow: EdgeGlow? = null
+
+    /** A glow is up: read off the main thread, so a screenshot without one needn't wait for it. */
+    @Volatile private var glowing = false
+
+    /** Screenshots under way that hid the glow; it shows again when the last is in. */
+    private var hiding = 0
+
+    /** The edge glow in `color` (ARGB), or none. On the main thread. */
+    internal fun glow(color: Int?) {
+        val wm = getSystemService(WindowManager::class.java) ?: return
+        if (color == null) {
+            glow?.let { it.stop(); runCatching { wm.removeView(it) } }
+            glow = null
+            glowing = false
+            return
+        }
+        val view = glow ?: run {
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            )
+            if (Build.VERSION.SDK_INT >= 30) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            val v = EdgeGlow(this)
+            if (hiding > 0) v.visibility = View.INVISIBLE
+            // Not shown (and nothing animating) unless the window was added.
+            runCatching { wm.addView(v, lp) }.onFailure {
+                Log.w(TAG, "ferrotwin-accessibility: edge glow: $it")
+                return
+            }
+            glowing = true
+            v.also { glow = it }
+        }
+        view.show(color)
+    }
+
+    /**
+     * Runs `shoot` with the edge glow hidden, from the main thread; `shoot` calls its argument, on
+     * any thread, once the screenshot is in. Without a glow `shoot` runs at once, on this thread.
+     */
+    internal fun withoutGlow(shoot: (shown: () -> Unit) -> Unit) {
+        if (!glowing) return shoot {}
+        main.post {
+            val shown: () -> Unit = { main.post { if (--hiding == 0) glow?.visibility = View.VISIBLE } }
+            if (glow == null) return@post shoot {}
+            hiding++
+            glow?.visibility = View.INVISIBLE
+            // A few frames, so the display the shot copies no longer has it.
+            val frames = Choreographer.getInstance()
+            frames.postFrameCallback {
+                frames.postFrameCallback { frames.postFrameCallback { shoot(shown) } }
+            }
+        }
+    }
+
     private fun disconnect() {
+        // This instance's own glow, whichever instance is current.
+        glow(null)
         if (TwinAccessibility.service !== this) return
         TwinAccessibility.service = null
         TwinAccessibility.forgetTrees()
@@ -459,7 +550,26 @@ internal object Screenshots {
         if (Build.VERSION.SDK_INT >= 34) {
             service.takeScreenshotOfWindow(windowId, worker, callback)
         } else {
-            service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, callback)
+            // A display shot would have the edge glow in it (and a secure window's black framed by
+            // it, so not all black): hidden while the shot is taken.
+            service.withoutGlow { shown ->
+                // On the main thread, or the caller's when no glow is up: a throw answers here.
+                runCatching { service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        shown()
+                        callback.onSuccess(result)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        shown()
+                        callback.onFailure(errorCode)
+                    }
+                }) }.onFailure {
+                    shown()
+                    Log.w(TAG, "ferrotwin-accessibility: screenshot: $it")
+                    answer(A11yShot.Error(A11yError.Failed(it.toString())))
+                }
+            }
         }
     }
 
@@ -480,6 +590,10 @@ internal object Screenshots {
         val black = Paint().apply { color = Color.BLACK }
         for (above in windows) {
             if (above.id == window.id || above.layer <= window.layer) continue
+            // Android leaves the edge glow out of getWindows(), and take() hides it for the shot;
+            // should a version list it anyway, it hides nothing: never black it out.
+            if (above.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                above.root?.packageName?.toString() == TwinAccessibility.app.packageName) continue
             val a = Rect().also(above::getBoundsInScreen)
             if (Rect.intersects(a, r)) canvas.drawRect(a, black)
         }
@@ -532,5 +646,57 @@ internal object Screenshots {
         )
         scaled.recycle()
         return A11yShot.Image(shot)
+    }
+}
+
+/**
+ * A glow around the screen's edge that breathes slowly: rings fading inward from the edge, with
+ * the screen's rounded corners. Drawn only; it takes no touches.
+ */
+internal class EdgeGlow(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val density = context.resources.displayMetrics.density
+    private var color = Color.TRANSPARENT
+
+    // The breath is the view's alpha, so the rings are drawn once, not every frame.
+    private val breath = ObjectAnimator.ofFloat(this, View.ALPHA, 0.55f, 1f).apply {
+        duration = 1400
+        repeatMode = ValueAnimator.REVERSE
+        repeatCount = ValueAnimator.INFINITE
+    }
+
+    init {
+        // Nothing here for TalkBack or any service to read.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    fun show(color: Int) {
+        if (color != this.color) {
+            this.color = color
+            invalidate()
+        }
+        if (!breath.isStarted) breath.start()
+    }
+
+    fun stop() = breath.cancel()
+
+    // The rings barely overlap: no offscreen layer for the alpha every frame.
+    override fun hasOverlappingRendering() = false
+
+    override fun onDraw(canvas: Canvas) {
+        val rings = 10
+        val ring = 2.2f * density
+        val corner = 36f * density
+        paint.strokeWidth = ring
+        val box = RectF()
+        for (i in 0 until rings) {
+            val fade = 1f - i.toFloat() / rings
+            val alpha = (Color.alpha(color) * fade * fade).toInt().coerceIn(0, 255)
+            paint.color = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+            val inset = ring * (i + 0.5f)
+            box.set(inset, inset, width - inset, height - inset)
+            val r = (corner - inset).coerceAtLeast(0f)
+            canvas.drawRoundRect(box, r, r, paint)
+        }
     }
 }
