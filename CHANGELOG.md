@@ -14,6 +14,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Added
 
+- Capability metadata `ios-libraries`: system libraries the app links on iOS (`-l<name>`), `c++` for C++ inside a capability's Rust.
 - A capability's `ios-entitlements` takes a table of key → value besides its list of keys: `true`, a string, a list of strings, `{ setting = "key" }` from its ferrotwin.toml section, or `{ debug = …, release = … }` (`aps-environment`). An archive signed by a named distribution profile (`[ios] profile`, `export` not `development`) gets the `release` values in `<App>.release.entitlements`; automatic signing keeps Debug's, which exporting for distribution re-signs, and `ferrotwin doctor` checks the provisioning profile grants each value, not only each key. Apps whose capabilities list keys generate what they did.
 - A capability's `ios-features.<feature>` is also a Swift compilation condition when the app turns the feature on: `FERROTWIN_<NAME>_<FEATURE>` (`FERROTWIN_CONTACTS_ADDRESS_BOOK`), in the target's `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, so a capability's Swift can leave out what only that feature needs with `#if`. Apps whose capabilities have none generate the project.yml they did.
 - A capability's `ios/Info.plist` (and `ios/Info.<feature>.plist`, used only with that Cargo feature on): a plist fragment merged into the app's Info.plist, for the keys `ios-info` can't write (arrays and dictionaries such as `UIBackgroundModes`, `BGTaskSchedulerPermittedIdentifiers`, `LSApplicationQueriesSchemes`). Arrays gain the entries they lack, once each, dictionaries merge, and one key with two values is an error naming who gave each. `$(ferrotwin:<key>)` takes text from the capability's ferrotwin.toml section, and `$(ferrotwin-each:<key>)` in an array makes one entry per item of a list there. Apps whose capabilities have none generate what they did. docs/contributing/capabilities.md says how.
@@ -41,10 +42,12 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
+- ferrotwin-whisper links on iOS: whisper.cpp needs libc++ and Accelerate, which the app didn't link (`ios-libraries = ["c++"]`, `ios-frameworks = ["Accelerate"]`). examples/voice built for Android only until CI's iOS builds.
 - ferrotwin-contacts (#7): an app with `default-features = false` (only `pick_phone`) no longer compiles CNContactStore into its iOS binary, which App Store Connect rejected without NSContactsUsageDescription (ITMS-90683). Not yet confirmed by an upload: keep the string in `[ios] info` until a build without it passes App Store Connect.
 
 ### Maintainers
 
+- iOS CI (`.github/workflows/ios.yml`): every example and `ferrotwin new`'s app built for the simulator on GitHub's macOS runners (free now that the repository is public; decision M2), on main, tags, monthly and on pull requests labeled `ios`. examples/notes' binary is checked for no CNContactStore reference, the App Store's ITMS-90683 trigger (#7), and examples/capabilities' for one.
 - CI runs clippy (`scripts/verify clippy`): `cargo clippy --workspace --all-targets` with every warning an error. The workspace allows `type_complexity` (`[workspace.lints.clippy]`, which each member takes with `[lints] workspace = true`), and the DSL's expansion-time enums allow `large_enum_variant`; the 57 findings clippy 1.100 had are fixed, most of them nested `if`s written as let-chains.
 - .gitattributes (#13): the goldens count as generated (out of GitHub's language stats, collapsed in a PR's diff), and the platforms' hand-written Kotlin and Swift stay out of the language stats.
 - The docs site (#45): https://jacobbanghart.github.io/ferrotwin/, mdBook over the user-facing pages (getting started, using ferrotwin, how it works, the reference, versioning, upgrading, the changelog) at their repository paths, so links between them work on GitHub and on the site; a link to any other file goes to its GitHub page. `scripts/docs-site` builds it and fails on a broken link or anchor, or a reference page book/SUMMARY.md doesn't list; the docs workflow runs it on pull requests and deploys from main.

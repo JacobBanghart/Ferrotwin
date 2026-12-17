@@ -410,6 +410,9 @@ pub struct CapabilityMeta {
     pub ios_delegate: Option<String>,
     #[serde(default)]
     pub ios_frameworks: Vec<String>,
+    /// System libraries the app links (`-l<name>`): `c++` for C++ inside its Rust (whisper.cpp).
+    #[serde(default)]
+    pub ios_libraries: Vec<String>,
     #[serde(default)]
     pub ios_entitlements: crate::entitlements::IosEntitlements,
     /// Info.plist key → key in the capability's ferrotwin.toml section (a usage description).
