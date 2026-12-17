@@ -19,6 +19,11 @@ puts its native side into the generated projects. An app installs one by adding 
 `Cargo.toml`. That's the whole install. A capability that's only in `[dev-dependencies]` (for its
 types in a test fake) stays out of the app.
 
+A capability can live outside this repository too, as a crate of its own. It depends on
+`ferrotwin = "0.6"` (a caret, not ferrotwin's own `=`, so an app can move to the next patch
+release without waiting for it), names its own `repository`, and `ferrotwin doctor` doesn't count
+it among ferrotwin's crates, which must all be one release.
+
 ```
 app's Rust ──► ferrotwin_haptics::play(Haptic::Warning)          the Rust API (src/lib.rs)
                     │  PLATFORM: RwLock<Option<Arc<dyn HapticsPlatform>>>

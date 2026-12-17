@@ -45,12 +45,15 @@ is breaking: docs/versioning.md's table, and `scripts/semver-check` for the Rust
      ios workflow runs it on each push to main, so check that its run on the commit you release
      from passed (or start it by hand on a branch). Simulator flows still need a Mac.
 4. Push: `git push origin main v0.6.0` (the script prints it). CI runs on main.
-5. Publish, on the tag: `git switch --detach v0.6.0`, then `CARGO_REGISTRY_TOKEN=… scripts/publish
-   0.6.0`. It runs `cargo publish --workspace` over `crates/` (the examples are `publish = false`),
-   which packages each crate, builds it from the package and uploads it, in dependency order.
-   Crates already up at that version are skipped, so after a failure (a network error, crates.io's
-   rate limit on new crates) run it again. `DRY_RUN=1 scripts/publish 0.6.0` does all but the
-   upload, without a token. The token needs the publish-new and publish-update scopes.
+5. Publish, on the tag: `git switch --detach v0.6.0`, then `DRY_RUN=1 scripts/publish 0.6.0`
+   (`cargo publish --workspace --dry-run` over `crates/`: each crate packaged and built from its
+   package, nothing uploaded, no token), then `NO_VERIFY=1 CARGO_REGISTRY_TOKEN=… scripts/publish
+   0.6.0`, which uploads them one at a time, each after the crates it depends on. Crates already up
+   at that version are skipped, so after a failure run it again. crates.io limits how fast new
+   crates (a first version) go up, past a few at once one every several minutes; the script waits
+   and tries again, so a release that adds many new crates takes hours, while the docs on main
+   already name it. Ask help@crates.io for a raise beforehand to skip that. The token needs the
+   publish-new and publish-update scopes.
 6. Check the release from outside: `cargo install --locked ferrotwin-cli --version =0.6.0`, then
    `ferrotwin new` a scratch app (it pins `=0.6.0` from crates.io), `ferrotwin doctor` and
    `ferrotwin build android`.

@@ -400,8 +400,8 @@ capabilities') are an error.
 
 ## Capabilities
 
-What the phone does beyond the screen comes from capability crates. Depend on one, from the same
-tag as ferrotwin, and call its Rust API; the CLI puts its Android and iOS side, permissions and
+What the phone does beyond the screen comes from capability crates. Depend on one, of the same
+release as ferrotwin, and call its Rust API; the CLI puts its Android and iOS side, permissions and
 entitlements into the generated projects.
 
 ```toml
@@ -562,10 +562,10 @@ simulator says which app is faster and by about how much, a phone says how fast.
 
 ## Upgrading ferrotwin
 
-Releases are tags; [CHANGELOG.md](../CHANGELOG.md) says what each one changes, with a **Breaking**
+Releases are on crates.io (and tagged in git); [CHANGELOG.md](../CHANGELOG.md) says what each one changes, with a **Breaking**
 group that says what your app must change. [docs/versioning.md](versioning.md) is what counts as
 breaking (the view language, theme.toml and ferrotwin.toml keys, test IDs, capability traits, CLI
-flags, minimum SDKs). To upgrade: change the tag on every ferrotwin crate, install that tag's CLI,
+flags, minimum SDKs). To upgrade: change the version on every ferrotwin crate, install that release's CLI,
 then follow [docs/upgrading.md](upgrading.md) (doctor, read what changed in the generated code,
 build both platforms, run your UI tests).
 

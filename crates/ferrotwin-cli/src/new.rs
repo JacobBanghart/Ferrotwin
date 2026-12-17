@@ -125,9 +125,15 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(PathBuf, Starter), S
     let dir = dir.ok_or_else(|| USAGE.to_string())?;
     let ferrotwin = match ferrotwin {
         Some(ferrotwin) => ferrotwin,
-        // A CLI built from git (a checkout, or `cargo install --git`) knows its commit; one from
-        // crates.io (no git around its source) is that release.
-        None => own_commit().map_or_else(|| Ferrotwin::Version(env!("CARGO_PKG_VERSION").to_string()), Ferrotwin::Rev),
+        // A CLI from crates.io (its source in cargo's registry) is that release; one built from git
+        // (a checkout, or `cargo install --git`) knows its commit. Anything else is asked.
+        None if from_registry(Path::new(env!("CARGO_MANIFEST_DIR"))) => Ferrotwin::Version(env!("CARGO_PKG_VERSION").to_string()),
+        None => Ferrotwin::Rev(own_commit().ok_or_else(|| {
+            format!(
+                "which ferrotwin is this CLI? Its source ({}) is neither from crates.io nor a git checkout: say which with --version <version>, --rev <commit> or --tag <tag>, or --path <a ferrotwin checkout>",
+                env!("CARGO_MANIFEST_DIR")
+            )
+        })?),
     };
     let starter = starter(&dir, name, id, ferrotwin)?;
     Ok((dir, starter))
@@ -215,11 +221,27 @@ const JAVA_KEYWORDS: &[&str] = &[
 ];
 
 /// The commit this CLI was built from: its source's, a checkout or the one `cargo install --git`
-/// made (which keeps its .git).
+/// made (which keeps its .git). Only when that repository is ferrotwin's, the CLI at
+/// `crates/ferrotwin-cli` in it: a source inside some other repository (a home directory kept in
+/// git, around cargo's registry) has no commit of ferrotwin's.
 fn own_commit() -> Option<String> {
-    let output = Command::new("git").args(["-C", env!("CARGO_MANIFEST_DIR"), "rev-parse", "HEAD"]).output().ok()?;
-    let commit = String::from_utf8(output.stdout).ok()?.trim().to_owned();
-    (output.status.success() && commit.len() == 40).then_some(commit)
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let git = |args: &[&str]| {
+        let output = Command::new("git").arg("-C").arg(dir).args(args).output().ok()?;
+        output.status.success().then(|| String::from_utf8(output.stdout).ok()).flatten().map(|s| s.trim().to_owned())
+    };
+    let top = PathBuf::from(git(&["rev-parse", "--show-toplevel"])?).canonicalize().ok()?;
+    if dir.join("../..").canonicalize().ok()? != top {
+        return None;
+    }
+    git(&["rev-parse", "HEAD"]).filter(|commit| commit.len() == 40)
+}
+
+/// Whether a crate's source is in cargo's registry cache (`$CARGO_HOME/registry/src/<index>/<crate>-<version>`):
+/// the CLI was installed from crates.io.
+fn from_registry(dir: &Path) -> bool {
+    let mut parts = dir.components().rev().skip(2).map(|c| c.as_os_str());
+    parts.next() == Some("src".as_ref()) && parts.next() == Some("registry".as_ref())
 }
 
 /// Writes the app into `dir`, which must be empty or not there yet.
@@ -475,6 +497,16 @@ mod tests {
         // CMake builds ferrotwin-whisper's whisper.cpp: an app that uses it adds it (its reference page).
         workspace.remove("cmake");
         assert_eq!(app, workspace);
+    }
+
+    /// crates.io's CLI is the one whose source is in cargo's registry cache; a git checkout's or a
+    /// copy elsewhere isn't.
+    #[test]
+    fn a_cli_from_crates_io_is_known_by_its_source() {
+        assert!(super::from_registry(Path::new("/u/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ferrotwin-cli-0.6.0")));
+        assert!(!super::from_registry(Path::new("/u/.cargo/git/checkouts/ferrotwin-0ab1/c96d867/crates/ferrotwin-cli")));
+        assert!(!super::from_registry(Path::new("/src/ferrotwin/crates/ferrotwin-cli")));
+        assert!(!super::from_registry(Path::new("/tmp/registry/src/ferrotwin-cli-0.6.0")));
     }
 
     #[test]

@@ -147,4 +147,9 @@ The user-facing pages are also a website, with search: **https://jacobbanghart.g
 | [CONTRIBUTING.md](CONTRIBUTING.md) | working on ferrotwin: building, the checks, adding an element |
 | [docs/contributing/](docs/contributing/README.md) | adding a capability, and a spec for each missing one |
 
-Apps on ferrotwin live in their own repositories and pin ferrotwin by commit.
+Apps on ferrotwin live in their own repositories and pin a ferrotwin release
+([docs/versioning.md](docs/versioning.md)).
+
+## License
+
+MIT or Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
