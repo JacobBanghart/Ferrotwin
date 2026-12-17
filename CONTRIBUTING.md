@@ -114,6 +114,11 @@ These are the conventions the code and docs already follow:
 - **Docs are plain and short.** They use concrete examples and numbers that were measured, not
   estimated. The README has the overview, docs/ has the details, and docs/reference/elements.md is
   generated. Never hand-edit it.
+- **No other project's name.** ferrotwin is a framework: code, comments, docs, examples, test
+  data, commit messages and PR text name no app built on it, nobody's private project, and no
+  one's own machine (paths in their home directory, host names, device names). Say what the thing is instead: "a stand-in chat app",
+  "an assistant", "measured on API 36". Where a real identifier must stay (an example that drives
+  another app by its package name), it's the identifier alone, never a story about its app.
 - **What an app sees goes in the CHANGELOG** under `## [Unreleased]`, in its group: Breaking,
   Added, Changed, Generated code, Platforms, Fixed, Maintainers (docs/releasing.md). A **Breaking**
   entry says what an app must change. docs/versioning.md's table decides what's breaking.
