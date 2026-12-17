@@ -53,9 +53,9 @@ scripts/verify ios                                                    # on a Mac
 
 **CI** (`.github/workflows/ci.yml`) runs `rust clippy editor swift`, then `semver-check` as advice, then
 `android`, on a self-hosted runner. Pushes that only change docs don't run it. **iOS CI**
-(`.github/workflows/ios.yml`) builds every example and `ferrotwin new`'s app for the simulator on GitHub's macOS runners, on
-main and on PRs with the `ios` label: add it when you touch Swift, the iOS project or a crate's
-`ios/`.
+(`.github/workflows/ios.yml`) builds every example and `ferrotwin new`'s app for the simulator on
+GitHub's macOS runners, on main and on PRs with the `ios` label: add it when you touch Swift, the
+iOS project or a crate's `ios/`.
 
 **Goldens.** Every example's generated Compose and SwiftUI is checked in under
 `crates/ferrotwin-dsl/tests/golden/examples/<app>/`, so a change to an emitter shows as a diff of what
