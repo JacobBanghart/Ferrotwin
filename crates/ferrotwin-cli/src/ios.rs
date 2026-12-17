@@ -111,15 +111,7 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         let _ = std::fs::remove_file(out.join(format!("{product}.release.entitlements")));
     }
 
-    let mut frameworks = vec!["Metal".to_string(), "QuartzCore".to_string()];
-    for framework in project.capabilities.iter().flat_map(|c| &c.meta.ios_frameworks) {
-        if !frameworks.contains(framework) {
-            frameworks.push(framework.clone());
-        }
-    }
-    let ldflags: Vec<String> = std::iter::once(format!("'-l{}'", project.lib))
-        .chain(frameworks.iter().flat_map(|f| ["'-framework'".to_string(), format!("'{f}'")]))
-        .collect();
+    let ldflags = ldflags(project);
     let target_dir = project.target_dir.display();
     // What the capabilities ask the app's Info.plist for (usage descriptions), from ferrotwin.toml.
     let mut info_settings = String::new();
@@ -212,7 +204,7 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
         version = app.version,
         build = app.build,
         name = project.words(&app.name, None)?.replace('"', "\\\""),
-        ldflags = ldflags.join(", "),
+        ldflags = ldflags,
         shape_settings = shape.settings(project.config.app.orientation)?,
         device = TARGETS[0],
         simulator = TARGETS[1],
@@ -388,6 +380,31 @@ impl crate::plist::Settings for FragmentSettings<'_> {
             )
         })
     }
+}
+
+/// OTHER_LDFLAGS: the app's library, then the frameworks (the runtime's Metal and QuartzCore, then
+/// each capability's `ios-frameworks`) and the system libraries (`ios-libraries`, `c++` for C++
+/// inside) the capabilities link, each once.
+fn ldflags(project: &Project) -> String {
+    let mut frameworks = vec!["Metal".to_string(), "QuartzCore".to_string()];
+    let mut libraries: Vec<String> = Vec::new();
+    for capability in &project.capabilities {
+        for framework in &capability.meta.ios_frameworks {
+            if !frameworks.contains(framework) {
+                frameworks.push(framework.clone());
+            }
+        }
+        for library in &capability.meta.ios_libraries {
+            if !libraries.contains(library) {
+                libraries.push(library.clone());
+            }
+        }
+    }
+    std::iter::once(format!("'-l{}'", project.lib))
+        .chain(frameworks.iter().flat_map(|f| ["'-framework'".to_string(), format!("'{f}'")]))
+        .chain(libraries.iter().map(|l| format!("'-l{l}'")))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The target's `SWIFT_ACTIVE_COMPILATION_CONDITIONS` line, for `#if FERROTWIN_<NAME>_<FEATURE>`
@@ -1112,6 +1129,19 @@ mod tests {
         let setting = |app: &str| super::swift_conditions_setting(&crate::project::Project::load(&examples.join(app)).unwrap());
         assert_eq!(setting("capabilities"), "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']\n");
         assert_eq!(setting("notes"), "");
+    }
+
+    /// ferrotwin-whisper's whisper.cpp is C++ on Accelerate: an app with it links libc++ and the
+    /// framework; one without links neither.
+    #[test]
+    fn ldflags_add_the_capabilities_frameworks_and_libraries() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let flags = |app: &str| super::ldflags(&crate::project::Project::load(&examples.join(app)).unwrap());
+        let voice = flags("voice");
+        assert!(voice.starts_with("'-lvoice', '-framework', 'Metal', '-framework', 'QuartzCore'"), "{voice}");
+        assert!(voice.contains("'-framework', 'Accelerate'") && voice.ends_with("'-lc++'"), "{voice}");
+        let notes = flags("notes");
+        assert!(!notes.contains("Accelerate") && !notes.contains("c++"), "{notes}");
     }
 
     use super::{app_delegate, app_swift, header_keywords, release_configs, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};

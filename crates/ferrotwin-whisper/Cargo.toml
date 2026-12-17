@@ -14,6 +14,9 @@ whisper-rs = { version = "=0.16.0", features = ["log_backend"] }
 name = "whisper"
 # whisper.cpp is C++: the app's library needs the NDK's libc++_shared.so beside it.
 android-cxx-shared = true
+# The same C++ on iOS: libc++, and ggml's BLAS and vDSP calls (Accelerate).
+ios-frameworks = ["Accelerate"]
+ios-libraries = ["c++"]
 
 [lints]
 workspace = true
