@@ -1,5 +1,6 @@
 // ferrotwin-contacts on iOS: CNContactPickerViewController (no permission: it runs out of process),
-// for a contact (pick) or one of their phone numbers (pick_phone).
+// for a contact (pick) or one of their phone numbers (pick_phone); with the address-book feature,
+// CNContactStore for the permission and find.
 
 import ContactsUI
 import UIKit
@@ -80,6 +81,10 @@ final class TwinContacts: NSObject, ContactsPlatform, CNContactPickerDelegate, U
     }
 
     // Lookup by name: CNContactStore, which needs the contacts permission (the picker doesn't).
+    // Compiled only with the address-book feature (the CLI's FERROTWIN_CONTACTS_ADDRESS_BOOK): App
+    // Store Connect rejects an app whose binary reaches CNContactStore without
+    // NSContactsUsageDescription, which an app that only picks numbers doesn't have.
+#if FERROTWIN_CONTACTS_ADDRESS_BOOK
 
     private let store = CNContactStore()
     private let lookups = DispatchQueue(label: "ferrotwin-contacts")
@@ -124,4 +129,16 @@ final class TwinContacts: NSObject, ContactsPlatform, CNContactPickerDelegate, U
             }
         }
     }
+#else
+    // Without the feature Rust has no permission, request_permission or find to call these.
+    func permission() -> ContactsPermission { .denied }
+
+    func requestPermission() {
+        contactsPermissionAnswered(permission: .denied)
+    }
+
+    func find(id: UInt64, name: String) {
+        contactsFound(id: id, matches: [], error: .unavailable)
+    }
+#endif
 }

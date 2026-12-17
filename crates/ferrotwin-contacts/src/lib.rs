@@ -12,7 +12,8 @@
 //! [`permission`], [`request_permission`]) is the `address-book` feature, on by default: it adds
 //! READ_CONTACTS and WRITE_CONTACTS to the Android manifest and needs `[contacts]
 //! contacts-reason` for iOS. An app that only calls `pick_phone` turns it off
-//! (`default-features = false`), and its manifest and Info.plist ask for nothing.
+//! (`default-features = false`): its manifest and Info.plist ask for nothing, and its iOS binary
+//! has no CNContactStore in it, which App Store Connect would otherwise want a usage string for.
 //!
 //! One picker at a time: a `pick` while one is showing (a double tap) shows nothing and answers
 //! [`Pick::Cancelled`] at once; the picker that's up keeps its answer.

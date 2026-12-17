@@ -15,6 +15,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 ### Added
 
 - A capability's `ios-entitlements` takes a table of key → value besides its list of keys: `true`, a string, a list of strings, `{ setting = "key" }` from its ferrotwin.toml section, or `{ debug = …, release = … }` (`aps-environment`). An archive signed by a named distribution profile (`[ios] profile`, `export` not `development`) gets the `release` values in `<App>.release.entitlements`; automatic signing keeps Debug's, which exporting for distribution re-signs, and `ferrotwin doctor` checks the provisioning profile grants each value, not only each key. Apps whose capabilities list keys generate what they did.
+- A capability's `ios-features.<feature>` is also a Swift compilation condition when the app turns the feature on: `FERROTWIN_<NAME>_<FEATURE>` (`FERROTWIN_CONTACTS_ADDRESS_BOOK`), in the target's `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, so a capability's Swift can leave out what only that feature needs with `#if`. Apps whose capabilities have none generate the project.yml they did.
 - A capability's `ios/Info.plist` (and `ios/Info.<feature>.plist`, used only with that Cargo feature on): a plist fragment merged into the app's Info.plist, for the keys `ios-info` can't write (arrays and dictionaries such as `UIBackgroundModes`, `BGTaskSchedulerPermittedIdentifiers`, `LSApplicationQueriesSchemes`). Arrays gain the entries they lack, once each, dictionaries merge, and one key with two values is an error naming who gave each. `$(ferrotwin:<key>)` takes text from the capability's ferrotwin.toml section, and `$(ferrotwin-each:<key>)` in an array makes one entry per item of a list there. Apps whose capabilities have none generate what they did. docs/contributing/capabilities.md says how.
 - ferrotwin-location (#19): where the phone is, from Rust. `current(request, answer)` gives one fix and `watch(request, handler)` fixes as the phone moves, paused while the app is in the background, until the returned `LocationUpdates` drops. `request_permission` asks "while using the app" (the user may pick approximate); `current` and `watch` never prompt and answer `Denied` without it. Android's fused location provider (Google Play services, `Unavailable` without it), iOS's Core Location; `[location] when-in-use-reason` in ferrotwin.toml is iOS's prompt text. docs/reference/ferrotwin-location.md. The capabilities example has "Where am I?", Follow and Stop, and flows/location.yaml and location-denied.yaml.
 - A capability's `ios-delegate = "TwinPush.delegate"` (#28): the app gets an iOS application delegate (`TwinAppDelegate`, through `@UIApplicationDelegateAdaptor`) that forwards the remote-notification device token, its failure, and remote notifications with their completion handler to the capability's `TwinApplicationDelegate`. Apps without such a capability generate the App.swift they did.
@@ -33,10 +34,15 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 ### Generated code
 
 - Each screen's desktop view is a golden too: `tests/golden/examples/<app>/<Screen>Screen.desktop.rs`. Every `screen!` now also writes its GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only with ferrotwin's `unstable-gpui` feature: without the feature (an Android or iOS build) nothing of it is compiled.
+- project.yml: an app with a capability's `ios-features` feature on (ferrotwin-contacts' default `address-book`) has `SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']` in its target's settings.
 
 ### Platforms
 
 - Rust 1.100.1 (was 1.99.0), in mise.toml and in `ferrotwin new`'s: an app on ferrotwin's pins raises its own mise.toml's `rust` to match. Nothing in an app changes with it.
+
+### Fixed
+
+- ferrotwin-contacts (#7): an app with `default-features = false` (only `pick_phone`) no longer compiles CNContactStore into its iOS binary, which App Store Connect rejected without NSContactsUsageDescription (ITMS-90683). Such an app can drop the string it had to add to `[ios] info`.
 
 ### Maintainers
 
