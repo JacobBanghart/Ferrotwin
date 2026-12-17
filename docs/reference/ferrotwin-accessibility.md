@@ -143,7 +143,8 @@ on, starting the app's process at boot; trees die with the process.
 
 `cargo test -p ferrotwin-accessibility` runs the crate with a fake platform (the `Fake` in
 `src/tests.rs` is the template for an app's). `examples/driver` drives Fixture Chat, a stand-in chat
-app, on the emulator: `adb shell am start -a android.intent.action.VIEW -d 'driver://a11y?delay=4000&text=…'`,
+app that isn't in this repository (set `[accessibility] packages` and `CHAT` to another app's id
+to drive that one), on the emulator: `adb shell am start -a android.intent.action.VIEW -d 'driver://a11y?delay=4000&text=…'`,
 then bring Fixture Chat to front; logcat's `driver:` lines say what it read, typed and pressed.
 `driver://screenshot` takes a screenshot of the top readable window, saves it in the app's files
 (`run-as dev.ferrotwin.driver cat files/screenshot.jpg`) and logs its size; with Fixture Chat's
