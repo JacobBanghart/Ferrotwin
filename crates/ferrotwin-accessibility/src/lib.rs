@@ -455,7 +455,7 @@ fn choose(declared: &[String], chosen: &[String], dynamic: bool) -> Vec<String> 
 pub fn windows() -> Vec<A11yWindow> {
     let Some(platform) = platform() else { return Vec::new() };
     let mut windows = platform.windows();
-    windows.sort_by(|a, b| b.layer.cmp(&a.layer));
+    windows.sort_by_key(|w| std::cmp::Reverse(w.layer));
     windows
 }
 
@@ -483,7 +483,7 @@ pub fn tree(window_id: i32) -> Result<A11yTree, A11yError> {
 pub fn top_tree() -> Result<A11yTree, A11yError> {
     let platform = connected()?;
     let mut windows = platform.windows();
-    windows.sort_by(|a, b| b.layer.cmp(&a.layer));
+    windows.sort_by_key(|w| std::cmp::Reverse(w.layer));
     let window = top_app_window(&windows, true).ok_or(A11yError::Gone)?;
     if !window.readable {
         return Err(A11yError::NotReadable { package_name: window.package_name.clone().unwrap_or_default() });

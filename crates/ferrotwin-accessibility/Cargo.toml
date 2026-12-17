@@ -31,3 +31,6 @@ android-resources = { "string/ferrotwin_accessibility_packages" = "packages", "s
 android-resources-if = { dynamic = { "string/ferrotwin_accessibility_filter" = "@null", "bool/ferrotwin_accessibility_dynamic" = "true" }, screenshots = { "bool/ferrotwin_accessibility_screenshots" = "true" } }
 # Android only: iOS has no API that reads or drives another app's screen. With no platform
 # installed every call answers Unavailable (or false, or empty).
+
+[lints]
+workspace = true

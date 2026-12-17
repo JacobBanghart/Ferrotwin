@@ -37,3 +37,6 @@ permissions = ["android.permission.READ_CONTACTS", "android.permission.WRITE_CON
 # (the pickers need none). Required with the feature: ferrotwin.toml [contacts] contacts-reason.
 [package.metadata.ferrotwin.ios-features.address-book]
 info = { NSContactsUsageDescription = "contacts-reason" }
+
+[lints]
+workspace = true

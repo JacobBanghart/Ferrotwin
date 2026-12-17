@@ -16,3 +16,6 @@ name = "installer"
 android-namespace = "dev.ferrotwin.installer"
 android-install = "dev.ferrotwin.installer.TwinInstaller.install"
 # No iOS adapter: iOS can't install apps, and with none installed, install answers Unavailable.
+
+[lints]
+workspace = true

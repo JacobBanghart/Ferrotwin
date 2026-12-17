@@ -20,3 +20,6 @@ android-install = "dev.ferrotwin.share.TwinShare.install"
 # androidx.core's, which every capability module has.
 android-dependencies = ["androidx.activity:activity-ktx:1.13.0"]
 ios-install = "TwinShare.install"
+
+[lints]
+workspace = true

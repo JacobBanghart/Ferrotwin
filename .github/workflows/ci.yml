@@ -2,9 +2,10 @@
 # job runs stages of scripts/verify, so CI, a release (scripts/release) and a person at the
 # terminal run the same thing.
 #
-#   rust      scripts/verify rust editor swift: cargo test --workspace (the checker, emitters,
+#   rust      scripts/verify rust clippy editor swift: cargo test --workspace (the checker, emitters,
 #             goldens of every example's generated Kotlin/Swift, the gallery's coverage of every
-#             element x attribute x keyword, the examples' model tests), scripts/editor-check
+#             element x attribute x keyword, the examples' model tests), cargo clippy with warnings
+#             as errors, scripts/editor-check
 #             (rust-analyzer started on the gallery, held to its hover, go to definition and
 #             completion inside `view { }`, with a deadline of its own), then
 #             scripts/swift-check-linux (parses all Swift, typechecks the bindings and screen stores
@@ -77,7 +78,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: runner.environment == 'github-hosted'
         with: { key: rust }
-      - run: scripts/verify rust editor swift
+      - run: scripts/verify rust clippy editor swift
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-semver-checks }
       # Advisory: a breaking change is allowed between releases; scripts/release enforces it.

@@ -26,3 +26,6 @@ android-dependencies = ["androidx.activity:activity-ktx:1.13.0"]
 ios-install = "TwinNotifications.install"
 ios-frameworks = ["UserNotifications"]
 ios-entitlements = ["com.apple.developer.usernotifications.time-sensitive"]
+
+[lints]
+workspace = true

@@ -28,3 +28,6 @@ serde_json = "1"
 [dev-dependencies]
 # Its types, for the fake platform in tests/http.rs (a dev-dependency isn't put in the app).
 ferrotwin-http = { path = "../../crates/ferrotwin-http" }
+
+[lints]
+workspace = true

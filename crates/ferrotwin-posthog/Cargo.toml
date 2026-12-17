@@ -19,3 +19,6 @@ ios-install = "TwinPostHog.install"
 # `from`, not `exact`, until a Mac builds the adapter against the release apps resolve now (the
 # newest 3.x): pinning 3.56.0 exactly would move them back to it.
 ios-packages = [{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", from = "3.56.0" }]
+
+[lints]
+workspace = true

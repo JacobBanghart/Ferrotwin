@@ -22,3 +22,6 @@ ferrotwin-speech = { path = "../../crates/ferrotwin-speech" }
 ferrotwin-whisper = { path = "../../crates/ferrotwin-whisper" }
 log = "0.4"
 uniffi.workspace = true
+
+[lints]
+workspace = true

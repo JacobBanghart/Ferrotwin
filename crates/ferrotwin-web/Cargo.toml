@@ -23,3 +23,6 @@ ios-install = "TwinWeb.install"
 # SFSafariViewController; WKWebView.
 ios-frameworks = ["SafariServices", "WebKit"]
 ios-views = ["TwinWebView"]
+
+[lints]
+workspace = true

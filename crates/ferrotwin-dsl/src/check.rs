@@ -743,6 +743,9 @@ pub struct Input {
     pub color: Option<Color>,
 }
 
+// Built once per screen while the macro expands, never in an app: boxing the big variants would only
+// add noise.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Control {
     /// One of the options, from a menu (Material's exposed dropdown, SwiftUI's `.menu`
@@ -789,6 +792,7 @@ pub enum BoxAlign {
 }
 
 /// Where an Image's picture comes from.
+#[allow(clippy::large_enum_variant)] // as Control's
 #[derive(Clone, Debug)]
 pub enum Picture {
     /// The app crate's assets/, bundled.
@@ -832,6 +836,7 @@ pub struct TextOptions {
 /// A piece of a Text's words with its own look, or the `for` and `if` around pieces: the Text
 /// is one paragraph that wraps and is read as one (Compose's AnnotatedString, SwiftUI's Texts
 /// joined).
+#[allow(clippy::large_enum_variant)] // as Control's
 #[derive(Clone, Debug)]
 pub enum Run {
     /// `background`: behind the words only, as a highlighter's.
@@ -845,11 +850,11 @@ impl Run {
     fn rows_of_strings(&mut self, lists: &[Ident], items: &[Ident]) {
         match self {
             Run::Span { source: TextSource::Bound(binding), .. } => {
-                if let Binding::Item(item) = binding {
-                    if items.last() == Some(item) {
-                        let item = item.clone();
-                        *binding = Binding::ItemField(item, Ident::new("value", Span::call_site()), ValueType::String);
-                    }
+                if let Binding::Item(item) = binding
+                    && items.last() == Some(item)
+                {
+                    let item = item.clone();
+                    *binding = Binding::ItemField(item, Ident::new("value", Span::call_site()), ValueType::String);
                 }
             }
             Run::Span { .. } => {}
@@ -934,10 +939,10 @@ impl Element {
     fn rows_of_strings(&mut self, lists: &[Ident], items: &[Ident]) {
         let value = || Ident::new("value", Span::call_site());
         let fix = |binding: &mut Binding| {
-            if let Binding::Item(item) = binding {
-                if items.last() == Some(item) {
-                    *binding = Binding::ItemField(item.clone(), value(), ValueType::String);
-                }
+            if let Binding::Item(item) = binding
+                && items.last() == Some(item)
+            {
+                *binding = Binding::ItemField(item.clone(), value(), ValueType::String);
             }
         };
         let source = |s: &mut TextSource| {
@@ -1015,7 +1020,7 @@ impl Element {
             Element::Input(input) => {
                 source(&mut input.label);
                 match &mut input.control {
-                    Control::Picker(Options::Listed(options)) | Control::Segmented(Options::Listed(options)) => options.iter_mut().for_each(|o| source(o)),
+                    Control::Picker(Options::Listed(options)) | Control::Segmented(Options::Listed(options)) => options.iter_mut().for_each(&source),
                     Control::Slider { value, .. } => source(value),
                     Control::Picker(Options::Bound(_)) | Control::Segmented(Options::Bound(_)) | Control::DatePicker(_) => {}
                 }
@@ -1990,11 +1995,11 @@ impl<'a> Checker<'a> {
                         self.loadables.push(name.clone());
                     }
                     // `form: NoteForm`: a record held whole, its fields bound as `form.name`.
-                    if let Type::Path(path) = &field.ty {
-                        if let Some(record) = path.path.get_ident().and_then(|t| self.records.iter().position(|r| r.name == *t)) {
-                            self.records[record].held = true;
-                            self.held.push((name.clone(), record));
-                        }
+                    if let Type::Path(path) = &field.ty
+                        && let Some(record) = path.path.get_ident().and_then(|t| self.records.iter().position(|r| r.name == *t))
+                    {
+                        self.records[record].held = true;
+                        self.held.push((name.clone(), record));
                     }
                     self.field_types.push((name.clone(), field.ty.clone()));
                     self.fields.push((name, ty));
@@ -2004,11 +2009,11 @@ impl<'a> Checker<'a> {
         }
         // A held record stays in Rust, so the platforms can't be given a list of them.
         for (name, ty) in self.fields.clone() {
-            if let Some(ValueType::RecordList(record)) = ty {
-                if let Some((holder, _)) = self.held.iter().find(|(_, r)| *r == record) {
-                    let message = format!("{} is held whole by `{holder}`, so it stays in Rust; `{name}` can't list it: declare another record", self.records[record].name);
-                    self.error(name.span(), message);
-                }
+            if let Some(ValueType::RecordList(record)) = ty
+                && let Some((holder, _)) = self.held.iter().find(|(_, r)| *r == record)
+            {
+                let message = format!("{} is held whole by `{holder}`, so it stays in Rust; `{name}` can't list it: declare another record", self.records[record].name);
+                self.error(name.span(), message);
             }
         }
     }
@@ -2490,10 +2495,10 @@ impl<'a> Checker<'a> {
         let Some(screen) = self.screen.clone() else { return Vec::new() };
         let mut lists: Vec<Ident> = Vec::new();
         for expr in &self.exprs {
-            if let Some(list) = &expr.list {
-                if !lists.contains(list) {
-                    lists.push(list.clone());
-                }
+            if let Some(list) = &expr.list
+                && !lists.contains(list)
+            {
+                lists.push(list.clone());
             }
         }
         let mut methods = Vec::new();
@@ -4260,10 +4265,10 @@ self.error(node.kind.span(), format!("component {name} uses itself"));
         let mut element = self.element(&on_root(body.fill_slots(&filled), &shared));
         self.expanding.pop();
         // Checked as written; now, if it has children, as a function of its own.
-        if !component.slots.is_empty() && self.errors.len() == before && self.generic.is_none() && !INLINE_COMPONENTS.with(|c| c.get()) {
-            if let Some(used) = self.generic_use(component, &args, &shared, &fills) {
-                element = Element::Use(Box::new(used));
-            }
+        if !component.slots.is_empty() && self.errors.len() == before && self.generic.is_none() && !INLINE_COMPONENTS.with(|c| c.get())
+            && let Some(used) = self.generic_use(component, &args, &shared, &fills)
+        {
+            element = Element::Use(Box::new(used));
         }
         element
     }

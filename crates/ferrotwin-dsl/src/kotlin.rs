@@ -83,7 +83,7 @@ fn component(e: &mut Emitter, code: &mut Code, index: usize, args: &[Arg], child
             // The body, inline (a piece moved out would need the parameters), but for runs,
             // which take them.
             let mut body = code.nested();
-            let outer = std::mem::replace(&mut e.function, Some(index));
+            let outer = e.function.replace(index);
             let weight = apart(e, |e| {
                 element(e, &mut body, &function.body);
                 e.weight

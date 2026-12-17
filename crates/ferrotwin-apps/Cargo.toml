@@ -13,3 +13,6 @@ name = "apps"
 android-namespace = "dev.ferrotwin.apps"
 android-install = "dev.ferrotwin.apps.TwinApps.install"
 # No iOS adapter: iOS doesn't list or start other apps by id; every call answers Unavailable there.
+
+[lints]
+workspace = true

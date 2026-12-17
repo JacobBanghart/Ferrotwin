@@ -452,10 +452,10 @@ impl Node {
 /// [`substitute_value`] where a value has to be there: not left out.
 fn required(v: &Value, args: &[(String, Value)], failed: &mut Unsubstituted) -> Value {
     let value = substitute_value(v, args, failed);
-    if let (Value::Ident(param), Value::Ident(given)) = (v, &value) {
-        if given == OMITTED {
-            failed.push((param.to_string(), LEFT_OUT));
-        }
+    if let (Value::Ident(param), Value::Ident(given)) = (v, &value)
+        && given == OMITTED
+    {
+        failed.push((param.to_string(), LEFT_OUT));
     }
     value
 }
@@ -707,7 +707,7 @@ fn parse_components(input: ParseStream) -> syn::Result<Vec<Component>> {
 pub fn definition_errors(component: &Component) -> Vec<syn::Error> {
     let mut errors = Vec::new();
     let name = &component.name;
-    if component.body.is_bare() && component.slots.iter().any(|s| *s == component.body.kind) {
+    if component.body.is_bare() && component.slots.contains(&component.body.kind) {
         errors.push(syn::Error::new(component.body.kind.span(), format!("{name}'s root can't be its slot `{}`: wrap it in a Column (or a Card…)", component.body.kind)));
     }
     // A use's `label:` goes on the component's root, so a parameter can't be called that.
@@ -816,11 +816,11 @@ pub fn shared_invocations(crate_dir: &std::path::Path) -> Option<Vec<Ident>> {
     let file = syn::parse_file(&text).ok()?;
     let mut firsts = Vec::new();
     for item in file.items {
-        if let syn::Item::Macro(m) = item {
-            if m.mac.path.segments.last().is_some_and(|s| s.ident == "components") {
-                let shared: SharedComponents = syn::parse2(m.mac.tokens).ok()?;
-                firsts.extend(shared.0.first().map(|c| c.name.clone()));
-            }
+        if let syn::Item::Macro(m) = item
+            && m.mac.path.segments.last().is_some_and(|s| s.ident == "components")
+        {
+            let shared: SharedComponents = syn::parse2(m.mac.tokens).ok()?;
+            firsts.extend(shared.0.first().map(|c| c.name.clone()));
         }
     }
     Some(firsts)
@@ -833,12 +833,12 @@ pub fn shared_components(crate_dir: &std::path::Path) -> syn::Result<Vec<Compone
     let file = syn::parse_file(&text).map_err(|e| syn::Error::new(proc_macro2::Span::call_site(), format!("{}: {e}", path.display())))?;
     let mut components = Vec::new();
     for item in file.items {
-        if let syn::Item::Macro(m) = item {
-            if m.mac.path.segments.last().is_some_and(|s| s.ident == "components") {
-                let shared: SharedComponents = syn::parse2(m.mac.tokens)
-                    .map_err(|e| syn::Error::new(proc_macro2::Span::call_site(), format!("{}: {e}", path.display())))?;
-                components.extend(shared.0);
-            }
+        if let syn::Item::Macro(m) = item
+            && m.mac.path.segments.last().is_some_and(|s| s.ident == "components")
+        {
+            let shared: SharedComponents = syn::parse2(m.mac.tokens)
+                .map_err(|e| syn::Error::new(proc_macro2::Span::call_site(), format!("{}: {e}", path.display())))?;
+            components.extend(shared.0);
         }
     }
     Ok(components)

@@ -40,6 +40,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Maintainers
 
+- CI runs clippy (`scripts/verify clippy`): `cargo clippy --workspace --all-targets` with every warning an error. The workspace allows `type_complexity` (`[workspace.lints.clippy]`, which each member takes with `[lints] workspace = true`), and the DSL's expansion-time enums allow `large_enum_variant`; the 57 findings clippy 1.100 had are fixed, most of them nested `if`s written as let-chains.
 - .gitattributes (#13): the goldens count as generated (out of GitHub's language stats, collapsed in a PR's diff), and the platforms' hand-written Kotlin and Swift stay out of the language stats.
 - scripts/editor-check reads a completion's name from rust-analyzer 1.100's labels too (`justify = Attribute` for a field in a struct literal, where it was `justify`).
 

@@ -18,3 +18,6 @@ android-install = "dev.ferrotwin.links.TwinLinks.install"
 ios-install = "TwinLinks.install"
 # The message sheet for a text to several people.
 ios-frameworks = ["MessageUI"]
+
+[lints]
+workspace = true

@@ -182,6 +182,8 @@ impl std::fmt::Display for Arg {
     note = "make words of it first: `format!(\"…\", …)`, `.to_string()`, or one of its fields"
 )]
 pub trait IntoArg {
+    // By reference, so a translation never takes its arguments: the name is the public API's.
+    #[allow(clippy::wrong_self_convention)]
     fn into_arg(&self) -> Arg;
 }
 
@@ -265,10 +267,10 @@ fn lookup(catalog: &Catalog, locale: &str, key: &str, context: Option<&str>, cou
     let bases = context.map(|c| format!("{key}_{c}")).into_iter().chain(std::iter::once(key.to_owned()));
     for base in bases {
         if let Some(n) = count {
-            if n == 0.0 {
-                if let Some(text) = catalog.get(locale, &format!("{base}_zero")) {
-                    return Some(text);
-                }
+            if n == 0.0
+                && let Some(text) = catalog.get(locale, &format!("{base}_zero"))
+            {
+                return Some(text);
             }
             if let Some(text) = catalog.get(locale, &format!("{base}_{}", plural_category(locale, n))) {
                 return Some(text);

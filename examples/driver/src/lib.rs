@@ -39,7 +39,7 @@ pub fn report(line: impl Into<String>) {
 
 #[uniffi::export]
 pub fn start() {
-    ferrotwin::platform::on_link(|url| link(url));
+    ferrotwin::platform::on_link(link);
     ferrotwin_accessibility::on_connected(|up| report(format!("a11y connected={up}")));
     ferrotwin_accessibility::on_button(|| {
         report("a11y button pressed");
@@ -54,23 +54,23 @@ pub fn start() {
     });
     ferrotwin_assistant::on_event(|event| {
         report(format!("assistant {event:?}"));
-        if let AssistantEvent::Shown { source: AssistantSource::Session } = event {
-            if let Some(text) = ARMED.lock().unwrap().take() {
-                std::thread::spawn(move || {
-                    // Let the card's window settle, so the read sees the chat under it.
-                    std::thread::sleep(Duration::from_millis(600));
-                    let result = send_on_screen(&text);
-                    ferrotwin_assistant::set_status(&format!("Sent: {}", result.is_ok()));
-                    report(format!("under the card: {result:?}"));
-                    // Then take the card down from Rust.
-                    std::thread::sleep(Duration::from_millis(1500));
-                    ferrotwin_assistant::hide();
-                });
-            }
+        if let AssistantEvent::Shown { source: AssistantSource::Session } = event
+            && let Some(text) = ARMED.lock().unwrap().take()
+        {
+            std::thread::spawn(move || {
+                // Let the card's window settle, so the read sees the chat under it.
+                std::thread::sleep(Duration::from_millis(600));
+                let result = send_on_screen(&text);
+                ferrotwin_assistant::set_status(&format!("Sent: {}", result.is_ok()));
+                report(format!("under the card: {result:?}"));
+                // Then take the card down from Rust.
+                std::thread::sleep(Duration::from_millis(1500));
+                ferrotwin_assistant::hide();
+            });
         }
     });
     ferrotwin_notification_listener::set_packages(vec![CHAT.into()]);
-    ferrotwin_notification_listener::on_event(|event| listened(event));
+    ferrotwin_notification_listener::on_event(listened);
 }
 
 fn listened(event: ListenerEvent) {
@@ -172,7 +172,7 @@ fn link(url: &str) {
                 Some(n) => report(format!("reply to {:?}: {:?}", n.conversation(), ferrotwin_notification_listener::reply(&n.key, &text))),
                 None => report("reply: no notification"),
             },
-            "open" => match newest().or_else(|| last_seen()) {
+            "open" => match newest().or_else(last_seen) {
                 Some(n) => report(format!("open {:?}: {:?}", n.conversation(), ferrotwin_notification_listener::open(&n.key))),
                 None => report("open: no notification"),
             },

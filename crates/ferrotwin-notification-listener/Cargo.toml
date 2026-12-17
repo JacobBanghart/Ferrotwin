@@ -17,3 +17,6 @@ android-namespace = "dev.ferrotwin.notificationlistener"
 android-install = "dev.ferrotwin.notificationlistener.TwinNotificationListener.install"
 # Android only: iOS doesn't let an app read others' notifications. With no platform installed
 # every call answers Unavailable (or false, or nothing).
+
+[lints]
+workspace = true
