@@ -744,8 +744,7 @@ pub struct Input {
 }
 
 // Built once per screen while code is generated (the macro, the CLI), never in an app: boxing the
-// big variants would only
-// add noise.
+// big variants would only add noise.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Control {
