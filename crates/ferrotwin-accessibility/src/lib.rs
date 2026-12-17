@@ -141,6 +141,9 @@ pub struct A11yNode {
     pub focused: bool,
     pub selected: bool,
     pub checked: bool,
+    /// It can be checked: a checkbox or switch, also one whose class doesn't say so (a
+    /// Compose toggle row reports `android.view.View`). `checked` is its state.
+    pub checkable: bool,
     /// The box shows its hint, not text (some apps report the hint as the text).
     pub showing_hint: bool,
     /// Android's "visible to user": on screen and not covered by another window.

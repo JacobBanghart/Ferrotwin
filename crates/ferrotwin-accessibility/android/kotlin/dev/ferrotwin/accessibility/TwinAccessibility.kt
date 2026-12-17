@@ -337,6 +337,7 @@ object TwinAccessibility {
             focused = n.isFocused,
             selected = n.isSelected,
             checked = n.isChecked,
+            checkable = n.isCheckable,
             showingHint = Build.VERSION.SDK_INT >= 26 && n.isShowingHintText,
             visible = visible,
             // Rust adds "covered only by this app's own window" (A11yTree.own_windows).
