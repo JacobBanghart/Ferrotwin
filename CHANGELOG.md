@@ -39,6 +39,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Generated code
 
+- `values/twin_splash.xml` and `values-night/twin_splash.xml` have `twin_text` beside `twin_window`: the theme's `text` role (Material's when the theme has none), for an activity the app doesn't draw (ferrotwin-photos' cropper) to take the app's colors.
 - Each screen's desktop view is a golden too: `tests/golden/examples/<app>/<Screen>Screen.desktop.rs`. Every `screen!` now also writes its GPUI view, inside `ferrotwin::__gpui_view!`, which keeps it only with ferrotwin's `unstable-gpui` feature: without the feature (an Android or iOS build) nothing of it is compiled.
 
 ### Platforms
@@ -47,6 +48,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Fixed
 
+- ferrotwin-photos: Android's square cropper is in the app's colors instead of its library's (a white page around the photo, a grey toolbar, a light band behind the status bar in dark mode): its page, bars and toolbar are the theme's `background` and its icons and text the theme's `text`, in the mode the app shows, and the bars' icons follow the background's lightness. Its activity's theme is `Theme.FerrotwinPhotos.Crop` (was AppCompat's DayNight), and the crate depends on AppCompat 1.7.0 itself, the version the cropper already brought. Apps change nothing; the crop button's id (`crop_image_menu_crop`) is the same.
 - ferrotwin-whisper links on iOS: whisper.cpp needs libc++ and Accelerate, which the app didn't link (`ios-libraries = ["c++"]`, `ios-frameworks = ["Accelerate"]`). examples/voice built for Android only until CI's iOS builds.
 - ferrotwin-contacts (#7): an app with `default-features = false` (only `pick_phone`) no longer compiles CNContactStore into its iOS binary, which App Store Connect rejected without NSContactsUsageDescription (ITMS-90683). Not yet confirmed by an upload: keep the string in `[ios] info` until a build without it passes App Store Connect.
 

@@ -18,8 +18,9 @@ name = "photos"
 android-namespace = "dev.ferrotwin.photos"
 android-install = "dev.ferrotwin.photos.TwinPhotos.install"
 # ActivityResultRegistry (the pickers outside any composition), and the square cropper
-# expo-image-picker uses, so the crop screen is the one RN apps show.
-android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "com.vanniktech:android-image-cropper:4.7.0"]
+# expo-image-picker uses, so the crop screen is the one RN apps show. AppCompat, the cropper's own,
+# for the crop theme (res/values) to build on; the cropper only brings it at run time.
+android-dependencies = ["androidx.activity:activity-ktx:1.13.0", "androidx.appcompat:appcompat:1.7.0", "com.vanniktech:android-image-cropper:4.7.0"]
 ios-install = "TwinPhotos.install"
 ios-frameworks = ["UIKit"]
 # iOS asks before the camera and the library; the app gives its reasons in ferrotwin.toml as
