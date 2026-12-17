@@ -1,7 +1,7 @@
-# ferrotwin's iOS CI: scripts/verify ios, one example per job, on GitHub's macOS runners (free for
-# a public repository). Each example is generated, its static libraries built for device and
-# simulator, its XcodeGen project made, and the app built for the simulator: no signing, no
-# simulator run.
+# ferrotwin's iOS CI: scripts/verify ios, one app per job (each example, and `ferrotwin new`'s
+# starter), on GitHub's macOS runners (free for a public repository). Each app is generated, its
+# static libraries built for device and simulator, its XcodeGen project made, and the app built
+# for the simulator: no signing, no simulator run.
 #
 # Runs on a push to main or a v* tag, monthly and by hand. A pull request runs it once it has the
 # `ios` label (adding the label starts it): put it on a PR that touches Swift, the iOS project or
@@ -24,10 +24,6 @@ on:
     - cron: "37 6 1 * *"
   workflow_dispatch:
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -37,13 +33,26 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios')
+    # A PR with the label, and on a `labeled` event only when the label added is that one (another
+    # label leaves the run alone).
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'ios') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ios'))
+    # In the job, not the workflow: a run whose job is skipped (another label added) mustn't cancel
+    # the one building. A newer push to a PR cancels the older run; main's runs all finish (a
+    # release checks main's).
+    concurrency:
+      group: ios-${{ github.ref }}-${{ matrix.app }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        app: [biglist, capabilities, driver, feed, gallery, navigation, notes, voice]
+        app: [biglist, capabilities, driver, feed, gallery, navigation, notes, voice, starter]
+    env:
+      APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -52,10 +61,19 @@ jobs:
         with: { cache: true }
       - run: brew install xcodegen
       - uses: Swatinem/rust-cache@v2
-        with: { key: "ios-${{ matrix.app }}" }
+        with:
+          key: "ios-${{ matrix.app }}"
+          # Saved from main only: a PR's runs would fill the cache with keys main's never use.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: xcodebuild -version
-      - run: cargo run -q --locked -p ferrotwin-cli -- doctor --platform ios --app examples/${{ matrix.app }}
-      - run: cargo run -q --locked -p ferrotwin-cli -- build ios --app examples/${{ matrix.app }}
+      # `ferrotwin new`'s app, made from this checkout with its lock file (as scripts/verify).
+      - name: ferrotwin new
+        if: matrix.app == 'starter'
+        run: |
+          cargo run -q --locked -p ferrotwin-cli -- new "$APP" --path "$PWD"
+          cp Cargo.lock "$APP/"
+      - run: cargo run -q --locked -p ferrotwin-cli -- doctor --platform ios --app "$APP"
+      - run: cargo run -q --locked -p ferrotwin-cli -- build ios --app "$APP"
       # App Store Connect rejects an app that references CNContactStore without
       # NSContactsUsageDescription (ITMS-90683). examples/notes has ferrotwin-contacts without its
       # address-book feature, so its binary must not reference it; examples/capabilities has the

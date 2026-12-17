@@ -41,8 +41,9 @@ is breaking: docs/versioning.md's table, and `scripts/semver-check` for the Rust
      checks and flows run there, when the release changes what an app sees;
    - `scripts/ui-diff base <last tag>` for examples/gallery's states, when the release changes
      visuals;
-   - `scripts/verify ios` (every example built for the simulator): CI's ios workflow does it on main,
-     so check that its run on the release commit passed. Simulator flows still need a Mac.
+   - `scripts/verify ios` (every example and `ferrotwin new`'s app built for the simulator): CI's
+     ios workflow runs it on each push to main, so check that its run on the commit you release
+     from passed (or start it by hand on a branch). Simulator flows still need a Mac.
 4. Push: `git push origin main v0.5.0` (the script prints it). CI runs on main.
 5. Check the release from outside: in a scratch app pinned to the tag (docs/using-ferrotwin.md),
    `cargo install --locked --git https://github.com/JacobBanghart/ferrotwin --tag v0.5.0 ferrotwin-cli`,
