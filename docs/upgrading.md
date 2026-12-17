@@ -30,7 +30,9 @@ From 0.6.0 every ferrotwin crate is on crates.io. An app may stay on git tags; t
 each ferrotwin line's `{ git = "…", tag = "v0.6.0" }` with `"=0.6.0"` (all of them: a mix of the
 two is two sources, and `ferrotwin doctor` refuses it), and install the CLI from crates.io
 (`cargo install --locked ferrotwin-cli --version =0.6.0`). A `[patch]` or a `.cargo/config.toml`
-of the app's that points the ferrotwin crates at a checkout still works the same way.
+of the app's that points every ferrotwin crate at a checkout still works the same way; one that
+points only some of them is a mix too (`FERROTWIN_ALLOW_MISMATCH=1` goes on anyway, with a
+warning).
 
 ### Theming (the roles release)
 

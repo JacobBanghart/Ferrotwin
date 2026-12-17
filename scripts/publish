@@ -26,7 +26,9 @@ tag="v$version"
 # The crates under crates/, each after the ones it depends on (any kind of dependency).
 order=$(mise exec -- cargo metadata --format-version 1 --no-deps --locked | python3 -I -c '
 import json, sys
-packages = {p["name"]: p for p in json.load(sys.stdin)["packages"] if "/crates/" in p["manifest_path"]}
+metadata = json.load(sys.stdin)
+crates = metadata["workspace_root"] + "/crates/"
+packages = {p["name"]: p for p in metadata["packages"] if p["manifest_path"].startswith(crates)}
 done = []
 def visit(name, path=()):
     if name in done: return
@@ -45,6 +47,8 @@ if [ -n "${DRY_RUN:-}" ]; then
     args+=(--exclude "$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -n 1)")
   done
   nice -n 10 mise exec -- cargo publish "${args[@]}"
+  # And the first crate as the upload runs it (one at a time, --locked), against crates.io.
+  nice -n 10 mise exec -- cargo publish -p "$(head -n 1 <<<"$order")" --locked --dry-run
   echo "publish: dry run of ferrotwin $version passed: $(wc -l <<<"$order") crates; nothing uploaded"
   exit 0
 fi
@@ -72,7 +76,7 @@ while read -r name; do
     if nice -n 10 mise exec -- cargo publish -p "$name" --locked ${NO_VERIFY:+--no-verify} 2>&1 | tee "$log"; [ "${PIPESTATUS[0]}" = 0 ]; then
       break
     fi
-    grep -q -i -E '429|too many requests|rate limit' "$log" || die "$name failed (above); run it again to go on from there"
+    grep -q -i -E 'status 429|too many requests' "$log" || die "$name failed (above); run it again to go on from there"
     echo "publish: crates.io's rate limit; trying $name again in ${RATE_LIMIT_WAIT:-610}s"
     sleep "${RATE_LIMIT_WAIT:-610}"
   done

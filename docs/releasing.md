@@ -49,7 +49,8 @@ is breaking: docs/versioning.md's table, and `scripts/semver-check` for the Rust
    (`cargo publish --workspace --dry-run` over `crates/`: each crate packaged and built from its
    package, nothing uploaded, no token), then `NO_VERIFY=1 CARGO_REGISTRY_TOKEN=… scripts/publish
    0.6.0`, which uploads them one at a time, each after the crates it depends on. Crates already up
-   at that version are skipped, so after a failure run it again. crates.io limits how fast new
+   at that version are skipped, so after a failure run it again (one is cargo giving up waiting for
+   crates.io's index to show the crate before: the next crate then can't find it). crates.io limits how fast new
    crates (a first version) go up, past a few at once one every several minutes; the script waits
    and tries again, so a release that adds many new crates takes hours, while the docs on main
    already name it. Ask help@crates.io for a raise beforehand to skip that. The token needs the
