@@ -548,6 +548,17 @@ impl Capability {
         self.meta.ios_info.iter().chain(features)
     }
 
+    /// The Swift compilation conditions of its `ios-features` the app turns on, one each
+    /// (`FERROTWIN_CONTACTS_ADDRESS_BOOK` for ferrotwin-contacts' `address-book`), sorted: its
+    /// Swift writes what only a feature needs inside `#if`, so an app without the feature doesn't
+    /// compile it (App Store Connect's scan reads what's compiled, not what's called).
+    pub fn swift_conditions(&self) -> Vec<String> {
+        let word = |s: &str| -> String { s.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_uppercase() } else { '_' }).collect() };
+        let name = word(&self.meta.name);
+        // ios_features is a BTreeMap: sorted already.
+        self.meta.ios_features.keys().filter(|f| self.features.contains(*f)).map(|f| format!("FERROTWIN_{name}_{}", word(f))).collect()
+    }
+
     /// Whether its android/network-security.xml goes into the app's: only for a feature that needs it.
     pub fn adds_network_security(&self) -> bool {
         self.android_features().any(|f| f.network_security)
@@ -1176,6 +1187,21 @@ mod tests {
         assert!(capability.adds_network_security());
         assert_eq!(capability.android_dependencies().collect::<Vec<_>>(), ["always:a:1", "only:b:1"]);
         assert_eq!(capability.android_repositories().collect::<Vec<_>>(), ["https://always", "https://only"]);
+    }
+
+    /// Each `ios-features` feature the app turns on is a Swift condition named for the capability
+    /// and the feature; a feature not listed there isn't one. (ios.rs has the examples' project.yml
+    /// line.)
+    #[test]
+    fn swift_conditions_are_the_ios_features_on() {
+        let meta: CapabilityMeta = serde_json::from_value(serde_json::json!({
+            "name": "web-view",
+            "ios-features": { "address-book": {}, "x2": {}, "off": {} },
+        }))
+        .unwrap();
+        let features = ["default", "address-book", "x2", "unlisted"].map(String::from).into_iter().collect();
+        let capability = Capability { package: "x".into(), crate_name: "x".into(), dir: PathBuf::new(), meta, features };
+        assert_eq!(capability.swift_conditions(), ["FERROTWIN_WEB_VIEW_ADDRESS_BOOK", "FERROTWIN_WEB_VIEW_X2"]);
     }
 
     /// A Swift package is pinned one way: `exact` or `from`, never both or neither.

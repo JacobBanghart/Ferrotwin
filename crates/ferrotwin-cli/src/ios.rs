@@ -198,11 +198,12 @@ pub fn generate(project: &Project, perf: bool) -> Result<PathBuf, String> {
     if let Some(storekit) = storekit(&project.dir, project.config.sections.get("store"), &out)? {
         scheme = with_storekit(scheme, &storekit);
     }
+    let conditions_setting = swift_conditions_setting(project);
     write(&out.join("project.yml"), format!(
         "{HEADER}name: {product}\noptions:\n  bundleIdPrefix: {id}\n{development_language}  deploymentTarget:\n    iOS: \"{DEPLOYMENT_TARGET}\"\nsettings:\n  base:\n    SWIFT_VERSION: \"5.0\"\n{packages_section}\
          targets:\n  {product}:\n    type: application\n    platform: iOS\n    sources:\n      - path: Sources\n{dependencies}{scheme}    settings:\n      base:\n        \
          PRODUCT_BUNDLE_IDENTIFIER: {id}\n        MARKETING_VERSION: \"{version}\"\n        CURRENT_PROJECT_VERSION: \"{build}\"\n        GENERATE_INFOPLIST_FILE: YES\n        \
-         INFOPLIST_KEY_CFBundleDisplayName: \"{name}\"\n{shape_settings}{launch_setting}{icon_setting}{entitlements_setting}{signing}{info_settings}{info_plist_setting}        \
+         INFOPLIST_KEY_CFBundleDisplayName: \"{name}\"\n{shape_settings}{launch_setting}{icon_setting}{entitlements_setting}{signing}{info_settings}{info_plist_setting}{conditions_setting}        \
          SWIFT_INCLUDE_PATHS: ['$(inherited)', '$(SRCROOT)/include']\n        OTHER_LDFLAGS: [{ldflags}]\n        \
          LIBRARY_SEARCH_PATHS[sdk=iphoneos*]: ['$(inherited)', '{target_dir}/{device}/release']\n        \
          LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: ['$(inherited)', '{target_dir}/{simulator}/release']\n        \
@@ -387,6 +388,19 @@ impl crate::plist::Settings for FragmentSettings<'_> {
             )
         })
     }
+}
+
+/// The target's `SWIFT_ACTIVE_COMPILATION_CONDITIONS` line, for `#if FERROTWIN_<NAME>_<FEATURE>`
+/// in a capability's Swift: one per `ios-features` feature the app turns on, once each. Empty
+/// when there's none, so such an app's project.yml is what it was. On the target's `base`, so
+/// Release (the archive) has it too; `$(inherited)` keeps the project's `DEBUG` in Debug.
+fn swift_conditions_setting(project: &Project) -> String {
+    let conditions: std::collections::BTreeSet<String> = project.capabilities.iter().flat_map(|c| c.swift_conditions()).collect();
+    if conditions.is_empty() {
+        return String::new();
+    }
+    let quoted: Vec<String> = conditions.iter().map(|c| format!("'{c}'")).collect();
+    format!("        SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', {}]\n", quoted.join(", "))
 }
 
 /// The partial Info.plist's keys so far (`generated`) with each capability's fragments merged in,
@@ -1088,6 +1102,16 @@ mod tests {
         };
         assert_eq!(super::package_yml(&package(("exact", "3.56.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    exactVersion: \"3.56.0\"\n");
         assert_eq!(super::package_yml(&package(("from", "3.0.0"))).unwrap(), "  PostHog:\n    url: https://github.com/PostHog/posthog-ios\n    from: \"3.0.0\"\n");
+    }
+
+    /// The line project.yml gets: the capabilities example's contacts with `address-book` (by
+    /// default), and nothing for Notes, which turns it off.
+    #[test]
+    fn swift_conditions_in_project_yml() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let setting = |app: &str| super::swift_conditions_setting(&crate::project::Project::load(&examples.join(app)).unwrap());
+        assert_eq!(setting("capabilities"), "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', 'FERROTWIN_CONTACTS_ADDRESS_BOOK']\n");
+        assert_eq!(setting("notes"), "");
     }
 
     use super::{app_delegate, app_swift, header_keywords, release_configs, image_assets, info_fragments, launch_color, launch_screen, merge_fragments, perf_tests, perf_tests_swift, privacy_manifest, storekit, with_storekit, xcodebuild_args, Bench, Shape};
