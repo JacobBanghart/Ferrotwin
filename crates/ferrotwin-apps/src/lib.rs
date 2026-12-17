@@ -1,7 +1,8 @@
 //! The other apps on the phone: whether one is installed, its name, the apps with a launcher icon,
 //! and starting one (its launcher activity, or a link restricted to it). **Android only**: iOS has
-//! no way to list or start other apps by id, so there every call answers
-//! [`AppsError::Unavailable`] (or None, or an empty list).
+//! no way to list or start other apps by id, and an iOS build that depends on it stops with a compile error. Without a
+//! platform installed (a host test) every call answers [`AppsError::Unavailable`] (or None, or an
+//! empty list).
 //!
 //! ```ignore
 //! if ferrotwin_apps::installed("com.discord").is_some() {
@@ -16,6 +17,16 @@
 //! **Starting from the background.** [`launch`] and [`view`] start an activity in a new task.
 //! From the background Android allows that only to an app with a bound accessibility service, the
 //! assistant role, or a visible window; otherwise it may block the start without an error.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-apps is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::sync::{Arc, PoisonError, RwLock};
 

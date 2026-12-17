@@ -1,7 +1,8 @@
 //! An accessibility service from Rust: the windows on screen, a copy of an app's node tree,
 //! actions on its nodes, gestures, global actions (Back) and the accessibility button. Android
-//! only: iOS has no API that reads or drives another app, so there every call answers
-//! [`A11yError::Unavailable`] (or false, or an empty list).
+//! only: iOS has no API that reads or drives another app, and an iOS build that depends on it stops with a compile error.
+//! Without a platform installed (a host test) every call answers [`A11yError::Unavailable`] (or
+//! false, or an empty list).
 //!
 //! ```ignore
 //! // ferrotwin.toml
@@ -35,6 +36,16 @@
 //! **Lifecycle.** The service is bound by the system while it's on, so it starts the app's
 //! process and keeps it running; [`on_connected`] says when it comes and goes. Trees and their
 //! node handles live in memory (the last few reads) and die with the process.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-accessibility is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::collections::BTreeMap;
 use std::sync::mpsc;

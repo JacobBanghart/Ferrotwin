@@ -10,6 +10,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Breaking
 
+- The eight Android-only capabilities (accessibility, apps, assistant, installer, microphone, notification-listener, sms, speech) stop an iOS build with a compile error, where on iOS they used to build and answer `Unavailable`. An app for both platforms takes them under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and gates its calls with `#[cfg(not(target_os = "ios"))]`; the iOS project then leaves their Swift bindings out (docs/using-ferrotwin.md, "Android-only capabilities"). examples/driver and examples/voice are Android-only apps, and iOS CI and `scripts/verify ios` skip them; examples/capabilities takes ferrotwin-apps that way.
 - ferrotwin-accessibility: `AccessibilityPlatform` has a new method, `edge_glow(color: Option<u32>)`, which an app's test fake must add (it can do nothing), and `A11yAction` has a new case, `ImeEnter`, which a `match` on it must handle.
 
 ### Added

@@ -4,9 +4,13 @@ Text to speech from Rust: the platform's voice, one sentence per utterance, with
 it's done or stopped; a file for tests and caching; whether a headset is connected; start and end
 tones.
 
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
+
 | | Android | iOS |
 |---|---|---|
-| Voice | `TextToSpeech` (the engine and voice the person chose; Google's by default), usage `ASSISTANT` | no adapter yet: answers `SpeechEnd::Unavailable` |
+| Voice | `TextToSpeech` (the engine and voice the person chose; Google's by default), usage `ASSISTANT` | no adapter yet: an iOS build stops with a compile error |
 | Tones | `ToneGenerator` on the music stream: `TONE_PROP_BEEP` 150 ms, `TONE_PROP_ACK` 300 ms | — |
 
 ## API

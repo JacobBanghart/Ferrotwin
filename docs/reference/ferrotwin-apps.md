@@ -1,8 +1,11 @@
 # ferrotwin-apps
 
 The other apps on the phone: whether one is installed, its name, the apps with a launcher icon,
-and starting one. **Android only**: iOS can't list or start other apps by id, so there every call
-answers `AppsError::Unavailable` (or None, or an empty list).
+and starting one. iOS can't list or start other apps by id.
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## Setting it up
 

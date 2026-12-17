@@ -2,9 +2,12 @@
 
 Send a text from Rust without the messages app: `SmsManager`'s multipart send, with sent and
 delivered status. The app needn't be the default SMS app: Android writes what it sends into the
-messages provider, so it shows in the person's messages app. Android only (iOS doesn't let apps
-send texts: `Failed { error: Unavailable }`; ferrotwin-links' `compose_text` is the composer both
-have).
+messages provider, so it shows in the person's messages app. iOS doesn't let apps send
+texts (ferrotwin-links' `compose_text` is the composer both have).
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## API
 

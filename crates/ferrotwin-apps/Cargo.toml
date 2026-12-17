@@ -14,7 +14,8 @@ uniffi.workspace = true
 name = "apps"
 android-namespace = "dev.ferrotwin.apps"
 android-install = "dev.ferrotwin.apps.TwinApps.install"
-# No iOS adapter: iOS doesn't list or start other apps by id; every call answers Unavailable there.
+# No iOS adapter: iOS doesn't list or start other apps by id, and an iOS build stops at the crate's
+# compile_error! (an app for both platforms takes it under cfg(not(target_os = "ios"))).
 
 [lints]
 workspace = true

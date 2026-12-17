@@ -50,7 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [biglist, capabilities, driver, feed, gallery, navigation, notes, voice, starter]
+        # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
+        app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
     env:
       APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:

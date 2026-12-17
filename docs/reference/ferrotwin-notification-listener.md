@@ -1,8 +1,11 @@
 # ferrotwin-notification-listener
 
 Other apps' notifications from Rust: each one posted and removed, with its MessagingStyle messages,
-and its Reply and open actions. **Android only**: on iOS every call answers
-`ListenerError::Unavailable`.
+and its Reply and open actions. iOS doesn't let an app read other apps' notifications.
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## Setting it up
 

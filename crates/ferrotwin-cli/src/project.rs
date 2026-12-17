@@ -515,6 +515,14 @@ impl std::fmt::Display for SwiftVersion<'_> {
 }
 
 impl Capability {
+    /// Android only: an `android/` and no `ios/` (Rust alone, as ferrotwin-whisper, works on both).
+    /// Its crate stops an iOS build with a `compile_error!`, so an app for both platforms takes it
+    /// under `cfg(not(target_os = "ios"))`: the host build has it (and its Kotlin bindings), the iOS
+    /// library doesn't, and its Swift bindings stay out of the iOS project.
+    pub fn android_only(&self) -> bool {
+        self.dir.join("android").is_dir() && !self.dir.join("ios").is_dir()
+    }
+
     /// Its Android namespace: its Gradle module's, and the Kotlin package its views are in.
     pub fn android_namespace(&self) -> String {
         self.meta.android_namespace.clone().unwrap_or_else(|| format!("dev.ferrotwin.{}", self.crate_name))
@@ -1193,6 +1201,26 @@ mod tests {
         assert!(family_problem(&half).unwrap().contains("ferrotwin-links 0.6.0"));
         let other_half = [resolved("ferrotwin", "0.6.0", "git+https://github.com/o/ferrotwin?tag=v0.6.0#abc"), resolved("ferrotwin-links", "0.6.0", crates_io)];
         assert!(family_problem(&other_half).is_some());
+    }
+
+    /// An Android-only capability (an `android/`, no `ios/`) stops an iOS build with a
+    /// `compile_error!`, and only those do: one that gets an iOS side drops it.
+    #[test]
+    fn android_only_crates_refuse_ios() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut android_only = Vec::new();
+        for entry in std::fs::read_dir(&crates).unwrap() {
+            let dir = entry.unwrap().path();
+            let Ok(lib) = std::fs::read_to_string(dir.join("src/lib.rs")) else { continue };
+            let only = dir.join("android").is_dir() && !dir.join("ios").is_dir();
+            let refuses = lib.contains("#[cfg(target_os = \"ios\")]\ncompile_error!(");
+            assert_eq!(only, refuses, "{}: android only {only}, refuses iOS {refuses}", dir.display());
+            if only {
+                android_only.push(dir.file_name().unwrap().to_string_lossy().into_owned());
+            }
+        }
+        android_only.sort();
+        assert_eq!(android_only.len(), 8, "{android_only:?}");
     }
 
     /// A `ferrotwin-…` crate from another repository (a capability someone else publishes) isn't one

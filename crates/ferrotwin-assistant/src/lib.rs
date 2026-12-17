@@ -3,8 +3,9 @@
 //! long press of power, a corner swipe, `KEYCODE_ASSIST`) opens a session: a card at the bottom of
 //! the screen with a line of status text, over whatever app is open, which stays usable and
 //! readable (ferrotwin-accessibility still sees it). While the card shows the app counts as in front,
-//! so it may use the microphone. Android only: an iOS app can't be the assistant, so there every
-//! call answers false (or [`AssistantError::Unavailable`]).
+//! so it may use the microphone. Android only: an iOS app can't be the assistant, and an iOS build that depends on it stops with a compile error.
+//! Without a platform installed (a host test) every call answers false (or
+//! [`AssistantError::Unavailable`]).
 //!
 //! ```ignore
 //! // ferrotwin.toml:  [assistant]  status = "Listening…"
@@ -32,6 +33,16 @@
 //! **Lifecycle.** The system binds the assistant service while the app holds the role, so the
 //! process starts at boot; a session lasts until [`hide`], a tap outside the card's app (Home,
 //! Back) or the screen going off. Nothing persists.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-assistant is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 

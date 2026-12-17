@@ -2,8 +2,11 @@
 
 The app as the phone's digital assistant: the assist gesture (a long press of power, a corner
 swipe, `KEYCODE_ASSIST`) shows a card at the bottom of the screen with a line of status text, over
-whatever app is open. **Android only**: on iOS every call answers false or
-`AssistantError::Unavailable`.
+whatever app is open. An iOS app can't be the assistant.
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## Setting it up
 

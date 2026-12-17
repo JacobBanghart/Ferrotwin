@@ -1,6 +1,6 @@
 //! Install an APK from Rust: an app updating itself (or another app it installs) through
-//! Android's `PackageInstaller`. iOS can't install apps: [`install`] answers
-//! `Failed { failure: Unavailable }` there.
+//! Android's `PackageInstaller`. Android only: iOS can't install apps, and an iOS build that depends on it stops with a compile error.
+//! Without a platform installed (a host test) [`install`] answers `Failed { failure: Unavailable }`.
 //!
 //! ```ignore
 //! ferrotwin_installer::install(&apk_path, |status| match status {
@@ -26,6 +26,16 @@
 //! answer `Installed` never arrives for it; the new version starts when it's next opened (or by
 //! `MY_PACKAGE_REPLACED`, which an app may receive). Status for another app's install arrives as
 //! long as this process lives; it's lost with the process.
+
+// Android only: no iOS side. An iOS build that depends on it stops here, so an app for both
+// platforms takes it for Android alone (docs/using-ferrotwin.md, "Android-only capabilities").
+// When it gets an iOS side, this goes (a test in ferrotwin-cli holds the two together).
+#[cfg(target_os = "ios")]
+compile_error!(
+    "ferrotwin-installer is Android only (it has no iOS side): an app for both \
+     platforms depends on it under [target.'cfg(not(target_os = \"ios\"))'.dependencies] and calls it \
+     under #[cfg(not(target_os = \"ios\"))], outside UniFFI exports (docs/using-ferrotwin.md)"
+);
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

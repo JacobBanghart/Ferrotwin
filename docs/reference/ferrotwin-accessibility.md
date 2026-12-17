@@ -1,10 +1,13 @@
 # ferrotwin-accessibility
 
 An Android accessibility service from Rust: the windows on screen, a copy of an app's node tree,
-actions on its nodes, gestures, global actions and the accessibility button. **Android only**: iOS
-has no API that reads or drives another app, so there every call answers `A11yError::Unavailable`
-(or false, or an empty list). The API's doc comments in `crates/ferrotwin-accessibility/src/lib.rs`
+actions on its nodes, gestures, global actions and the accessibility button. iOS has no API that
+reads or drives another app. The API's doc comments in `crates/ferrotwin-accessibility/src/lib.rs`
 are the detail; this page is the overview.
+
+**Android only.** An iOS build that depends on it stops with a compile error. An app for both
+platforms takes it under `[target.'cfg(not(target_os = "ios"))'.dependencies]` and calls it under
+`#[cfg(not(target_os = "ios"))]` ([using-ferrotwin.md](../using-ferrotwin.md#android-only-capabilities)).
 
 ## Setting it up
 

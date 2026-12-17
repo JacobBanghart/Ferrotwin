@@ -437,6 +437,32 @@ Each capability's Rust calls go through a `…Platform` trait; your tests instal
 (`ferrotwin_links::install_links_platform(Arc::new(MyFake))`) and assert what the app asked the phone
 to do.
 
+### Android-only capabilities
+
+Eight capabilities have no iOS side yet: accessibility, apps, assistant, installer, microphone,
+notification-listener, sms and speech. Each stops an iOS build with a compile error, so an app
+can't ship one to iOS by accident and find it does nothing there. An app for Android alone depends
+on them as on any other. An app for both platforms takes them for every target but iOS, and calls
+them only there:
+
+```toml
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+ferrotwin-apps = "=0.6.0"
+```
+
+```rust
+#[cfg(not(target_os = "ios"))]
+fn has_maps() -> bool {
+    ferrotwin_apps::installed("com.google.android.apps.maps").is_some()
+}
+```
+
+`not(target_os = "ios")`, not `target_os = "android"`: the CLI writes the Kotlin bindings from your
+crate built for the computer you're on, which has to include it. The iOS project leaves its Swift
+out. Keep the calls out of what screens and `#[uniffi::export]` items show iOS (examples/capabilities
+does this with ferrotwin-apps). When one of them gets an iOS side, its compile error goes, and the
+`cfg`s can too.
+
 ### StoreKit Testing (iOS)
 
 In-app purchases can run on the simulator without App Store Connect from a StoreKit configuration

@@ -935,9 +935,18 @@ fn header_keywords(header: &str) -> Vec<String> {
     found
 }
 
-/// UniFFI's Swift for every crate, and one module map for all their C modules.
+/// UniFFI's Swift for every crate, and one module map for all their C modules. Not an Android-only
+/// capability's ([`Capability::android_only`](crate::project::Capability::android_only)): the iOS
+/// library doesn't have it, so its bindings would name functions nothing links.
 fn bindings(project: &Project, out: &Path) -> Result<(), String> {
-    let files = swift_bindings(project)?;
+    let android_only: Vec<&str> = project.capabilities.iter().filter(|c| c.android_only()).map(|c| c.crate_name.as_str()).collect();
+    let files: Vec<PathBuf> = swift_bindings(project)?
+        .into_iter()
+        .filter(|file| {
+            let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            !android_only.contains(&stem.strip_suffix("FFI").unwrap_or(&stem))
+        })
+        .collect();
     let swift = out.join("Sources/Bindings");
     let include = out.join("include");
     let mut wanted_swift = Vec::new();

@@ -83,6 +83,9 @@ for stage in "${stages[@]}"; do
       for dir in examples/*/; do
         app=$(basename "$dir")
         [ -f "$dir/ferrotwin.toml" ] || continue
+        # Android-only apps: they depend on Android-only capabilities for every target, whose
+        # crates stop an iOS build (.github/workflows/ios.yml leaves them out too).
+        case "$app" in driver | voice) echo "-- $app: Android only"; continue ;; esac
         echo "-- $app"
         cli build ios --app "examples/$app"
       done
