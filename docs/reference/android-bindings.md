@@ -34,7 +34,7 @@ The JNI generator parses the crates' sources rather than reading the compiled li
 - **Exports are written out, or come from `screen!`.** An item a macro or a build script makes
   (`include!(concat!(env!("OUT_DIR"), …))`, a `macro_rules!` that writes a `#[uniffi::export]`)
   isn't seen; the build fails naming the type it couldn't find. `screen!` is the exception: the
-  CLI expands every `screen!` for the generator (target/ferrotwin/<app>/jni/expanded/). A build script
+  CLI expands every `screen!` for the generator (`target/ferrotwin/<app>/jni/expanded/`). A build script
   that generates a UniFFI type writes it into `src/` instead (ignored by git) and the crate declares
   it as a module.
 - **The app crate depends on every UniFFI crate in it directly**: the scaffolding names their
@@ -50,7 +50,7 @@ The JNI generator parses the crates' sources rather than reading the compiled li
 1. builds the host library (for iOS's Swift bindings, as always);
 2. runs the JNI generator on the app crate (with its `screen!`s expanded) and every UniFFI crate
    under it, writing the Kotlin bindings into the `:bindings` module and the Rust scaffolding to
-   target/ferrotwin/<app>/jni/scaffolding.rs. Every crate's bindings load the app's library,
+   `target/ferrotwin/<app>/jni/scaffolding.rs`. Every crate's bindings load the app's library,
    whatever its uniffi.toml's `cdylib_name`;
 3. builds the app's library with `FERROTWIN_JNI_SCAFFOLDING` naming that file; the app's root
    `screen!` (ferrotwin.toml's `root`) includes it. The scaffolding's runtime comes through `ferrotwin`,

@@ -980,7 +980,7 @@ impl Modal {
     pub const margin_end: Attribute = Attribute;
 }
 
-/// Words: a literal, `t("ns:key", name: value…)`, a binding (String, Option<String>, i32, f64), or a Rust expression (`format!(…)`, `name.len()`). Or, with a block instead, its words in runs: `Text(style: body) { Span("Call ") Span(name, weight: bold, color: accent) }`, with `for` and `if` around Spans, one paragraph that wraps and is read as one.
+/// Words: a literal, `t("ns:key", name: value…)`, a binding (`String`, `Option<String>`, `i32`, `f64`), or a Rust expression (`format!(…)`, `name.len()`). Or, with a block instead, its words in runs: `Text(style: body) { Span("Call ") Span(name, weight: bold, color: accent) }`, with `for` and `if` around Spans, one paragraph that wraps and is read as one.
 ///
 /// First, unnamed: the text.
 ///
@@ -1504,7 +1504,7 @@ impl Picker {
     pub const bind: Attribute = Attribute;
     /// What it chooses between, in order. Required.
     ///
-    /// Takes ["…", t("ns:key"), …], or a Vec<String> field or method.
+    /// Takes ["…", t("ns:key"), …], or a `Vec<String>` field or method.
     pub const options: Attribute = Attribute;
     /// Its accent (Material's `primary`, iOS's tint): the chosen segment, the slider's track, the picker's value. Default the theme's `primary`.
     ///
@@ -1580,7 +1580,7 @@ impl Segmented {
     pub const bind: Attribute = Attribute;
     /// What it chooses between, in order. Required.
     ///
-    /// Takes ["…", t("ns:key"), …], or a Vec<String> field or method.
+    /// Takes ["…", t("ns:key"), …], or a `Vec<String>` field or method.
     pub const options: Attribute = Attribute;
     /// What screen readers read it as, before its value. Required: neither shows a title.
     ///

@@ -361,7 +361,7 @@ The app's own dialog: its children over a dimmed screen while `shown:` is true.
 
 ## Text
 
-Words: a literal, `t("ns:key", name: value…)`, a binding (String, Option<String>, i32, f64), or a Rust expression (`format!(…)`, `name.len()`). Or, with a block instead, its words in runs: `Text(style: body) { Span("Call ") Span(name, weight: bold, color: accent) }`, with `for` and `if` around Spans, one paragraph that wraps and is read as one.
+Words: a literal, `t("ns:key", name: value…)`, a binding (`String`, `Option<String>`, `i32`, `f64`), or a Rust expression (`format!(…)`, `name.len()`). Or, with a block instead, its words in runs: `Text(style: body) { Span("Call ") Span(name, weight: bold, color: accent) }`, with `for` and `if` around Spans, one paragraph that wraps and is read as one.
 
 First, unnamed: the text.
 
@@ -523,7 +523,7 @@ First, unnamed: the title.
 | attribute | takes | |
 |---|---|---|
 | `bind` | a u32 field, or a held record's | The index of the option chosen, which it shows and sets. Required. |
-| `options` | ["…", t("ns:key"), …], or a Vec<String> field or method | What it chooses between, in order. Required. |
+| `options` | ["…", t("ns:key"), …], or a `Vec<String>` field or method | What it chooses between, in order. Required. |
 | `color` | a color role, or `if … { a } else { b }` | Its accent (Material's `primary`, iOS's tint): the chosen segment, the slider's track, the picker's value. Default the theme's `primary`. |
 | `enabled` | a bool field or method | It can be changed only while true; drawn the platform's disabled way otherwise. |
 | `margin` | a number, a spacing/radius token, `if … { a } else { b }`, or an expression | Space outside, all round; not negative. On a Modal, from the screen's edges (default 20 at the sides). |
@@ -546,7 +546,7 @@ One of a few options, from a row of segments (Material's SegmentedButton, SwiftU
 | attribute | takes | |
 |---|---|---|
 | `bind` | a u32 field, or a held record's | The index of the option chosen, which it shows and sets. Required. |
-| `options` | ["…", t("ns:key"), …], or a Vec<String> field or method | What it chooses between, in order. Required. |
+| `options` | ["…", t("ns:key"), …], or a `Vec<String>` field or method | What it chooses between, in order. Required. |
 | `label` | words: "…" or t("ns:key", name: value…) | What screen readers read it as, before its value. Required: neither shows a title. |
 | `color` | a color role, or `if … { a } else { b }` | Its accent (Material's `primary`, iOS's tint): the chosen segment, the slider's track, the picker's value. Default the theme's `primary`. |
 | `enabled` | a bool field or method | It can be changed only while true; drawn the platform's disabled way otherwise. |
