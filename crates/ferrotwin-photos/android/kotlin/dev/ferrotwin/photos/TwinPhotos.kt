@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -105,11 +106,13 @@ object TwinPhotos {
 
         override fun onActivityStarted(activity: Activity) {
             if (!isCropper(activity)) return
-            // Dark icons on a light background and light ones on a dark one, in either mode.
+            // Dark icons on a light background and light ones on a dark one, in either mode (the
+            // theme starts them by the mode). The navigation bar is the background's only from
+            // Android 8.1 (values-v27); below, it's the platform's dark one, for its light icons.
             val light = ColorUtils.calculateLuminance(ContextCompat.getColor(activity, R.color.twin_window)) > 0.5
             WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
                 isAppearanceLightStatusBars = light
-                isAppearanceLightNavigationBars = light
+                if (Build.VERSION.SDK_INT >= 27) isAppearanceLightNavigationBars = light
             }
         }
 

@@ -825,23 +825,37 @@ fn layer_webp(path: &Path, key: &str) -> Result<Vec<u8>, String> {
     icon_webp(path, LAYER_PX)
 }
 
-/// A theme role's color, light and dark, as resource hex, or Material's (`light`, `dark`), which
-/// is what a theme without the role gets.
-fn role_colors(project: &Project, role: &str, light: &str, dark: &str) -> (String, String) {
-    let hex = |color: u32| format!("#{:06X}", color & 0xFF_FFFF);
-    project.theme.colors.get(role).map_or((light.into(), dark.into()), |(l, d)| (hex(*l), hex(*d)))
-}
-
 /// The window's color, light and dark: the theme's `background`, which is what the first screen
-/// fills it with, so the splash and the window under it don't flash another color before it.
+/// fills it with, so the splash and the window under it don't flash another color before it, or
+/// Material's, which is what a theme without the role gets.
 fn window_colors(project: &Project) -> (String, String) {
-    role_colors(project, "background", "#FEF7FF", "#141218")
+    let hex = |color: u32| format!("#{:06X}", color & 0xFF_FFFF);
+    project.theme.colors.get("background").map_or(("#FEF7FF".into(), "#141218".into()), |(light, dark)| (hex(*light), hex(*dark)))
 }
 
-/// The theme's `text`, light and dark, as `twin_text`: for screens the app doesn't draw (a
-/// capability's activity, such as ferrotwin-photos' cropper), to show the app's colors too.
+/// What sits on the window, light and dark, as `twin_text`: for screens the app doesn't draw (a
+/// capability's activity, such as ferrotwin-photos' cropper), to show the app's colors too. It's
+/// the theme's own content color for its `background` (its `on`, `on_background`, then `text`);
+/// a theme with none gets Material's on-surface for a light window and its dark one for a dark
+/// window, decided by the window's own lightness, so it always reads on `twin_window`.
 fn text_colors(project: &Project) -> (String, String) {
-    role_colors(project, "text", "#1D1B20", "#E6E0E9")
+    let hex = |color: u32| format!("#{:06X}", color & 0xFF_FFFF);
+    if let Some((light, dark)) = project.theme.on("background").and_then(|role| project.theme.colors.get(&role)) {
+        return (hex(*light), hex(*dark));
+    }
+    let (light, dark) = project.theme.colors.get("background").copied().unwrap_or((0xFEF7FF, 0x141218));
+    let readable = |window: u32| if is_light(window) { "#1D1B20" } else { "#E6E0E9" }.to_string();
+    (readable(light), readable(dark))
+}
+
+/// Whether `color` (0xAARRGGBB or 0xRRGGBB) is light: its relative luminance (WCAG) over 0.5, as
+/// Android's ColorUtils.calculateLuminance decides the system bars' icons.
+fn is_light(color: u32) -> bool {
+    let channel = |shift: u32| {
+        let c = f64::from((color >> shift) & 0xFF) / 255.0;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0) > 0.5
 }
 
 /// What shows from the tap to the first frame (Android draws it before the app's code runs): the
@@ -1326,9 +1340,27 @@ mod tests {
         let night = read("src/main/res/values-night/twin_splash.xml");
         assert!(night.contains(&format!("<color name=\"twin_window\">#{:06X}</color>", dark & 0xFF_FFFF)), "{night}");
 
-        // Its text for a capability's own activity (the photo cropper): Material's, as the
-        // gallery's theme has no `text`.
+        // What sits on the window, for a capability's own activity (the photo cropper): the
+        // gallery's theme says nothing for its background, so Material's, by its lightness.
         assert!(styles.contains("<color name=\"twin_text\">#1D1B20</color>") && night.contains("<color name=\"twin_text\">#E6E0E9</color>"), "{styles}\n{night}");
+    }
+
+    /// `twin_text` always reads on `twin_window`: the theme's own color for content on its
+    /// background, or, with none, Material's by the background's lightness, even where a dark
+    /// background is the light mode's.
+    #[test]
+    fn the_window_text_reads_on_the_window() {
+        let mut project = Project::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/gallery")).unwrap();
+        project.theme.colors.insert("background".into(), (0xFF15_121D, 0xFF15_121D));
+        assert_eq!(text_colors(&project), ("#E6E0E9".into(), "#E6E0E9".into()), "dark in both modes: light text in both");
+        project.theme.colors.insert("background".into(), (0xFFFF_FFFF, 0xFFFA_FAFA));
+        assert_eq!(text_colors(&project), ("#1D1B20".into(), "#1D1B20".into()), "light in both modes: dark text in both");
+
+        project.theme.colors.insert("text".into(), (0xFF11_1111, 0xFFEE_EEEE));
+        assert_eq!(text_colors(&project), ("#111111".into(), "#EEEEEE".into()), "the theme's text");
+        project.theme.colors.insert("ink".into(), (0xFF22_2222, 0xFFDD_DDDD));
+        project.theme.on.insert("background".into(), "ink".into());
+        assert_eq!(text_colors(&project), ("#222222".into(), "#DDDDDD".into()), "the background's own `on` first");
     }
 
     /// Every app can record a Baseline Profile, and ships it with profileinstaller once it has.

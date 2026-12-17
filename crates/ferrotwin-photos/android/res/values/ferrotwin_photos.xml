@@ -7,16 +7,21 @@
     <color name="twin_text">#1D1B20</color>
 
     <!-- The square cropper on the app's background: the window (behind the bars, around the
-         photo), the action bar and, below Android 15, the bars themselves. Its icons and text take
-         twin_text (TwinPhotos.style); the bars' icons follow the background's lightness. -->
-    <style name="Theme.FerrotwinPhotos.Crop" parent="Theme.AppCompat.DayNight">
+         photo), the action bar and, below Android 15, the status bar (the navigation bar from
+         Android 8.1, values-v27, the first with dark icons for it). Its icons and text take
+         twin_text (TwinPhotos.CropStyle). The bars' icons start dark here and light in
+         values-night, so the first frame is right for the usual theme, and CropStyle then sets
+         them by the background's lightness, for a theme dark in both modes. -->
+    <style name="Theme.FerrotwinPhotos.CropBase" parent="Theme.AppCompat.DayNight">
         <item name="android:windowBackground">@color/twin_window</item>
         <item name="colorPrimary">@color/twin_window</item>
         <item name="colorPrimaryDark">@color/twin_window</item>
         <item name="android:statusBarColor">@color/twin_window</item>
-        <item name="android:navigationBarColor">@color/twin_window</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="actionBarStyle">@style/Widget.FerrotwinPhotos.Crop.ActionBar</item>
     </style>
+
+    <style name="Theme.FerrotwinPhotos.Crop" parent="Theme.FerrotwinPhotos.CropBase" />
 
     <!-- Flat, as the app's own headers are: no shadow line under it on the same color. -->
     <style name="Widget.FerrotwinPhotos.Crop.ActionBar" parent="Widget.AppCompat.ActionBar.Solid">
