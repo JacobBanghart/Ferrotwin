@@ -10,6 +10,7 @@
 //!
 //! Generating works anywhere; building needs macOS, Xcode and XcodeGen.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use camino::Utf8PathBuf;
@@ -935,16 +936,26 @@ fn header_keywords(header: &str) -> Vec<String> {
     found
 }
 
-/// UniFFI's Swift for every crate, and one module map for all their C modules. Not an Android-only
-/// capability's ([`Capability::android_only`](crate::project::Capability::android_only)): the iOS
-/// library doesn't have it, so its bindings would name functions nothing links.
+/// The crates the iOS library doesn't link that another platform's may: those an app takes under
+/// `[target.'cfg(not(target_os = "ios"))'.dependencies]` (an Android-only capability), and every
+/// platform's own (windows, wasm, …). The bindings come from the host build, so without this an
+/// Android-only crate's Swift would name functions nothing links.
+pub(crate) fn not_on_ios(project: &Project) -> Result<HashSet<String>, String> {
+    let host = crate::project::linked_libraries(&project.dir, None)?;
+    let ios = crate::project::linked_libraries(&project.dir, Some(TARGETS[0]))?;
+    Ok(host.difference(&ios).cloned().collect())
+}
+
+/// UniFFI's Swift for every crate in the iOS library, and one module map for all their C modules.
+/// A crate's files are named for its UniFFI namespace, its crate name unless it sets another
+/// (`setup_scaffolding!("…")`), which [`not_on_ios`] can't see.
 fn bindings(project: &Project, out: &Path) -> Result<(), String> {
-    let android_only: Vec<&str> = project.capabilities.iter().filter(|c| c.android_only()).map(|c| c.crate_name.as_str()).collect();
+    let left_out = not_on_ios(project)?;
     let files: Vec<PathBuf> = swift_bindings(project)?
         .into_iter()
         .filter(|file| {
             let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            !android_only.contains(&stem.strip_suffix("FFI").unwrap_or(&stem))
+            !left_out.contains(stem.strip_suffix("FFI").unwrap_or(&stem))
         })
         .collect();
     let swift = out.join("Sources/Bindings");
@@ -1132,6 +1143,23 @@ mod tests {
 
     /// The line project.yml gets: the capabilities example's contacts with `address-book` (by
     /// default), and nothing for Notes, which turns it off.
+    #[test]
+    fn the_ios_project_leaves_out_what_the_ios_library_does() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let ferrotwin_left_out = |app: &str| {
+            let mut left_out: Vec<String> = super::not_on_ios(&crate::project::Project::load(&examples.join(app)).unwrap())
+                .unwrap()
+                .into_iter()
+                .filter(|lib| lib.starts_with("ferrotwin"))
+                .collect();
+            left_out.sort();
+            left_out
+        };
+        // ferrotwin-apps is Android only, under cfg(not(target_os = "ios")).
+        assert_eq!(ferrotwin_left_out("capabilities"), ["ferrotwin_apps"]);
+        assert!(ferrotwin_left_out("notes").is_empty());
+    }
+
     #[test]
     fn swift_conditions_in_project_yml() {
         let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");

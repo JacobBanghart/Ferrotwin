@@ -17,7 +17,7 @@ uniffi.workspace = true
 name = "speech"
 android-namespace = "dev.ferrotwin.speech"
 android-install = "dev.ferrotwin.speech.TwinSpeech.install"
-# No iOS adapter yet: with none installed, speak answers Unavailable there.
+# No iOS adapter yet: an iOS build stops at the crate's compile_error!.
 
 [lints]
 workspace = true

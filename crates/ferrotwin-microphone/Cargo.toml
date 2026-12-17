@@ -19,7 +19,7 @@ android-namespace = "dev.ferrotwin.microphone"
 android-install = "dev.ferrotwin.microphone.TwinMicrophone.install"
 # ActivityResultRegistry, to ask for RECORD_AUDIO outside any composition.
 android-dependencies = ["androidx.activity:activity-ktx:1.13.0"]
-# No iOS adapter yet: with none installed, record answers Unavailable there.
+# No iOS adapter yet: an iOS build stops at the crate's compile_error!.
 
 [lints]
 workspace = true

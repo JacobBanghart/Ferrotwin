@@ -19,7 +19,7 @@ android-namespace = "dev.ferrotwin.sms"
 android-install = "dev.ferrotwin.sms.TwinSms.install"
 # ActivityResultRegistry, to ask for SEND_SMS outside any composition.
 android-dependencies = ["androidx.activity:activity-ktx:1.13.0"]
-# No iOS adapter: iOS doesn't let apps send texts; with none installed, send answers Unavailable.
+# No iOS adapter: iOS doesn't let apps send texts, and an iOS build stops at the crate's compile_error!.
 
 [lints]
 workspace = true

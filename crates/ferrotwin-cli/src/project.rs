@@ -515,14 +515,6 @@ impl std::fmt::Display for SwiftVersion<'_> {
 }
 
 impl Capability {
-    /// Android only: an `android/` and no `ios/` (Rust alone, as ferrotwin-whisper, works on both).
-    /// Its crate stops an iOS build with a `compile_error!`, so an app for both platforms takes it
-    /// under `cfg(not(target_os = "ios"))`: the host build has it (and its Kotlin bindings), the iOS
-    /// library doesn't, and its Swift bindings stay out of the iOS project.
-    pub fn android_only(&self) -> bool {
-        self.dir.join("android").is_dir() && !self.dir.join("ios").is_dir()
-    }
-
     /// Its Android namespace: its Gradle module's, and the Kotlin package its views are in.
     pub fn android_namespace(&self) -> String {
         self.meta.android_namespace.clone().unwrap_or_else(|| format!("dev.ferrotwin.{}", self.crate_name))
@@ -1126,6 +1118,43 @@ struct DepKind {
     kind: Option<String>,
 }
 
+/// The libraries (Rust crate names: a `[lib] name`, `-` as `_`) linked into the app's library: its
+/// own and every normal dependency's, directly or not; on `platform` (a target triple) only those
+/// cargo takes there (`[target.'cfg(…)'.dependencies]`), on every platform without one.
+pub fn linked_libraries(dir: &Path, platform: Option<&str>) -> Result<HashSet<String>, String> {
+    let mut command = std::process::Command::new("cargo");
+    command.args(["metadata", "--format-version", "1", "--manifest-path"]).arg(dir.join("Cargo.toml"));
+    if let Some(platform) = platform {
+        command.args(["--filter-platform", platform]);
+    }
+    let output = command.output().map_err(|e| format!("cargo metadata: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("cargo metadata failed:\n{}", String::from_utf8_lossy(&output.stderr)));
+    }
+    let metadata: Metadata = serde_json::from_slice(&output.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
+    let manifest = dir.join("Cargo.toml");
+    let app = metadata.packages.iter().find(|p| Path::new(&p.manifest_path) == manifest).ok_or_else(|| format!("no package for {}", manifest.display()))?;
+    let deps: HashMap<&str, Vec<&str>> = metadata
+        .resolve
+        .nodes
+        .iter()
+        .map(|n| (n.id.as_str(), n.deps.iter().filter(|d| d.dep_kinds.iter().any(|k| k.kind.is_none())).map(|d| d.pkg.as_str()).collect()))
+        .collect();
+    let mut seen = HashSet::new();
+    let mut queue = vec![app.id.as_str()];
+    while let Some(id) = queue.pop() {
+        if seen.insert(id) {
+            queue.extend(deps.get(id).into_iter().flatten());
+        }
+    }
+    Ok(metadata
+        .packages
+        .iter()
+        .filter(|p| seen.contains(p.id.as_str()))
+        .flat_map(|p| p.targets.iter().filter(|t| t.kind.iter().any(|k| k.contains("lib"))).map(|t| t.name.replace('-', "_")))
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1213,14 +1242,18 @@ mod tests {
             let dir = entry.unwrap().path();
             let Ok(lib) = std::fs::read_to_string(dir.join("src/lib.rs")) else { continue };
             let only = dir.join("android").is_dir() && !dir.join("ios").is_dir();
-            let refuses = lib.contains("#[cfg(target_os = \"ios\")]\ncompile_error!(");
+            let lines: Vec<&str> = lib.lines().map(str::trim).collect();
+            let refuses = lines.windows(2).any(|w| w[0] == "#[cfg(target_os = \"ios\")]" && w[1].starts_with("compile_error!("));
             assert_eq!(only, refuses, "{}: android only {only}, refuses iOS {refuses}", dir.display());
             if only {
                 android_only.push(dir.file_name().unwrap().to_string_lossy().into_owned());
             }
         }
         android_only.sort();
-        assert_eq!(android_only.len(), 8, "{android_only:?}");
+        // A new Android-only crate, or an iOS side for one of these: change the list (and
+        // docs/using-ferrotwin.md's "Android-only capabilities").
+        let expected = ["accessibility", "apps", "assistant", "installer", "microphone", "notification-listener", "sms", "speech"].map(|c| format!("ferrotwin-{c}"));
+        assert_eq!(android_only, expected);
     }
 
     /// A `ferrotwin-…` crate from another repository (a capability someone else publishes) isn't one
