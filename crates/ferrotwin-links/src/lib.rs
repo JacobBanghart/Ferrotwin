@@ -202,7 +202,6 @@ mod tests {
         open(Box::new(move |opened| *seen.lock().unwrap() = Some(opened)));
         std::thread::sleep(std::time::Duration::from_millis(20));
         ferrotwin::task::settle();
-        
         *got.lock().unwrap()
     }
 

@@ -39,6 +39,7 @@ the same thing:
 | Stage | What |
 |---|---|
 | `rust` | `cargo test --workspace --locked`: the checker, emitters, goldens, the gallery's coverage, the generated reference, every example's model tests, and `ferrotwin new`'s app |
+| `clippy` | `cargo clippy --workspace --all-targets` with every warning an error; the lints the workspace allows are in Cargo.toml's `[workspace.lints]` |
 | `editor` | `scripts/editor-check`: starts rust-analyzer on the gallery and checks its hover, go to definition and completion inside `view { }` (decision D2) |
 | `swift` | `scripts/swift-check-linux`: every example's Swift parsed, and the bindings and stores typechecked in Swift 5 and 6 modes (swiftc, or docker's swift image) |
 | `android` | every example, and `ferrotwin new`'s app, built with Gradle for x86_64 |
@@ -46,11 +47,11 @@ the same thing:
 | `ios` | every example, and `ferrotwin new`'s app, built for the simulator; on a Mac only |
 
 ```sh
-CARGO_INCREMENTAL=0 scripts/verify rust editor swift android   # what CI runs, without semver
-scripts/verify ios                                             # on a Mac
+CARGO_INCREMENTAL=0 scripts/verify rust clippy editor swift android   # what CI runs, without semver
+scripts/verify ios                                                    # on a Mac
 ```
 
-**CI** (`.github/workflows/ci.yml`) runs `rust editor swift`, then `semver-check` as advice, then
+**CI** (`.github/workflows/ci.yml`) runs `rust clippy editor swift`, then `semver-check` as advice, then
 `android`, on a self-hosted runner. Pushes that only change docs don't run it. There's no iOS job
 yet (decision M2), so run `scripts/verify ios` on a Mac when you touch Swift, the iOS project or
 the runtime's `ios/`.
@@ -174,7 +175,7 @@ An element passes through every stage of the pipeline. Picker, Segmented, Slider
 8. **The goldens.** `FERROTWIN_BLESS=1 cargo test -p ferrotwin-dsl`, after reading the diff.
 9. **Flows.** Write a Maestro flow that proves it on both platforms: the gallery's `flows/`, or an
    example of its own. Prove taps, values and what TalkBack and VoiceOver read.
-10. **Check it.** Run `scripts/verify rust editor swift android`, `scripts/verify ios` on a Mac,
+10. **Check it.** Run `scripts/verify rust clippy editor swift android`, `scripts/verify ios` on a Mac,
     and `scripts/ui-diff` if existing visuals could change. Add a CHANGELOG entry under **Added**.
     If an app's generated code changes, prove it on a real app too: move its pin, and run its
     checks and its flows.

@@ -743,7 +743,8 @@ pub struct Input {
     pub color: Option<Color>,
 }
 
-// Built once per screen while the macro expands, never in an app: boxing the big variants would only
+// Built once per screen while code is generated (the macro, the CLI), never in an app: boxing the
+// big variants would only
 // add noise.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]

@@ -45,7 +45,11 @@ for stage in "${stages[@]}"; do
   echo "== verify: $stage"
   case "$stage" in
     rust) nice -n 10 mise exec -- cargo test --workspace --locked ;;
-    clippy) nice -n 10 mise exec -- cargo clippy --workspace --all-targets --locked -- -D warnings ;;
+    clippy)
+      # As the editor stage's rust-analyzer: a minimal toolchain (GitHub's runners) has no clippy.
+      mise exec -- rustup component add clippy
+      nice -n 10 mise exec -- cargo clippy --workspace --all-targets --locked -- -D warnings
+      ;;
     editor)
       # mise.toml asks for these, but mise leaves a toolchain it already has alone, and a
       # persistent runner has one.

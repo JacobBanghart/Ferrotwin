@@ -522,7 +522,7 @@ impl Ink {
 }
 
 /// A place in a screen's overlay.
-// Only while the macro expands: as check::Control's.
+// Only while code is generated (the macro, the CLI), never in an app: as check::Control's.
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Overlay {
