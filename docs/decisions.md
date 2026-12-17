@@ -110,7 +110,7 @@ D11c: pixel parity stays the goal for the ported app (default). D13b: the app's 
 | # | Decision | Status | Answer |
 |---|---|---|---|
 | M1 | Is ferrotwin meant for teams that don't maintain it? | decided | Yes: ferrotwin serves separate consumers. Releases, semver, changelog, CI. |
-| M2 | Mac for CI: hosted runners (~$50–60/month) or a Mac mini (~$500 once) | decided | The owner's Mac, when available. Android first until it's at 100%, then iOS. |
+| M2 | Mac for CI: hosted runners (~$50–60/month) or a Mac mini (~$500 once) | decided | The owner's Mac, when available. Android first until it's at 100%, then iOS. Revisited (2026-12-17): the repository is public, so GitHub's macOS runners are free; CI builds every example for iOS on them (`.github/workflows/ios.yml`). |
 | M3 | Move the ported app out of the workspace | decided | Yes: it leaves the workspace. Then out of the repository (2026-11-07): it is in its own, on ferrotwin from git, and ferrotwin is the framework only (M1). |
 | M4 | Report UniFFI's keyword-in-C-header bug | decided | Skip; keep the workaround and the generate-time check. |
 | M5 | A declarative attribute table in the checker | decided | Yes, with the shared modifiers (D9). |

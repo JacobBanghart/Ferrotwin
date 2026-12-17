@@ -15,7 +15,8 @@
 #             Gradle for x86_64. Compiles each construct the Kotlin emitter writes (the gallery has
 #             them all), the runtime's and capabilities' Kotlin, and UniFFI's bindings. Runs only
 #             after rust passes.
-#   ios       DISABLED: see the job.
+#
+# iOS builds are .github/workflows/ios.yml, on GitHub's macOS runners.
 #
 # Apps on ferrotwin are built in their own repositories' CI, on a ferrotwin release or commit each pins.
 #
@@ -111,30 +112,3 @@ jobs:
           echo "ANDROID_NDK_HOME=$sdk/ndk/29.0.14206865" >> "$GITHUB_ENV"
       - run: cargo run -q --locked -p ferrotwin-cli -- doctor --app examples/gallery
       - run: scripts/verify android
-
-  # Disabled: Android first, then iOS (decision M2). On a public repository GitHub's macOS runners
-  # are free, so turning it on is this condition and an Xcode at least as new as the one
-  # scripts/verify ios needs:
-  #   github.event_name != 'pull_request' ||
-  #   contains(github.event.pull_request.labels.*.name, 'ios')
-  ios:
-    if: false
-    needs: rust
-    runs-on: macos-15
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [gallery, notes, biglist, feed]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v2
-        env: { MISE_DISABLE_TOOLS: "android-sdk,java,cargo:cargo-ndk" }
-      - run: brew install xcodegen
-      - uses: Swatinem/rust-cache@v2
-        with: { key: "ios-${{ matrix.app }}" }
-      - run: xcodebuild -version
-      - run: cargo run -q -p ferrotwin-cli -- doctor --app examples/${{ matrix.app }}
-      # Generates, builds the static libraries for device and simulator, runs xcodegen, and
-      # builds for the simulator (ferrotwin build ios); no signing needed.
-      - run: cargo run -q -p ferrotwin-cli -- build ios --app examples/${{ matrix.app }}
