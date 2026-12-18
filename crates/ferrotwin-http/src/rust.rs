@@ -27,7 +27,7 @@ use ureq::unversioned::transport::{
 };
 
 use crate::pins::{self, PinSet, Position};
-use crate::{Answer, Header, HttpError, Request, Response};
+use crate::{Answer, Header, HttpError, HttpSink, Request, Response};
 
 /// Bigger bodies are refused rather than read into memory.
 const MAX_BODY: u64 = 64 << 20;
@@ -64,8 +64,52 @@ pub(crate) fn send(request: Request, answer: Answer) {
     }
 }
 
+/// Sends `request` and reads the response into `sink` as it arrives, on a thread of its own.
+pub(crate) fn stream(request: Request, sink: Arc<HttpSink>) {
+    let spawned = std::thread::Builder::new().name("ferrotwin-http".into()).spawn(move || {
+        let mut response = match start(&request) {
+            Ok(response) => response,
+            Err(e) => return sink.fail(e),
+        };
+        sink.head(response.status().as_u16(), headers(&response));
+        let mut reader = response.body_mut().with_config().limit(MAX_BODY).reader();
+        let mut buf = vec![0; 16 << 10];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) => return sink.end(),
+                Ok(n) => {
+                    if !sink.chunk(buf[..n].to_vec()) {
+                        return; // the reader stopped: dropping the response closes the connection
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) => return sink.fail(error(ureq::Error::Io(e))),
+            }
+        }
+    });
+    if let Err(e) = spawned {
+        log::error!("ferrotwin-http: no thread for a stream: {e}");
+    }
+}
+
 /// Sends `request` and reads the whole response, on this thread.
 pub(crate) fn blocking(request: &Request) -> Result<Response, HttpError> {
+    let mut response = start(request)?;
+    let headers = headers(&response);
+    let body = response.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(error)?;
+    Ok(Response { status: response.status().as_u16(), headers, body })
+}
+
+fn headers(response: &ureq::http::Response<ureq::Body>) -> Vec<Header> {
+    response
+        .headers()
+        .iter()
+        .map(|(name, value)| Header { name: name.as_str().into(), value: String::from_utf8_lossy(value.as_bytes()).into_owned() })
+        .collect()
+}
+
+/// Sends `request` and reads the response's head, on this thread.
+fn start(request: &Request) -> Result<ureq::http::Response<ureq::Body>, HttpError> {
     let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(request.url.as_str());
     for header in &request.headers {
         builder = builder.header(header.name.as_str(), header.value.as_str());
@@ -75,14 +119,7 @@ pub(crate) fn blocking(request: &Request) -> Result<Response, HttpError> {
     // What starts on https: stays on it, wherever a redirect points: Android's client doesn't
     // follow one to http:, and iOS's App Transport Security refuses it.
     let secure = request.url.get(..6).is_some_and(|scheme| scheme.eq_ignore_ascii_case("https:"));
-    let mut response = built.with_agent(&*AGENT).configure().timeout_global(timeout).https_only(secure).run().map_err(error)?;
-    let headers = response
-        .headers()
-        .iter()
-        .map(|(name, value)| Header { name: name.as_str().into(), value: String::from_utf8_lossy(value.as_bytes()).into_owned() })
-        .collect();
-    let body = response.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(error)?;
-    Ok(Response { status: response.status().as_u16(), headers, body })
+    built.with_agent(&*AGENT).configure().timeout_global(timeout).https_only(secure).run().map_err(error)
 }
 
 fn error(e: ureq::Error) -> HttpError {
@@ -439,6 +476,42 @@ mod tests {
         let sent = server.join().unwrap().to_lowercase();
         assert!(sent.starts_with("get /posts http/1.1"), "{sent}");
         assert!(sent.contains("accept: application/json"), "{sent}");
+    }
+
+    #[test]
+    fn a_stream_reads_the_body_as_it_arrives() {
+        let _serial = crate::tests::SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (said, heard) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut seen = Vec::new();
+            let mut buf = [0; 4096];
+            while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).unwrap();
+                seen.extend_from_slice(&buf[..n]);
+            }
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n").unwrap();
+            stream.write_all(b"5\r\none\n\n\r\n").unwrap();
+            stream.flush().unwrap();
+            // The second piece waits until the first was read: so it was streamed.
+            heard.recv_timeout(Duration::from_secs(5)).unwrap();
+            stream.write_all(b"5\r\ntwo\n\n\r\n0\r\n\r\n").unwrap();
+        });
+        let (tx, rx) = std::sync::mpsc::channel();
+        crate::stream_with(crate::Backend::Rust, Request::get(&url), move |event| {
+            if event == crate::StreamEvent::Chunk(b"one\n\n".to_vec()) {
+                said.send(()).unwrap();
+            }
+            tx.send(event).unwrap();
+            true
+        });
+        let events: Vec<_> = rx.iter().collect();
+        assert!(matches!(&events[0], crate::StreamEvent::Head { status: 200, .. }), "{events:?}");
+        let body: Vec<u8> = events.iter().filter_map(|e| if let crate::StreamEvent::Chunk(c) = e { Some(c.clone()) } else { None }).flatten().collect();
+        assert_eq!(body, b"one\n\ntwo\n\n");
+        assert_eq!(events.last(), Some(&crate::StreamEvent::End));
     }
 
     #[test]

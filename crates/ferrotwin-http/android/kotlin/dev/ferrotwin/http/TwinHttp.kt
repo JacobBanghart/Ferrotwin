@@ -21,12 +21,15 @@ import uniffi.ferrotwin_http.Header
 import uniffi.ferrotwin_http.HttpAnswer
 import uniffi.ferrotwin_http.HttpError
 import uniffi.ferrotwin_http.HttpPlatform
+import uniffi.ferrotwin_http.HttpSink
+import uniffi.ferrotwin_http.HttpStreamPlatform
 import uniffi.ferrotwin_http.PinScope
 import uniffi.ferrotwin_http.PinSet
 import uniffi.ferrotwin_http.Request
 import uniffi.ferrotwin_http.Response
 import uniffi.ferrotwin_http.installHttpPlatform
 import uniffi.ferrotwin_http.installHttpPins
+import uniffi.ferrotwin_http.installHttpStreamPlatform
 
 /**
  * ferrotwin-http on Android: HttpURLConnection (the platform's own, no dependency), on a small
@@ -42,6 +45,7 @@ object TwinHttp {
 
     fun install(application: Application) {
         installHttpPlatform(Adapter)
+        installHttpStreamPlatform(Adapter)
         installHttpPins(pins(application))
         // The Rust client's platform verifier (the platform-verifier feature) reaches Android's
         // TrustManager through the JVM; without the feature the library has no initVerifier.
@@ -94,7 +98,7 @@ object TwinHttp {
         return sets
     }
 
-    private object Adapter : HttpPlatform {
+    private object Adapter : HttpPlatform, HttpStreamPlatform {
         private val pool = Executors.newFixedThreadPool(4) { Thread(it, "ferrotwin-http") }
 
         override fun send(request: Request, answer: HttpAnswer) {
@@ -116,7 +120,52 @@ object TwinHttp {
             }
         }
 
+        /** A stream ties up one of the pool's threads until its body ends or the reader stops. */
+        override fun stream(request: Request, sink: HttpSink) {
+            pool.execute {
+                sink.use { pieces ->
+                    var connection: HttpURLConnection? = null
+                    try {
+                        val opened = open(request)
+                        connection = opened
+                        val status = opened.responseCode
+                        pieces.head(status.toUShort(), headers(opened))
+                        val stream: InputStream? = if (status >= 400) opened.errorStream else opened.inputStream
+                        var reading = true
+                        stream?.use { input ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (reading) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                // false: the reader stopped, so the connection closes below.
+                                if (n > 0) reading = pieces.chunk(buffer.copyOf(n))
+                            }
+                        }
+                        if (reading) pieces.end()
+                    } catch (e: Exception) {
+                        pieces.fail(error(e))
+                    } finally {
+                        connection?.disconnect()
+                    }
+                }
+            }
+        }
+
         private fun exchange(request: Request): Response {
+            val connection = open(request)
+            try {
+                val status = connection.responseCode
+                val received = headers(connection)
+                val stream: InputStream? = if (status >= 400) connection.errorStream else connection.inputStream
+                val body = stream?.use { it.readBytes() } ?: ByteArray(0)
+                return Response(status.toUShort(), received, body)
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        /** Connects and sends `request`'s head and body; the response is the caller's to read. */
+        private fun open(request: Request): HttpURLConnection {
             val connection = URL(request.url).openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = request.method
@@ -128,18 +177,18 @@ object TwinHttp {
                     connection.setFixedLengthStreamingMode(request.body.size)
                     connection.outputStream.use { it.write(request.body) }
                 }
-                val status = connection.responseCode
-                val headers = connection.headerFields.flatMap { (name, values) ->
-                    // The status line comes back under a null name.
-                    if (name == null) emptyList() else values.map { Header(name, it) }
-                }
-                val stream: InputStream? = if (status >= 400) connection.errorStream else connection.inputStream
-                val body = stream?.use { it.readBytes() } ?: ByteArray(0)
-                return Response(status.toUShort(), headers, body)
-            } finally {
+                return connection
+            } catch (e: Exception) {
                 connection.disconnect()
+                throw e
             }
         }
+
+        private fun headers(connection: HttpURLConnection): List<Header> =
+            connection.headerFields.flatMap { (name, values) ->
+                // The status line comes back under a null name.
+                if (name == null) emptyList() else values.map { Header(name, it) }
+            }
 
         private fun error(e: Exception): HttpError = when (e) {
             is SocketTimeoutException -> HttpError.Timeout
