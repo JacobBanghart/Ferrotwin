@@ -1,7 +1,7 @@
 # ferrotwin's iOS CI: scripts/verify ios, one app per job (each example, and `ferrotwin new`'s
 # starter), on GitHub's macOS runners (free for a public repository). Each app is generated, its
 # static libraries built for device and simulator, its XcodeGen project made, and the app built
-# for the simulator: no signing, no simulator run.
+# for the simulator (no signing), then its Maestro flows run on a simulator (scripts/ios-flows).
 #
 # Runs on a push to main or a v* tag, monthly and by hand. A pull request runs it once it has the
 # `ios` label (adding the label starts it): put it on a PR that touches Swift, the iOS project or
@@ -52,6 +52,10 @@ jobs:
       matrix:
         # Not driver and voice: Android-only apps (scripts/verify ios skips them too).
         app: [biglist, capabilities, feed, gallery, navigation, notes, starter]
+        include:
+          # Not background-*.yaml and web-view*.yaml: their scripts drive the system with adb.
+          - app: capabilities
+            flows: contacts haptics-analytics location-denied location photos secure-storage share web
     env:
       APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:
@@ -95,3 +99,14 @@ jobs:
             notes) [ "$refs" -eq 0 ] ;;
             capabilities) [ "$refs" -gt 0 ] ;;
           esac
+      # Maestro runs on Java (mise.toml's): every tool but the Android ones.
+      - name: Flows on the simulator
+        if: hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
+        env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk" }
+        run: scripts/ios-flows "$APP" ${{ matrix.flows }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-flows-${{ matrix.app }}
+          path: target/ios-flows/
+          if-no-files-found: ignore
