@@ -2,7 +2,8 @@
 # An example's Maestro flows on an iOS simulator, on a Mac: after `ferrotwin build ios --app <app>`,
 # installs the app it built on a booted simulator (booting the newest runtime's first iPhone if
 # none is) and runs each flow on its own, then prints a Markdown table (also in $GITHUB_STEP_SUMMARY
-# on CI). Exits non-zero if any flow failed. Each flow's output and screenshots go under OUT.
+# on CI). Exits non-zero if any flow failed. Each flow's output, screenshots and Maestro's debug
+# output go under OUT, and for a failed flow the screen's hierarchy (<flow>-hierarchy.json).
 #
 #   scripts/ios-flows <app> [flow...]   flows by name (examples/<app>/flows/<flow>.yaml); none: every
 #                                       top-level one there
@@ -60,11 +61,14 @@ printf '| flow | result | seconds |\n|---|---|---|\n' >"$table"
 failed=0
 for flow in "${flows[@]}"; do
   start=$SECONDS
-  if "${maestro[@]}" --device "$udid" test -e OUT="$out/$flow" "$flows_dir/$flow.yaml" >"$out/$flow.txt" 2>&1; then
+  if "${maestro[@]}" --device "$udid" test -e OUT="$out/$flow" --debug-output "$out/$flow-debug" --flatten-debug-output \
+    "$flows_dir/$flow.yaml" >"$out/$flow.txt" 2>&1; then
     result=pass
   else
     result="**fail**"; failed=1
     tail -n 20 "$out/$flow.txt" >&2
+    # What was on the screen when it failed (the debug output has its screenshot).
+    "${maestro[@]}" --device "$udid" hierarchy >"$out/$flow-hierarchy.json" 2>/dev/null || true
   fi
   printf '| %s | %s | %s |\n' "$flow" "$result" "$((SECONDS - start))" | tee -a "$table" >&2
 done
