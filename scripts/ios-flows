@@ -10,7 +10,8 @@
 #
 # OUT (default target/ios-flows/<app's name>), MAESTRO (default: `mise exec maestro@cli-2.11.0 --
 # maestro`, the version docs/contributing/capabilities.md names). The flows driven by a script
-# (background.sh, web-view.sh) need adb: run those on Android.
+# (background.sh, web-view.sh) need adb: run those on Android. An executable flows/seed runs first,
+# as `seed ios <udid>`.
 set -euo pipefail
 [ "$(uname)" = Darwin ] || { echo "ios-flows: needs a Mac with Xcode" >&2; exit 2; }
 app="${1:?usage: scripts/ios-flows <app> [flow...]}"; shift
@@ -54,7 +55,14 @@ print(next((d["udid"] for _, ds in runtimes for d in ds if d["name"].startswith(
 fi
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$built"
+# What the flows expect on the device (examples/capabilities' address-book contact).
+[ ! -x "$flows_dir/seed" ] || "$flows_dir/seed" ios "$udid"
 echo "ios-flows: $id ($built) on $udid" >&2
+
+# Maestro's driver (an XCTest runner) is installed on the simulator the first time, which on a cold
+# CI runner takes minutes: started once here, with time for it, so no flow's time goes to it.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-300000}"
+"${maestro[@]}" --device "$udid" hierarchy >/dev/null 2>"$out/driver.txt" || { cat "$out/driver.txt" >&2; exit 1; }
 
 table="$out/results.md"
 printf '| flow | result | seconds |\n|---|---|---|\n' >"$table"

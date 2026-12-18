@@ -21,6 +21,10 @@ appId: dev.ferrotwin.capabilities
     id: caps-buzz
 - assertVisible:
     id: caps-pick-contact
+# Further down the screen than an iPhone shows at once.
+- scrollUntilVisible:
+    element:
+      id: caps-version
 - assertVisible:
     id: caps-version
     text: 'Version 0.1.0 \(1\)'
