@@ -7,7 +7,13 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.view.WindowManager
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -37,6 +43,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 import uniffi.ferrotwin_accessibility.A11yAction
 import uniffi.ferrotwin_accessibility.A11yBounds
+import uniffi.ferrotwin_accessibility.A11yCard
 import uniffi.ferrotwin_accessibility.A11yDeviceState
 import uniffi.ferrotwin_accessibility.A11yError
 import uniffi.ferrotwin_accessibility.A11yGesture
@@ -51,6 +58,7 @@ import uniffi.ferrotwin_accessibility.A11yWindow
 import uniffi.ferrotwin_accessibility.A11yWindowKind
 import uniffi.ferrotwin_accessibility.AccessibilityPlatform
 import uniffi.ferrotwin_accessibility.accessibilityButtonPressed
+import uniffi.ferrotwin_accessibility.accessibilityCardAnswered
 import uniffi.ferrotwin_accessibility.accessibilityConnected
 import uniffi.ferrotwin_accessibility.accessibilityGestureFinished
 import uniffi.ferrotwin_accessibility.accessibilityScreenshotFinished
@@ -231,6 +239,10 @@ object TwinAccessibility {
 
         override fun edgeGlow(color: UInt?) {
             Handler(Looper.getMainLooper()).post { service?.glow(color?.toInt()) }
+        }
+
+        override fun card(card: A11yCard?) {
+            Handler(Looper.getMainLooper()).post { service?.card(card) }
         }
 
         override fun screenshot(id: ULong, windowId: Int, maxLongEdge: UInt, format: A11yImageFormat) {
@@ -422,9 +434,76 @@ class TwinAccessibilityService : AccessibilityService() {
         view.show(color)
     }
 
+    private var shownCard: View? = null
+
+    /**
+     * A card at the bottom of the screen with `card`'s text and its two answers, over whatever app
+     * is in front, or none. Only the card takes touches, and it never takes the keyboard's focus.
+     * A tap on an answer takes it away and reports it. On the main thread.
+     */
+    internal fun card(card: A11yCard?) {
+        val wm = getSystemService(WindowManager::class.java) ?: return
+        shownCard?.let { runCatching { wm.removeView(it) } }
+        shownCard = null
+        if (card == null) return
+        fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20f), dp(16f), dp(20f), dp(12f))
+            background = GradientDrawable().apply {
+                setColor(0xF0202124.toInt())
+                cornerRadius = dp(20f).toFloat()
+            }
+            elevation = dp(8f).toFloat()
+        }
+        view.addView(TextView(this).apply {
+            text = card.text
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            maxLines = 6
+        })
+        fun answer(yes: Boolean) {
+            if (shownCard !== view) return
+            runCatching { wm.removeView(view) }
+            shownCard = null
+            accessibilityCardAnswered(yes)
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(8f), 0, 0)
+        }
+        row.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = card.no
+            setTextColor(0xFFBDC1C6.toInt())
+            setOnClickListener { answer(false) }
+        })
+        row.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = card.yes
+            setTextColor(0xFF8AB4F8.toInt())
+            setOnClickListener { answer(true) }
+        })
+        view.addView(row)
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM
+            horizontalMargin = 0.04f
+            y = dp(72f)
+        }
+        runCatching { wm.addView(view, lp) }
+            .onSuccess { shownCard = view }
+            .onFailure { Log.w(TAG, "ferrotwin-accessibility: card: $it") }
+    }
+
     private fun disconnect() {
         if (TwinAccessibility.service !== this) return
         glow(null)
+        card(null)
         TwinAccessibility.service = null
         TwinAccessibility.forgetTrees()
         if (Build.VERSION.SDK_INT >= 26) accessibilityButtonController.unregisterAccessibilityButtonCallback(button)

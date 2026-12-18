@@ -70,7 +70,12 @@ impl A11yBounds {
     }
     /// Whether the two share any area.
     pub fn intersects(&self, other: &A11yBounds) -> bool {
-        !self.is_empty() && !other.is_empty() && self.left < other.right && other.left < self.right && self.top < other.bottom && other.top < self.bottom
+        !self.is_empty()
+            && !other.is_empty()
+            && self.left < other.right
+            && other.left < self.right
+            && self.top < other.bottom
+            && other.top < self.bottom
     }
 }
 
@@ -180,19 +185,31 @@ impl A11yTree {
     /// The node and everything under it (depth first, so its descendants follow it).
     pub fn subtree(&self, index: u32) -> &[A11yNode] {
         let start = index as usize;
-        let Some(root) = self.nodes.get(start) else { return &[] };
-        let end = self.nodes[start + 1..].iter().position(|n| n.depth <= root.depth).map_or(self.nodes.len(), |p| start + 1 + p);
+        let Some(root) = self.nodes.get(start) else {
+            return &[];
+        };
+        let end = self.nodes[start + 1..]
+            .iter()
+            .position(|n| n.depth <= root.depth)
+            .map_or(self.nodes.len(), |p| start + 1 + p);
         &self.nodes[start..end]
     }
 
     /// The scrollable node with the largest area: usually the list the screen is about.
     pub fn largest_scrollable(&self) -> Option<&A11yNode> {
-        self.nodes.iter().filter(|n| n.scrollable).max_by_key(|n| n.bounds.width() as i64 * n.bounds.height() as i64)
+        self.nodes
+            .iter()
+            .filter(|n| n.scrollable)
+            .max_by_key(|n| n.bounds.width() as i64 * n.bounds.height() as i64)
     }
 
     /// The first node with this resource id (with or without the `package:id/` prefix).
     pub fn by_view_id(&self, id: &str) -> Option<&A11yNode> {
-        self.nodes.iter().find(|n| n.view_id.as_deref().is_some_and(|v| v == id || v.rsplit_once(":id/").is_some_and(|(_, short)| short == id)))
+        self.nodes.iter().find(|n| {
+            n.view_id.as_deref().is_some_and(|v| {
+                v == id || v.rsplit_once(":id/").is_some_and(|(_, short)| short == id)
+            })
+        })
     }
 
     /// The node itself if it can be clicked, else its nearest clickable ancestor (6 up at most).
@@ -221,7 +238,8 @@ impl A11yTree {
 
 /// Visible, or hidden only by one of this app's own windows.
 pub fn shown(node: &A11yNode, own_windows: &[A11yBounds]) -> bool {
-    node.visible || (!node.bounds.is_empty() && own_windows.iter().any(|w| w.intersects(&node.bounds)))
+    node.visible
+        || (!node.bounds.is_empty() && own_windows.iter().any(|w| w.intersects(&node.bounds)))
 }
 
 /// What [`perform`] does to a node.
@@ -230,7 +248,9 @@ pub enum A11yAction {
     Click,
     LongClick,
     /// Replaces the box's text (empty clears it).
-    SetText { text: String },
+    SetText {
+        text: String,
+    },
     /// The node's own scroll: most apps jump a page, some ignore it. [`scroll_drag`] moves less.
     ScrollForward,
     ScrollBackward,
@@ -259,7 +279,14 @@ pub enum A11yGesture {
     Tap { x: f32, y: f32, duration_ms: u32 },
     /// A drag from one point to another over `duration_ms`, then a hold of `hold_ms` at the end
     /// with the finger still down, which stops a fling: the list stays where the drag left it.
-    Drag { from_x: f32, from_y: f32, to_x: f32, to_y: f32, duration_ms: u32, hold_ms: u32 },
+    Drag {
+        from_x: f32,
+        from_y: f32,
+        to_x: f32,
+        to_y: f32,
+        duration_ms: u32,
+        hold_ms: u32,
+    },
 }
 
 /// The screen and the lock, which need no service.
@@ -279,7 +306,9 @@ pub enum A11yError {
     /// The user hasn't turned the service on, or Android unbound it.
     NotEnabled,
     /// That window's app isn't readable (ferrotwin.toml `packages` and `dynamic`, [`set_readable`]).
-    NotReadable { package_name: String },
+    NotReadable {
+        package_name: String,
+    },
     /// The window, the tree or the node is gone: read again.
     Gone,
     /// Android or the app refused: the action isn't offered, or the gesture was cancelled.
@@ -287,7 +316,9 @@ pub enum A11yError {
     /// The window is marked secure (FLAG_SECURE: a banking app, a password screen), so Android
     /// won't let a screenshot capture it. Only preinstalled tools may.
     SecureWindow,
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 impl std::fmt::Display for A11yError {
@@ -348,11 +379,59 @@ pub trait AccessibilityPlatform: Send + Sync {
     /// Shows a glowing edge around the screen in `color` (0xAARRGGBB), or hides it (None): an
     /// accessibility overlay that is never touched and never covers what the service reads.
     fn edge_glow(&self, color: Option<u32>);
+    /// Shows `card` over whatever is on screen, or takes it away (None). Its answer comes back
+    /// through [`accessibility_card_answered`].
+    fn card(&self, card: Option<A11yCard>);
+}
+
+/// A question with two answers, shown over the app at work so the user answers without leaving
+/// it: an Approve / Deny before an action, say.
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct A11yCard {
+    pub text: String,
+    /// The label of the answer that says yes.
+    pub yes: String,
+    /// The label of the answer that says no.
+    pub no: String,
 }
 
 static PLATFORM: RwLock<Option<Arc<dyn AccessibilityPlatform>>> = RwLock::new(None);
 
 static GLOW: Mutex<Option<u32>> = Mutex::new(None);
+
+static CARD: Mutex<Option<A11yCard>> = Mutex::new(None);
+
+/// Shows `card` over whatever app is in front, at the bottom of the screen, or takes it away
+/// (None). A tap on either answer takes it away and calls the [`on_card`] handler with true for
+/// `yes`. Only the card takes touches; window screenshots and trees never include it, and it comes
+/// back if the service reconnects. A new card replaces the one showing. Shown only while the
+/// service is on.
+pub fn card(card: Option<A11yCard>) {
+    *CARD.lock().unwrap_or_else(PoisonError::into_inner) = card.clone();
+    if let Some(p) = platform() {
+        p.card(card);
+    }
+}
+
+/// Calls `handle` with the answer each time the user taps one on the [`card`], on the UI thread.
+/// An answer before there's a handler is dropped. A second call replaces it.
+pub fn on_card(handle: impl Fn(bool) + Send + Sync + 'static) {
+    EVENTS.lock().unwrap_or_else(PoisonError::into_inner).card = Some(Arc::new(handle));
+}
+
+/// The native adapter, when the user taps an answer on the card (which it has taken away).
+#[uniffi::export]
+pub fn accessibility_card_answered(yes: bool) {
+    *CARD.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    let handle = EVENTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .card
+        .clone();
+    if let Some(handle) = handle {
+        ferrotwin::task::on_main(move || handle(yes));
+    }
+}
 
 /// A glowing edge around the whole screen in `color` (0xAARRGGBB) while the app is at work, so
 /// the user sees at a glance that it is; None hides it. Touches pass through it, window
@@ -372,12 +451,19 @@ pub fn install_accessibility_platform(platform: Arc<dyn AccessibilityPlatform>) 
 }
 
 fn platform() -> Option<Arc<dyn AccessibilityPlatform>> {
-    PLATFORM.read().unwrap_or_else(PoisonError::into_inner).clone()
+    PLATFORM
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
 }
 
 fn connected() -> Result<Arc<dyn AccessibilityPlatform>, A11yError> {
     let platform = platform().ok_or(A11yError::Unavailable)?;
-    if platform.connected() { Ok(platform) } else { Err(A11yError::NotEnabled) }
+    if platform.connected() {
+        Ok(platform)
+    } else {
+        Err(A11yError::NotEnabled)
+    }
 }
 
 /// Whether the service is on and bound.
@@ -394,7 +480,9 @@ pub fn open_settings() -> bool {
 
 /// The apps ferrotwin.toml's `packages` declares.
 pub fn declared_packages() -> Vec<String> {
-    platform().map(|p| p.declared_packages()).unwrap_or_default()
+    platform()
+        .map(|p| p.declared_packages())
+        .unwrap_or_default()
 }
 
 /// Whether ferrotwin.toml says `dynamic = true`: [`set_readable`] then sets the readable apps
@@ -407,7 +495,11 @@ pub fn dynamic() -> bool {
 /// [`set_readable`]; then those it gave, narrowed to the declared ones unless `dynamic`.
 pub fn readable_packages() -> Vec<String> {
     let declared = declared_packages();
-    match READABLE.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+    match READABLE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+    {
         Some(chosen) => choose(&declared, chosen, dynamic()),
         None => declared,
     }
@@ -425,7 +517,9 @@ pub fn set_readable(packages: Vec<String>) {
     let chosen = choose(&declared, &packages, dynamic);
     if !dynamic {
         for extra in packages.iter().filter(|p| !declared.contains(p)) {
-            log::warn!("ferrotwin-accessibility: {extra} isn't in ferrotwin.toml's packages (and not `dynamic`); not readable");
+            log::warn!(
+                "ferrotwin-accessibility: {extra} isn't in ferrotwin.toml's packages (and not `dynamic`); not readable"
+            );
         }
     }
     *READABLE.lock().unwrap_or_else(PoisonError::into_inner) = Some(packages);
@@ -446,13 +540,19 @@ fn choose(declared: &[String], chosen: &[String], dynamic: bool) -> Vec<String> 
         }
         out
     } else {
-        declared.iter().filter(|p| chosen.contains(p)).cloned().collect()
+        declared
+            .iter()
+            .filter(|p| chosen.contains(p))
+            .cloned()
+            .collect()
     }
 }
 
 /// The windows on screen, topmost first. Empty when the service is off.
 pub fn windows() -> Vec<A11yWindow> {
-    let Some(platform) = platform() else { return Vec::new() };
+    let Some(platform) = platform() else {
+        return Vec::new();
+    };
     let mut windows = platform.windows();
     windows.sort_by(|a, b| b.layer.cmp(&a.layer));
     windows
@@ -461,7 +561,10 @@ pub fn windows() -> Vec<A11yWindow> {
 /// The topmost app window (an activity or dialog): another app's when `skip_own`, which is how a
 /// voice card above a chat is looked past.
 pub fn top_app_window(windows: &[A11yWindow], skip_own: bool) -> Option<&A11yWindow> {
-    windows.iter().filter(|w| w.kind == A11yWindowKind::Application && !(skip_own && w.own)).max_by_key(|w| w.layer)
+    windows
+        .iter()
+        .filter(|w| w.kind == A11yWindowKind::Application && !(skip_own && w.own))
+        .max_by_key(|w| w.layer)
 }
 
 /// A copy of a window's nodes. On Android 14+ the system's node cache is cleared first, so a
@@ -473,7 +576,9 @@ pub fn tree(window_id: i32) -> Result<A11yTree, A11yError> {
             tree.mark_shown();
             Ok(tree)
         }
-        A11yRead::Node { .. } => Err(A11yError::Failed { message: "the adapter answered a node for a tree".into() }),
+        A11yRead::Node { .. } => Err(A11yError::Failed {
+            message: "the adapter answered a node for a tree".into(),
+        }),
         A11yRead::Error { error } => Err(error),
     }
 }
@@ -485,7 +590,9 @@ pub fn top_tree() -> Result<A11yTree, A11yError> {
     windows.sort_by(|a, b| b.layer.cmp(&a.layer));
     let window = top_app_window(&windows, true).ok_or(A11yError::Gone)?;
     if !window.readable {
-        return Err(A11yError::NotReadable { package_name: window.package_name.clone().unwrap_or_default() });
+        return Err(A11yError::NotReadable {
+            package_name: window.package_name.clone().unwrap_or_default(),
+        });
     }
     tree(window.id)
 }
@@ -501,7 +608,9 @@ pub fn refresh(tree: &A11yTree, node: u32) -> Result<A11yNode, A11yError> {
             }
             Ok(node)
         }
-        A11yRead::Tree { .. } => Err(A11yError::Failed { message: "the adapter answered a tree for a node".into() }),
+        A11yRead::Tree { .. } => Err(A11yError::Failed {
+            message: "the adapter answered a tree for a node".into(),
+        }),
         A11yRead::Error { error } => Err(error),
     }
 }
@@ -521,7 +630,13 @@ pub fn global_action(action: A11yGlobalAction) -> bool {
 
 /// The screen and the lock. Without a platform (iOS, a host test) it's on and unlocked.
 pub fn device_state() -> A11yDeviceState {
-    platform().map_or(A11yDeviceState { screen_on: true, locked: false }, |p| p.device_state())
+    platform().map_or(
+        A11yDeviceState {
+            screen_on: true,
+            locked: false,
+        },
+        |p| p.device_state(),
+    )
 }
 
 /// A counter of the content, scroll and window changes Android has reported from readable apps.
@@ -538,15 +653,28 @@ pub fn scroll_drag(list: A11yBounds, toward_start: bool) -> A11yGesture {
     let x = list.center_x();
     let near = list.top as f32 + list.height() as f32 * 0.2;
     let far = list.top as f32 + list.height() as f32 * 0.53;
-    let (from_y, to_y) = if toward_start { (near, far) } else { (far, near) };
-    A11yGesture::Drag { from_x: x, from_y, to_x: x, to_y, duration_ms: 450, hold_ms: 150 }
+    let (from_y, to_y) = if toward_start {
+        (near, far)
+    } else {
+        (far, near)
+    };
+    A11yGesture::Drag {
+        from_x: x,
+        from_y,
+        to_x: x,
+        to_y,
+        duration_ms: 450,
+        hold_ms: 150,
+    }
 }
 
 /// How [`screenshot`] encodes the image.
 #[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum A11yImageFormat {
     /// `quality` 1–100; 80 to 90 keeps text sharp at a tenth of a PNG's size.
-    Jpeg { quality: u8 },
+    Jpeg {
+        quality: u8,
+    },
     Png,
 }
 
@@ -573,11 +701,15 @@ pub struct A11yScreenshot {
 /// A screenshot's outcome, from the adapter.
 #[derive(uniffi::Enum, Clone, Debug, PartialEq)]
 pub enum A11yShot {
-    Image { shot: A11yScreenshot },
+    Image {
+        shot: A11yScreenshot,
+    },
     /// Android's minimum interval between screenshots hadn't passed (it answers
     /// ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT): [`screenshot`] waits and tries once more.
     TooSoon,
-    Error { error: A11yError },
+    Error {
+        error: A11yError,
+    },
 }
 
 /// Android refuses screenshots closer together than this (333 ms in AOSP's
@@ -605,7 +737,12 @@ fn pace_screenshots() {
     *last = Some(std::time::Instant::now());
 }
 
-fn start_screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat, timeout: Duration) -> A11yShot {
+fn start_screenshot(
+    window_id: i32,
+    max_long_edge: u32,
+    format: A11yImageFormat,
+    timeout: Duration,
+) -> A11yShot {
     let platform = match connected() {
         Ok(p) => p,
         Err(error) => return A11yShot::Error { error },
@@ -618,13 +755,23 @@ fn start_screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat,
         *next += 1;
         id
     };
-    SHOTS.lock().unwrap_or_else(PoisonError::into_inner).insert(id, Box::new(move |shot| drop(send.send(shot))));
+    SHOTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(id, Box::new(move |shot| drop(send.send(shot))));
     platform.screenshot(id, window_id, max_long_edge.max(1), format);
     match receive.recv_timeout(timeout) {
         Ok(shot) => shot,
         Err(_) => {
-            SHOTS.lock().unwrap_or_else(PoisonError::into_inner).remove(&id);
-            A11yShot::Error { error: A11yError::Failed { message: "the screenshot didn't come back in time".into() } }
+            SHOTS
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&id);
+            A11yShot::Error {
+                error: A11yError::Failed {
+                    message: "the screenshot didn't come back in time".into(),
+                },
+            }
         }
     }
 }
@@ -644,7 +791,12 @@ fn start_screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat,
 ///
 /// The app needs `screenshots = true` under `[accessibility]` in ferrotwin.toml, which sets the
 /// service's `canTakeScreenshot`; without it Android refuses ([`A11yError::Refused`]).
-pub fn screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat, timeout: Duration) -> Result<A11yScreenshot, A11yError> {
+pub fn screenshot(
+    window_id: i32,
+    max_long_edge: u32,
+    format: A11yImageFormat,
+    timeout: Duration,
+) -> Result<A11yScreenshot, A11yError> {
     let mut retried = false;
     loop {
         match start_screenshot(window_id, max_long_edge, format, timeout) {
@@ -654,7 +806,9 @@ pub fn screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat, t
                 // The clock above was started; the next call waits a full interval from now.
             }
             A11yShot::TooSoon => {
-                return Err(A11yError::Failed { message: "screenshots are coming too fast".into() });
+                return Err(A11yError::Failed {
+                    message: "screenshots are coming too fast".into(),
+                });
             }
             A11yShot::Error { error } => return Err(error),
         }
@@ -664,7 +818,10 @@ pub fn screenshot(window_id: i32, max_long_edge: u32, format: A11yImageFormat, t
 /// The native adapter, when a screenshot is done (from whatever thread it's told on).
 #[uniffi::export]
 pub fn accessibility_screenshot_finished(id: u64, shot: A11yShot) {
-    let answer = SHOTS.lock().unwrap_or_else(PoisonError::into_inner).remove(&id);
+    let answer = SHOTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(&id);
     if let Some(answer) = answer {
         answer(shot);
     }
@@ -672,7 +829,11 @@ pub fn accessibility_screenshot_finished(id: u64, shot: A11yShot) {
 
 /// A tap at a point, in screen pixels: a press of `TAP_MILLIS`.
 pub fn tap_gesture(x: f32, y: f32) -> A11yGesture {
-    A11yGesture::Tap { x, y, duration_ms: TAP_MILLIS }
+    A11yGesture::Tap {
+        x,
+        y,
+        duration_ms: TAP_MILLIS,
+    }
 }
 
 /// How long [`tap_gesture`] holds: a tap, well under a long press.
@@ -685,7 +846,10 @@ struct Gestures {
     waiting: BTreeMap<u64, GestureAnswer>,
 }
 
-static GESTURES: Mutex<Gestures> = Mutex::new(Gestures { next: 1, waiting: BTreeMap::new() });
+static GESTURES: Mutex<Gestures> = Mutex::new(Gestures {
+    next: 1,
+    waiting: BTreeMap::new(),
+});
 
 fn start_gesture(gesture: A11yGesture, answer: GestureAnswer) {
     let platform = match connected() {
@@ -706,7 +870,10 @@ fn start_gesture(gesture: A11yGesture, answer: GestureAnswer) {
 /// never before this returns. Cancelled (by another gesture, or the user's touch) is
 /// [`A11yError::Refused`].
 pub fn gesture(gesture: A11yGesture, answer: impl FnOnce(Result<(), A11yError>) + Send + 'static) {
-    start_gesture(gesture, Box::new(move |result| ferrotwin::task::on_main(move || answer(result))));
+    start_gesture(
+        gesture,
+        Box::new(move |result| ferrotwin::task::on_main(move || answer(result))),
+    );
 }
 
 /// Performs a gesture and waits for it to end, up to `timeout`. For a worker thread only: on the
@@ -714,15 +881,27 @@ pub fn gesture(gesture: A11yGesture, answer: impl FnOnce(Result<(), A11yError>) 
 pub fn gesture_wait(gesture: A11yGesture, timeout: Duration) -> Result<(), A11yError> {
     let (send, receive) = mpsc::channel();
     start_gesture(gesture, Box::new(move |result| drop(send.send(result))));
-    receive.recv_timeout(timeout).unwrap_or(Err(A11yError::Failed { message: "the gesture didn't end in time".into() }))
+    receive
+        .recv_timeout(timeout)
+        .unwrap_or(Err(A11yError::Failed {
+            message: "the gesture didn't end in time".into(),
+        }))
 }
 
 /// The native adapter, when a gesture ends (from whatever thread it's told on).
 #[uniffi::export]
 pub fn accessibility_gesture_finished(id: u64, completed: bool) {
-    let answer = GESTURES.lock().unwrap_or_else(PoisonError::into_inner).waiting.remove(&id);
+    let answer = GESTURES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .waiting
+        .remove(&id);
     if let Some(answer) = answer {
-        answer(if completed { Ok(()) } else { Err(A11yError::Refused) });
+        answer(if completed {
+            Ok(())
+        } else {
+            Err(A11yError::Refused)
+        });
     }
 }
 
@@ -730,12 +909,19 @@ pub fn accessibility_gesture_finished(id: u64, completed: bool) {
 struct Events {
     connected: Option<Arc<dyn Fn(bool) + Send + Sync>>,
     button: Option<Arc<dyn Fn() + Send + Sync>>,
+    card: Option<Arc<dyn Fn(bool) + Send + Sync>>,
     /// Connections that came before a handler (the system binds the service at boot).
     waiting_connected: Vec<bool>,
     waiting_button: u32,
 }
 
-static EVENTS: Mutex<Events> = Mutex::new(Events { connected: None, button: None, waiting_connected: Vec::new(), waiting_button: 0 });
+static EVENTS: Mutex<Events> = Mutex::new(Events {
+    connected: None,
+    button: None,
+    card: None,
+    waiting_connected: Vec::new(),
+    waiting_button: 0,
+});
 
 /// Calls `handle` with true when the service is bound (the user turned it on, or the system bound
 /// it at boot or after an update) and false when it's unbound. On the UI thread, outside any
@@ -780,6 +966,11 @@ pub fn accessibility_connected(up: bool) {
     let glow = *GLOW.lock().unwrap_or_else(PoisonError::into_inner);
     if let (true, Some(color), Some(p)) = (up, glow, platform()) {
         p.edge_glow(Some(color));
+    }
+    // So does a card still waiting for its answer.
+    let card = CARD.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if let (true, Some(card), Some(p)) = (up, card, platform()) {
+        p.card(Some(card));
     }
     let mut events = EVENTS.lock().unwrap_or_else(PoisonError::into_inner);
     match events.connected.clone() {
