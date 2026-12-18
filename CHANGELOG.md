@@ -18,7 +18,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Maintainers
 
-- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): navigation, feed and the starter's, gallery's rows and stacks, and capabilities' contacts, haptics-analytics, location-denied and web. A failed flow runs once more and the table says so. The rest are open issues.
+- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): navigation, feed and the starter's, gallery's rows and stacks, and capabilities' contacts, haptics-analytics and location-denied. A failed flow runs once more and the table says so. The rest are open issues.
 
 ## [0.6.0] - 2026-12-17
 
