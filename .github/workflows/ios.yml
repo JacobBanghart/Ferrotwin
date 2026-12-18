@@ -106,13 +106,17 @@ jobs:
             capabilities) [ "$refs" -gt 0 ] ;;
           esac
       # Maestro runs on Java (mise.toml's): every tool but the Android ones.
+      # Its own timeout, under the job's: a step that runs out fails, and the output still uploads.
       - name: Flows on the simulator
         if: matrix.flows != 'none' && hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
+        timeout-minutes: 40
         env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk" }
         run: scripts/ios-flows "$APP" ${{ matrix.flows }}
+      # Always: a flow that passed on retry left its first attempt's output there too.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: ios-flows-${{ matrix.app }}
           path: target/ios-flows/
           if-no-files-found: ignore
+          retention-days: 14

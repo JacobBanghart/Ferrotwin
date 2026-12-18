@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # An example's Maestro flows on an iOS simulator, on a Mac: after `ferrotwin build ios --app <app>`,
-# installs the app it built on a booted simulator (booting the newest runtime's first iPhone if
-# none is) and runs each flow on its own, then prints a Markdown table (also in $GITHUB_STEP_SUMMARY
-# on CI). A failed flow runs once more ("pass on retry"). Exits non-zero if any flow failed twice. Each flow's output, screenshots and Maestro's debug
-# output go under OUT, and for a failed flow the screen's hierarchy (<flow>-hierarchy.json).
+# installs the app it built on a booted iPhone simulator (booting the newest runtime's first iPhone
+# if none is) and runs each flow on its own, then prints a Markdown table (also in
+# $GITHUB_STEP_SUMMARY on CI, a row at a time). A failed flow runs once more ("pass on retry").
+# Exits non-zero if any flow failed twice. Each flow's output, screenshots and Maestro's debug
+# output go under OUT, and after a failed attempt the screen's hierarchy (<flow>[-retry]-hierarchy.json).
 #
-#   scripts/ios-flows <app> [flow...]   flows by name (examples/<app>/flows/<flow>.yaml); none: every
-#                                       top-level one there
+#   scripts/ios-flows <app> [flow...]   flows by name (examples/<app>/flows/<flow>.yaml); with
+#                                       none named, every top-level one there that no script drives
 #
 # OUT (default target/ios-flows/<app's name>), MAESTRO (default: `mise exec maestro@cli-2.11.0 --
-# maestro`, the version docs/contributing/capabilities.md names). The flows driven by a script
-# (background.sh, web-view.sh) need adb: run those on Android. An executable flows/seed runs first,
-# as `seed ios <udid>`.
+# maestro`, the version docs/contributing/capabilities.md names), DEVICE (a simulator's UDID). A
+# flow driven by a script beside it (background-*.yaml by background.sh, web-view*.yaml by
+# web-view.sh) needs adb: run those on Android. An executable flows/seed runs first, as
+# `seed ios <udid>`.
 set -euo pipefail
 [ "$(uname)" = Darwin ] || { echo "ios-flows: needs a Mac with Xcode" >&2; exit 2; }
 app="${1:?usage: scripts/ios-flows <app> [flow...]}"; shift
@@ -19,15 +21,33 @@ flows_dir="$app/flows"
 [ -d "$flows_dir" ] || { echo "ios-flows: no $flows_dir" >&2; exit 2; }
 out="${OUT:-target/ios-flows/$(basename "$app")}"
 mkdir -p "$out"
-if [ -n "${MAESTRO:-}" ]; then read -r -a maestro <<<"$MAESTRO"; else maestro=(mise exec maestro@cli-2.11.0 -- maestro); fi
+given="${MAESTRO:-}"
+if [ -n "${given// /}" ]; then read -r -a maestro <<<"$given"; else maestro=(mise exec maestro@cli-2.11.0 -- maestro); fi
 
 flows=("$@")
 if [ ${#flows[@]} -eq 0 ]; then
-  for f in "$flows_dir"/*.yaml; do flows+=("$(basename "$f" .yaml)"); done
+  for f in "$flows_dir"/*.yaml; do
+    name=$(basename "$f" .yaml)
+    # background-ran.yaml is driven by background.sh, web-view-kept.yaml by web-view.sh.
+    script_driven=""
+    for s in "$flows_dir"/*.sh; do
+      [ -e "$s" ] || continue
+      case "$name" in "$(basename "$s" .sh)"*) script_driven=1 ;; esac
+    done
+    [ -n "$script_driven" ] || flows+=("$name")
+  done
 fi
+[ ${#flows[@]} -gt 0 ] || { echo "ios-flows: no flows to run in $flows_dir" >&2; exit 2; }
+# This run's own files only: what an earlier run left would read as this one's.
+for flow in "${flows[@]}"; do
+  for attempt in "$flow" "$flow-retry"; do
+    rm -rf "$out/$attempt.txt" "$out/$attempt-debug" "$out/$attempt-hierarchy.json" "$out/$attempt"-*.png
+  done
+done
 
-# The app id every flow names (one per example), and the .app with that bundle id that Xcode built
-# most recently for the simulator.
+# The app id every flow names (one per example), and the .app with that bundle id Xcode built most
+# recently for the simulator, in Debug (as `ferrotwin build ios`) and not its index's stub. Another
+# checkout's build of the same app can be newer: the path is printed below.
 id=$(sed -n 's/^appId: *//p' "$flows_dir/${flows[0]}.yaml" | head -n 1)
 [ -n "$id" ] || { echo "ios-flows: no appId in $flows_dir/${flows[0]}.yaml" >&2; exit 2; }
 built=""
@@ -35,14 +55,20 @@ while IFS= read -r candidate; do
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$candidate/Info.plist" 2>/dev/null)" = "$id" ]; then
     built="$candidate"; break
   fi
-done < <(find ~/Library/Developer/Xcode/DerivedData -type d -name '*.app' -path '*/Build/Products/*-iphonesimulator/*' -prune -print0 2>/dev/null |
-  xargs -0 ls -dt 2>/dev/null)
+done < <(find ~/Library/Developer/Xcode/DerivedData -type d -name '*.app' -path '*/Build/Products/Debug-iphonesimulator/*' \
+  -not -path '*/Index.noindex/*' -prune -print0 2>/dev/null | xargs -0 ls -dt 2>/dev/null)
 [ -n "$built" ] || { echo "ios-flows: no simulator build of $id: ferrotwin build ios --app $app" >&2; exit 2; }
 
-# A booted simulator, else the newest runtime's first iPhone.
-udid=$(xcrun simctl list devices booted -j | python3 -I -c '
+# DEVICE, else the one booted iPhone, else the newest iOS runtime's first iPhone.
+udid="${DEVICE:-}"
+if [ -z "$udid" ]; then
+  udid=$(xcrun simctl list devices booted -j | python3 -I -c '
 import json, sys
-print(next((d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds), ""))')
+booted = [d for r, ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")]
+if len(booted) > 1:
+    sys.exit("ios-flows: several iPhone simulators are booted, say which with DEVICE=<udid>: " + ", ".join(d["name"] + " " + d["udid"] for d in booted))
+print(booted[0]["udid"] if booted else "")')
+fi
 if [ -z "$udid" ]; then
   udid=$(xcrun simctl list devices available -j | python3 -I -c '
 import json, re, sys
@@ -66,27 +92,31 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-300000}
 
 table="$out/results.md"
 printf '| flow | result | seconds |\n|---|---|---|\n' >"$table"
+[ -z "${GITHUB_STEP_SUMMARY:-}" ] || printf '### %s on the iOS simulator\n| flow | result | seconds |\n|---|---|---|\n' "$app" >>"$GITHUB_STEP_SUMMARY"
 failed=0
-# One flow, its output in $out/<name>.txt and its debug output in $out/<name>-debug.
+# Flow $1, attempt $2 (its name: the flow's, or <flow>-retry): its output in $out/<attempt>.txt,
+# Maestro's debug output in $out/<attempt>-debug, its screenshots as $out/<attempt>-*.png, and if it
+# fails the screen's hierarchy (the debug output has its screenshot).
 run_flow() {
-  "${maestro[@]}" --device "$udid" test -e OUT="$out/$flow" --debug-output "$out/$1-debug" --flatten-debug-output \
-    "$flows_dir/$flow.yaml" >"$out/$1.txt" 2>&1
+  "${maestro[@]}" --device "$udid" test -e OUT="$out/$2" --debug-output "$out/$2-debug" --flatten-debug-output \
+    "$flows_dir/$1.yaml" >"$out/$2.txt" 2>&1 && return
+  "${maestro[@]}" --device "$udid" hierarchy >"$out/$2-hierarchy.json" 2>/dev/null || true
+  return 1
 }
 for flow in "${flows[@]}"; do
   start=$SECONDS
-  if run_flow "$flow"; then
+  if run_flow "$flow" "$flow"; then
     result=pass
   # The simulator's system UI is slow now and then (a link's Open prompt, a cold start): a failed
-  # flow runs once more, and the table says so.
-  elif run_flow "$flow-retry"; then
+  # flow runs once more, and the table says so (CI keeps both attempts' output).
+  elif run_flow "$flow" "$flow-retry"; then
     result="pass on retry"
   else
     result="**fail**"; failed=1
     tail -n 20 "$out/$flow-retry.txt" >&2
-    # What was on the screen when it failed (the debug output has its screenshot).
-    "${maestro[@]}" --device "$udid" hierarchy >"$out/$flow-hierarchy.json" 2>/dev/null || true
   fi
-  printf '| %s | %s | %s |\n' "$flow" "$result" "$((SECONDS - start))" | tee -a "$table" >&2
+  row=$(printf '| %s | %s | %s |' "$flow" "$result" "$((SECONDS - start))")
+  echo "$row" | tee -a "$table" >&2
+  [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$row" >>"$GITHUB_STEP_SUMMARY"
 done
-[ -z "${GITHUB_STEP_SUMMARY:-}" ] || { echo "### $app on the iOS simulator"; cat "$table"; } >>"$GITHUB_STEP_SUMMARY"
 exit "$failed"
