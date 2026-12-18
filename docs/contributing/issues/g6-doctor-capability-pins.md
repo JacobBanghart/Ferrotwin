@@ -1,7 +1,6 @@
 # CLI groundwork G6: capability pins in ferrotwin doctor, exact Swift package versions
 
-**Done** in #30, except ferrotwin-posthog's exact pin, which waits for a Mac to build its adapter
-against the current release.
+**Done** in #30, and ferrotwin-posthog's exact pin in #34 (built and its flow run by iOS CI).
 
 **Labels:** `cli`, `size: S`, `good first issue`  
 **Size:** S  
@@ -17,6 +16,6 @@ Needed by: every capability with an SDK (ferrotwin-posthog today). It lands as i
 
 - [x] `ferrotwin doctor` lists, per capability the app uses, its Maven dependencies (with those its enabled features add) and its Swift packages with their versions.
 - [x] `ios-packages` takes `exact = "…"`, written as XcodeGen's `exactVersion`; `from` keeps working.
-- [ ] ferrotwin-posthog's iOS SDK is pinned exactly. (Not yet: needs a Mac, see above.)
+- [x] ferrotwin-posthog's iOS SDK is pinned exactly (3.98.2, #34).
 - [x] Tests for doctor's lines and for the generated project.yml.
-- [ ] Tests beside the existing ones in `crates/ferrotwin-cli` (or `crates/ferrotwin-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged). (All but `scripts/verify ios`: no Mac.)
+- [x] Tests beside the existing ones in `crates/ferrotwin-cli` (or `crates/ferrotwin-dsl`), `scripts/verify rust swift android` passing (and `scripts/verify ios` on a Mac for anything iOS), and a CHANGELOG entry under **Added** (or **Maintainers** if no app sees it). Apps that don't use it generate exactly what they did (the goldens and the examples' generated projects unchanged). (`scripts/verify ios`: iOS CI's build of every example.)
