@@ -450,7 +450,7 @@ pub struct AndroidFeature {
     pub permissions: Vec<String>,
 }
 
-/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", exact = "3.56.0" }`; the
+/// `{ name = "PostHog", url = "https://github.com/PostHog/posthog-ios", exact = "3.98.2" }`; the
 /// product linked is the package's name. `exact` pins that version; `from` takes it or any later
 /// one before the next major (SwiftPM's "up to next major"), so the SDK an app gets can move.
 ///

@@ -14,7 +14,7 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 ### Platforms
 
-- ferrotwin-posthog pins PostHog's iOS SDK exactly at 3.98.2 (`exact`, was `from = "3.56.0"`, which resolved to the newest 3.x: 3.98.2 today), as its Android SDK is pinned. An app gets the same SDK on every build until ferrotwin moves it (#34).
+- ferrotwin-posthog pins PostHog's iOS SDK exactly at 3.98.2 (`exact`, was `from = "3.56.0"`, which resolved to the newest 3.x, 3.98.2), as its Android SDK is pinned. An app gets the same SDK on every build until ferrotwin moves it (#34).
 
 ### Fixed
 
