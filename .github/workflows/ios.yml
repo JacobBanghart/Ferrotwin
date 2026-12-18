@@ -59,6 +59,9 @@ jobs:
             flows: contacts haptics-analytics location-denied web
           - app: gallery
             flows: rows stacks
+          # A tapped notification in iOS 26.5's Notification Center doesn't open the app under Maestro.
+          - app: notes
+            flows: none
     env:
       APP: ${{ matrix.app == 'starter' && 'target/starter' || format('examples/{0}', matrix.app) }}
     steps:
@@ -104,7 +107,7 @@ jobs:
           esac
       # Maestro runs on Java (mise.toml's): every tool but the Android ones.
       - name: Flows on the simulator
-        if: hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
+        if: matrix.flows != 'none' && hashFiles(format('{0}/flows/*.yaml', env.APP)) != ''
         env: { MISE_DISABLE_TOOLS: "android-sdk,cargo:cargo-ndk" }
         run: scripts/ios-flows "$APP" ${{ matrix.flows }}
       - uses: actions/upload-artifact@v4

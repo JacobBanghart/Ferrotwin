@@ -39,15 +39,12 @@ appId: dev.ferrotwin.notes
     start: 50%, 1%
     end: 50%, 80%
 - tapOn: "Notes reminder"
-# iOS's Notification Center over the home screen is the lock screen's: the tap may show Open
-# (iOS 26.4's simulator did; 26.5's opens the app at once). Either way the app must open next.
+# iOS's Notification Center over the home screen is the lock screen's: the tap shows Open.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - tapOn:
-          text: "Open"
-          optional: true
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible:
       id: notes-status

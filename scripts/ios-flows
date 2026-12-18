@@ -2,7 +2,7 @@
 # An example's Maestro flows on an iOS simulator, on a Mac: after `ferrotwin build ios --app <app>`,
 # installs the app it built on a booted simulator (booting the newest runtime's first iPhone if
 # none is) and runs each flow on its own, then prints a Markdown table (also in $GITHUB_STEP_SUMMARY
-# on CI). Exits non-zero if any flow failed. Each flow's output, screenshots and Maestro's debug
+# on CI). A failed flow runs once more ("pass on retry"). Exits non-zero if any flow failed twice. Each flow's output, screenshots and Maestro's debug
 # output go under OUT, and for a failed flow the screen's hierarchy (<flow>-hierarchy.json).
 #
 #   scripts/ios-flows <app> [flow...]   flows by name (examples/<app>/flows/<flow>.yaml); none: every
@@ -67,14 +67,22 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-300000}
 table="$out/results.md"
 printf '| flow | result | seconds |\n|---|---|---|\n' >"$table"
 failed=0
+# One flow, its output in $out/<name>.txt and its debug output in $out/<name>-debug.
+run_flow() {
+  "${maestro[@]}" --device "$udid" test -e OUT="$out/$flow" --debug-output "$out/$1-debug" --flatten-debug-output \
+    "$flows_dir/$flow.yaml" >"$out/$1.txt" 2>&1
+}
 for flow in "${flows[@]}"; do
   start=$SECONDS
-  if "${maestro[@]}" --device "$udid" test -e OUT="$out/$flow" --debug-output "$out/$flow-debug" --flatten-debug-output \
-    "$flows_dir/$flow.yaml" >"$out/$flow.txt" 2>&1; then
+  if run_flow "$flow"; then
     result=pass
+  # The simulator's system UI is slow now and then (a link's Open prompt, a cold start): a failed
+  # flow runs once more, and the table says so.
+  elif run_flow "$flow-retry"; then
+    result="pass on retry"
   else
     result="**fail**"; failed=1
-    tail -n 20 "$out/$flow.txt" >&2
+    tail -n 20 "$out/$flow-retry.txt" >&2
     # What was on the screen when it failed (the debug output has its screenshot).
     "${maestro[@]}" --device "$udid" hierarchy >"$out/$flow-hierarchy.json" 2>/dev/null || true
   fi

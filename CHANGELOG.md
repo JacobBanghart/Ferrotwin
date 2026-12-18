@@ -16,6 +16,10 @@ an app sees). docs/upgrading.md is how to take a release; docs/releasing.md how 
 
 - ferrotwin-photos: Android's square cropper is in the app's colors instead of its library's (a white page around the photo, a grey toolbar, a light band behind the status bar in dark mode): its page, bars and toolbar are the theme's `background` and its icons and text `twin_text`, in the mode the app shows, and the bars' icons follow the background's lightness. Its activity's theme is `Theme.FerrotwinPhotos.Crop` (was AppCompat's DayNight), and the crate depends on AppCompat 1.7.0 itself, the version the cropper already brought. Apps change nothing; the crop button's id (`crop_image_menu_crop`) is the same.
 
+### Maintainers
+
+- iOS CI runs the examples' Maestro flows on the simulator after each build (`scripts/ios-flows`, which also runs on a Mac): navigation, feed and the starter's, gallery's rows and stacks, and capabilities' contacts, haptics-analytics, location-denied and web. A failed flow runs once more and the table says so. The rest are open issues.
+
 ## [0.6.0] - 2026-12-17
 
 ### Breaking

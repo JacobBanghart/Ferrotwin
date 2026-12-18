@@ -84,7 +84,9 @@ cargo run -q -p ferrotwin-cli -- run android --app examples/navigation --abis x8
 maestro test examples/navigation/flows/
 ```
 
-On a Mac, use `run ios`. Each flow's header says what it proves.
+On a Mac, use `run ios`, or `scripts/ios-flows examples/<app> [flow...]` after `ferrotwin build ios`:
+it installs the build on a simulator and runs each flow, with a table of results. iOS CI runs it
+for the flows `.github/workflows/ios.yml` lists. Each flow's header says what it proves.
 
 **Emulators.** Start them with `-feature GuestAngle`. Without it, on a headless Linux host, the
 emulator's renderer keeps about 140 MB for every app process that dies (scripts/ui-diff has the
